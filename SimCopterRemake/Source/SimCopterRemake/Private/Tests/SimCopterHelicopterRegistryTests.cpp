@@ -290,16 +290,14 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FSimCopterCrosshairVisibilityTest::RunTest(const FString& Parameters)
 {
-	// Standard helicopters show crosshair only in Cockpit and Rescue views.
+	// Standard helicopters show crosshair only in Cockpit and Top down views.
 	TestFalse(TEXT("Non-Apache Chase no crosshair"), CameraModeShowsCrosshair(ESimCopterCameraMode::Chase, false));
-	TestFalse(TEXT("Non-Apache Orbit no crosshair"), CameraModeShowsCrosshair(ESimCopterCameraMode::Orbit, false));
-	TestTrue(TEXT("Non-Apache Rescue crosshair"), CameraModeShowsCrosshair(ESimCopterCameraMode::Rescue, false));
+	TestTrue(TEXT("Non-Apache Top down crosshair"), CameraModeShowsCrosshair(ESimCopterCameraMode::TopDown, false));
 	TestTrue(TEXT("Non-Apache Cockpit crosshair"), CameraModeShowsCrosshair(ESimCopterCameraMode::Cockpit, false));
 
-	// Apache helicopter shows crosshair in behind-airframe views (Chase & Orbit) as well.
+	// Apache helicopter shows crosshair in Chase as well.
 	TestTrue(TEXT("Apache Chase crosshair"), CameraModeShowsCrosshair(ESimCopterCameraMode::Chase, true));
-	TestTrue(TEXT("Apache Orbit crosshair"), CameraModeShowsCrosshair(ESimCopterCameraMode::Orbit, true));
-	TestTrue(TEXT("Apache Rescue crosshair"), CameraModeShowsCrosshair(ESimCopterCameraMode::Rescue, true));
+	TestTrue(TEXT("Apache Top down crosshair"), CameraModeShowsCrosshair(ESimCopterCameraMode::TopDown, true));
 	TestTrue(TEXT("Apache Cockpit crosshair"), CameraModeShowsCrosshair(ESimCopterCameraMode::Cockpit, true));
 
 	return true;

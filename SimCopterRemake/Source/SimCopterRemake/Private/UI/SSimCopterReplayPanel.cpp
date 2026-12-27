@@ -851,8 +851,7 @@ FText SSimCopterReplayPanel::GetCameraText() const
 	}
 	switch (Subsystem->GetCameraView())
 	{
-	case ESimCopterReplayCameraView::Orbit:   return LOCTEXT("CamOrbit", "CAM: ORBIT");
-	case ESimCopterReplayCameraView::Rescue:  return LOCTEXT("CamRescue", "CAM: RESCUE");
+	case ESimCopterReplayCameraView::TopDown: return LOCTEXT("CamTopDown", "CAM: TOP DOWN");
 	case ESimCopterReplayCameraView::Cockpit: return LOCTEXT("CamCockpit", "CAM: COCKPIT");
 	case ESimCopterReplayCameraView::Free:
 		return FText::Format(

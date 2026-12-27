@@ -318,7 +318,7 @@ pauses the whole sim, and the panel has to work in the helicopter, on foot, or i
 | --- | --- |
 | Tab | panel up/down — **a running take survives it** (`SimReplay` is the console equivalent) |
 | H | hide HUD — **deliberately inert while the panel is down**, so the HUD cannot be hidden with no way back |
-| C | cycles Chase → Orbit → Rescue → Cockpit → **Free** → Chase |
+| C | cycles Chase → Top down → Cockpit → **Free** → Chase |
 | P | play/pause — **not Space**, which is reserved for the free camera's "up" and the collective |
 | ← → | one recorded frame |
 | M | drop a timeline marker |

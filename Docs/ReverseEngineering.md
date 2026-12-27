@@ -478,7 +478,7 @@ Important `heli.twk` facts:
 - Labels that explicitly say `(10 = 1 deg)` are treated as tenths of a degree. This covers max bank, slide, pitch, and landing attitude limits. Rate values are interpreted as gameplay tuning rates and converted into modern frame-rate-independent interpolation/acceleration.
 - `Heli Landing`, `Heli Ropestuff`, and `Heli Damage` provide the baseline limits for landing attitude/speed, bucket fill/dump behavior, rope load/tension, fire altitude, collision damage, repair, and fuel distance values.
 
-`camera.twk` only exposes three old chase-camera scalars. The remake intentionally does not recreate that camera behavior. `ASimCopterHelicopterPawn` uses a new Unreal spring-arm camera with camera collision/lag and three practical modes: chase, orbit, and rescue/down-look.
+`camera.twk` only exposes three old chase-camera scalars. The remake intentionally does not recreate that camera behavior. `ASimCopterHelicopterPawn` uses a new Unreal spring-arm camera with camera collision/lag and three modes: chase, top down and cockpit. See [memory/simcopter-camera-views.md](memory/simcopter-camera-views.md).
 
 Current implementation notes:
 
