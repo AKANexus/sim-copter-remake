@@ -16,17 +16,16 @@ bool FSimCopterControllerContextsTest::RunTest(const FString& Parameters)
 	Pawn->ControllerPrimaryPressed();
 	TestTrue(TEXT("A opens the tool wheel in flight"), Pawn->ControllerMode == ESimCopterControllerMode::ToolWheel);
 	Pawn->ControllerCancelPressed();
-	TestTrue(TEXT("B neither cancels nor replaces the held tool wheel"), Pawn->ControllerMode == ESimCopterControllerMode::ToolWheel);
-	Pawn->ReleaseControllerDispatchWheel();
+	TestTrue(TEXT("B neither cancels nor replaces the open tool wheel"), Pawn->ControllerMode == ESimCopterControllerMode::ToolWheel);
+	Pawn->UpdateControllerInput();
+	TestTrue(TEXT("The wheel stays open without holding A"), Pawn->ControllerMode == ESimCopterControllerMode::ToolWheel);
 	const ESimCopterHelicopterTool ToolBefore = Pawn->SelectedTool;
-	Pawn->ReleaseControllerToolWheel();
-	TestTrue(TEXT("Releasing A closes the tool wheel"), Pawn->ControllerMode == ESimCopterControllerMode::None);
-	TestTrue(TEXT("Releasing A with nothing highlighted keeps the tool"), Pawn->SelectedTool == ToolBefore);
+	Pawn->ControllerPrimaryPressed();
+	TestTrue(TEXT("A second press of A closes the tool wheel"), Pawn->ControllerMode == ESimCopterControllerMode::None);
+	TestTrue(TEXT("Selecting the central Cancel keeps the tool"), Pawn->SelectedTool == ToolBefore);
 	Pawn->ControllerPrimaryPressed();
 	Pawn->ControllerPassengerPressed();
 	TestTrue(TEXT("X in the tool wheel opens passengers"), Pawn->ControllerMode == ESimCopterControllerMode::PassengerSelect);
-	Pawn->ReleaseControllerToolWheel();
-	TestTrue(TEXT("Releasing A leaves passengers open"), Pawn->ControllerMode == ESimCopterControllerMode::PassengerSelect);
 	Pawn->MissionPassengerSlots.AddDefaulted();
 	Pawn->ControllerPassengerSlot = 0;
 	Pawn->ControllerPrimaryPressed();
@@ -37,13 +36,11 @@ bool FSimCopterControllerContextsTest::RunTest(const FString& Parameters)
 	Pawn->ControllerCancelPressed();
 	TestTrue(TEXT("B exits passengers without opening dispatch"), Pawn->ControllerMode == ESimCopterControllerMode::None);
 
-	Pawn->ReleaseControllerDispatchWheel();
-
 	Pawn->ControllerPrimaryPressed();
 	Pawn->ControllerToolWheelTools = {ESimCopterHelicopterTool::WaterBucket, ESimCopterHelicopterTool::Megaphone};
 	Pawn->ControllerLeftY(-1.0f);
-	Pawn->ReleaseControllerToolWheel();
-	TestTrue(TEXT("Releasing A equips the highlighted tool"), Pawn->SelectedTool == ESimCopterHelicopterTool::Megaphone);
+	Pawn->ControllerPrimaryPressed();
+	TestTrue(TEXT("A second press of A equips the highlighted tool"), Pawn->SelectedTool == ESimCopterHelicopterTool::Megaphone);
 	Pawn->ControllerLeftY(0.0f);
 	Pawn->UpdateControllerInput();
 
@@ -51,19 +48,17 @@ bool FSimCopterControllerContextsTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("B opens the dispatch wheel in flight"), Pawn->ControllerMode == ESimCopterControllerMode::DispatchWheel);
 	TestEqual(TEXT("Wheel opens with no implicit dispatch"), Pawn->ControllerRadialIndex, INDEX_NONE);
 	Pawn->ControllerPrimaryPressed();
-	Pawn->ReleaseControllerToolWheel();
-	TestTrue(TEXT("A does not affect the held dispatch wheel"), Pawn->ControllerMode == ESimCopterControllerMode::DispatchWheel);
+	TestTrue(TEXT("A does not affect the open dispatch wheel"), Pawn->ControllerMode == ESimCopterControllerMode::DispatchWheel);
 	Pawn->ControllerLeftY(1.0f);
 	Pawn->UpdateControllerRadialSelection();
 	TestEqual(TEXT("Pointing up highlights Fire Truck"), Pawn->ControllerRadialIndex, 0);
 	Pawn->ControllerLeftY(0.0f);
 	Pawn->UpdateControllerRadialSelection();
-	TestEqual(TEXT("Centring removes the old dispatch highlight"), Pawn->ControllerRadialIndex, INDEX_NONE);
-	Pawn->ReleaseControllerDispatchWheel();
-	TestTrue(TEXT("Unhighlighted release closes dispatch"), Pawn->ControllerMode == ESimCopterControllerMode::None);
+	TestEqual(TEXT("Centring returns to Cancel"), Pawn->ControllerRadialIndex, INDEX_NONE);
+	Pawn->ControllerCancelPressed();
+	TestTrue(TEXT("Selecting Cancel with B closes dispatch"), Pawn->ControllerMode == ESimCopterControllerMode::None);
 
-	// The left stick changes role with the wheel. No player controller is attached here, so the
-	// missed-release check in UpdateControllerInput leaves the wheel open.
+	// The left stick changes role with the wheel.
 	Pawn->bEngineRunning = true;
 	Pawn->ControllerLeftY(1.0f);
 	Pawn->UpdateControllerInput();

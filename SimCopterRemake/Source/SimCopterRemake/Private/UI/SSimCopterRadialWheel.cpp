@@ -112,10 +112,12 @@ int32 SSimCopterRadialWheel::OnPaint(const FPaintArgs&, const FGeometry& Geometr
 		if (!Second.IsEmpty()) Text(Second, Position + FVector2f(0, 10), 13, bSelected ? Amber : White, true);
 	}
 	PaintOpacity = WheelOpacity;
-	Ring(0, 99, 0, 2 * UE_PI, Ink);
-	Ring(98, 100, 0, 2 * UE_PI, FLinearColor(0.30f, 0.34f, 0.34f));
-	Text(Title.ToString(), Centre - FVector2f(0, 15), 16, Amber, true);
-	Text(TEXT("RIGHT STICK"), Centre + FVector2f(0, 15), 10, White, false);
+	// The hub is itself an option: a centred stick selects nothing.
+	const bool bCancelSelected = Selected == INDEX_NONE;
+	Ring(0, 99, 0, 2 * UE_PI, bCancelSelected ? FLinearColor(0.22f, 0.14f, 0.055f, 0.98f) : Ink);
+	Ring(bCancelSelected ? 96 : 98, 100, 0, 2 * UE_PI, bCancelSelected ? Amber : FLinearColor(0.30f, 0.34f, 0.34f));
+	Text(Title.ToString(), Centre - FVector2f(0, 24), 11, White, false);
+	Text(TEXT("CANCEL"), Centre + FVector2f(0, 8), 16, bCancelSelected ? Amber : White, true);
 	TArray<FString> Lines;
 	Instructions.ToString().ParseIntoArrayLines(Lines);
 	for (int32 Index = 0; Index < Lines.Num(); ++Index)

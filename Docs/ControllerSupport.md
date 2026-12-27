@@ -12,8 +12,8 @@ the existing keyboard and mouse controls.
 | Right stick | Free look: pan/orbit the camera like holding the right mouse button, also while a radial is open |
 | `RT` / `LT` | Climb / descend; on the ground these also hold engine start / shutdown |
 | `LB` / `RB` | Slide left / right, equivalent to `Q` / `E` |
-| `A` (hold) | Tool radial |
-| `B` (hold) | Dispatch radial |
+| `A` | Open the tool radial; press again to select |
+| `B` | Open the dispatch radial; press again to select |
 | `Y` | Exit the helicopter when it is safely landed |
 | View / Back | Cycle camera view |
 | Menu / Start | Pause or resume |
@@ -26,13 +26,13 @@ controller has free look and view cycling.
 
 ## Dispatch radial
 
-Hold `B` to open the dispatch radial and select Fire Truck, Police, Ambulance, or Police (Chase) with the left
-stick.
+Press `B` to open the dispatch radial, point at Fire Truck, Police, Ambulance, or Police (Chase) with the left
+stick, and press `B` again to send it.
 
-| Control while `B` is held | Action |
+| Control while the radial is open | Action |
 | --- | --- |
 | `Y` | Recall every active dispatch and chase vehicle, then close |
-| Release `B` | Dispatch only if a segment is highlighted; otherwise just close |
+| `B` | Dispatch the highlighted service; with the stick centred, Cancel closes without dispatching |
 
 The spotlight determines the dispatch and chase tile. Recall All is immediate and does not require
 a valid spotlight target; the original Shift+F2-F5 bindings retain their selected-service,
@@ -40,13 +40,13 @@ spotlight-local release behavior.
 
 ## Tool radial and use
 
-Hold `A` to open the tool radial, navigate with the left stick, and release `A` to equip the
-highlighted installed tool. Releasing with the stick centred keeps the current tool.
+Press `A` to open the tool radial, point with the left stick, and press `A` again to equip the
+highlighted installed tool. With the stick centred, Cancel closes the radial and keeps the current tool.
 
 | Control | Action |
 | --- | --- |
 | `X` | Activate the equipped tool; held tools remain active until `X` is released |
-| `A` (held) + `X` | Open passenger selection |
+| `A`, then `X` | Open passenger selection |
 | D-pad up/down with bucket selected | Raise/lower the bucket |
 | D-pad up/down with rescue harness selected | Raise/lower the harness |
 | D-pad left/right with megaphone selected | Select the previous/next message |
@@ -55,7 +55,7 @@ The radial only contains tools installed on and available to the current helicop
 
 ## Passengers
 
-Hold `A` and press `X` to enter passenger-selection mode; you can then release `A`. The selected seat is highlighted on the dashboard.
+Press `A` to open the tool radial, then `X` to enter passenger-selection mode. The selected seat is highlighted on the dashboard.
 
 | Control in passenger-selection mode | Action |
 | --- | --- |
@@ -113,10 +113,10 @@ were offset twice because slots default to centre alignment, so the visible labe
 were displaced from their selection directions.
 
 Police (Chase) is a separate fourth segment, using the police service in spotlight-chase mode.
-Both wheels commit on button release only with a highlighted segment. The wheel fades out over
+One press opens a wheel and a second press of the same button selects. The centre of the wheel is Cancel,
+highlighted whenever the stick is centred, and selecting it does nothing. The wheel fades out over
 0.25 seconds; the activated segment turns gold and fades over 0.75 seconds. Actions take effect
-immediately, and the fading wheel never captures input. Centring the stick
-clears the highlight, so release from centre does nothing; there is no separate cancel button. Y recalls all and
+immediately, and the fading wheel never captures input. Y recalls all and
 closes the wheel. A and B do nothing inside the other button's wheel. A and B retain select/confirm and back/cancel in
 the passenger menu. Triggers and LB/RB remain available for altitude and sliding while using wheels.
 The helicopter ignores the left stick while a wheel is open, as if it were centred. The direction the stick

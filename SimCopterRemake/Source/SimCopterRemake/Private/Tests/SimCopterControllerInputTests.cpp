@@ -56,7 +56,7 @@ bool FSimCopterControllerRadialSelectionTest::RunTest(const FString& Parameters)
 {
 	using namespace SimCopterControllerInput;
 
-	TestEqual(TEXT("centring the stick clears the highlight"), ResolveRadialIndex(FVector2D(0.1f, 0.1f), 4, 2), INDEX_NONE);
+	TestEqual(TEXT("centring the stick selects Cancel"), ResolveRadialIndex(FVector2D(0.1f, 0.1f), 4, 2), INDEX_NONE);
 	TestEqual(TEXT("up selects slot zero"), ResolveRadialIndex(FVector2D(0.0f, -1.0f), 4, 2), 0);
 	TestEqual(TEXT("right proceeds clockwise"), ResolveRadialIndex(FVector2D(1.0f, 0.0f), 4, 0), 1);
 	TestEqual(TEXT("down selects opposite slot"), ResolveRadialIndex(FVector2D(0.0f, 1.0f), 4, 0), 2);

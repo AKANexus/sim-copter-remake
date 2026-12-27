@@ -60,7 +60,7 @@ SIMCOPTERREMAKE_API FFlightRouting ResolveFlightRouting(
 SIMCOPTERREMAKE_API FVector2D GetRadialSlotDirection(int32 Index, int32 SlotCount);
 
 // Radial slot zero is at twelve o'clock and the remaining slots proceed clockwise. Returning
-// INDEX_NONE inside the dead zone removes the highlight: release from centre does nothing.
+// INDEX_NONE inside the dead zone is the wheel's central Cancel.
 // Stick is in screen space, like the painted wheel: up is negative Y.
 SIMCOPTERREMAKE_API int32 ResolveRadialIndex(
 	const FVector2D& Stick,

@@ -25,12 +25,12 @@ TArray<FPrompt> BuildPrompts(const FState& State)
 			break;
 		case EContext::ToolWheel:
 			Add(TEXT("ls"), TEXT("Select tool"));
-			Add(TEXT("a"), TEXT("Release to equip"));
+			Add(TEXT("a"), TEXT("Equip (centre: cancel)"));
 			if (State.bHasPassengers) Add(TEXT("x"), TEXT("Select passenger"));
 			break;
 		case EContext::DispatchWheel:
 			Add(TEXT("ls"), TEXT("Select service"));
-			Add(TEXT("b"), TEXT("Release to dispatch"));
+			Add(TEXT("b"), TEXT("Dispatch (centre: cancel)"));
 			Add(TEXT("y"), TEXT("Recall all"));
 			break;
 		case EContext::Passengers:
@@ -54,9 +54,9 @@ TArray<FPrompt> BuildPrompts(const FState& State)
 				Add(TEXT("x"), State.bMegaphone ? FString(TEXT("Broadcast: ")) + State.Message : State.ToolAction);
 				if (State.bMegaphone) Add(TEXT("horizontal"), TEXT("Change message"));
 				else if (State.bRope) Add(TEXT("vertical"), TEXT("Raise / lower"));
-				Add(TEXT("a"), TEXT("Hold to change tool"));
+				Add(TEXT("a"), TEXT("Change tool"));
 			}
-			Add(TEXT("b"), TEXT("Hold to dispatch"));
+			Add(TEXT("b"), TEXT("Dispatch"));
 			Add(TEXT("lb"), TEXT("Slide left"));
 			Add(TEXT("rb"), TEXT("Slide right"));
 			if (State.bCanExit) Add(TEXT("y"), TEXT("Exit helicopter"));

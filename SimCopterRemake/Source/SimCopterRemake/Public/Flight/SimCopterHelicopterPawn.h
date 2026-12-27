@@ -1831,10 +1831,10 @@ private:
 	// stick and commits its highlight on release; R3 is the slide/spotlight modifier; passenger mode owns
 	// X/A/B and D-pad left/right. LB/RB slide in every context.
 	void OpenControllerDispatchWheel();
-	void ReleaseControllerDispatchWheel();
+	void CommitControllerDispatchWheel();
 	void DispatchControllerSelection();
 	void OpenControllerToolWheel();
-	void ReleaseControllerToolWheel();
+	void CommitControllerToolWheel();
 	void ControllerModifierPressed();
 	void ControllerModifierReleased();
 
