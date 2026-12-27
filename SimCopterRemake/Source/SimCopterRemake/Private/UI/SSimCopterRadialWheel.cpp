@@ -83,7 +83,8 @@ int32 SSimCopterRadialWheel::OnPaint(const FPaintArgs&, const FGeometry& Geometr
 			String, Font, ESlateDrawEffect::None, Color * Style.GetColorAndOpacityTint());
 	};
 
-	Ring(0, 246, 0, 2 * UE_PI, FLinearColor(0, 0, 0, 0.4f));
+	// The hub stays empty so the player can see, and aim at, what is behind it.
+	Ring(101, 246, 0, 2 * UE_PI, FLinearColor(0, 0, 0, 0.4f));
 	const int32 Selected = bReleased ? ReleasedIndex : SelectedIndex.Get(INDEX_NONE);
 	for (int32 Index = 0; Index < Labels.Num(); ++Index)
 	{
@@ -112,15 +113,13 @@ int32 SSimCopterRadialWheel::OnPaint(const FPaintArgs&, const FGeometry& Geometr
 		if (!Second.IsEmpty()) Text(Second, Position + FVector2f(0, 10), 13, bSelected ? Amber : White, true);
 	}
 	PaintOpacity = WheelOpacity;
-	// The hub is itself an option: a centred stick selects nothing.
-	const bool bCancelSelected = Selected == INDEX_NONE;
-	Ring(0, 99, 0, 2 * UE_PI, bCancelSelected ? FLinearColor(0.22f, 0.14f, 0.055f, 0.98f) : Ink);
-	Ring(bCancelSelected ? 96 : 98, 100, 0, 2 * UE_PI, bCancelSelected ? Amber : FLinearColor(0.30f, 0.34f, 0.34f));
-	Text(Title.ToString(), Centre - FVector2f(0, 24), 11, White, false);
-	Text(TEXT("CANCEL"), Centre + FVector2f(0, 8), 16, bCancelSelected ? Amber : White, true);
+	// The title sits under the ring with a drop shadow, because nothing dark is behind it there.
+	const FVector2f TitlePosition(280, 526);
+	Text(Title.ToString(), TitlePosition + FVector2f(1.5f, 1.5f), 16, FLinearColor::Black, true);
+	Text(Title.ToString(), TitlePosition, 16, Amber, true);
 	TArray<FString> Lines;
 	Instructions.ToString().ParseIntoArrayLines(Lines);
 	for (int32 Index = 0; Index < Lines.Num(); ++Index)
-		Text(Lines[Index], FVector2f(280, 530 + Index * 22), 12, White, Index == 0);
+		Text(Lines[Index], FVector2f(280, 556 + Index * 22), 12, White, Index == 0);
 	return Layer + 2;
 }

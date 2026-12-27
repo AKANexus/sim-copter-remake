@@ -4366,7 +4366,7 @@ void ASimCopterHelicopterPawn::CommitControllerToolWheel()
 	UpdateControllerRadialSelection();
 	if (!ControllerToolWheelTools.IsValidIndex(ControllerRadialIndex))
 	{
-		// The central Cancel is the same as B: close with the tool unchanged.
+		// With no option highlighted, A is the same as B: close with the tool unchanged.
 		ControllerCancelPressed();
 		return;
 	}
@@ -5306,8 +5306,8 @@ void ASimCopterHelicopterPawn::RecallDispatchAtSpotlight()
 	else
 	{
 		LastDispatchStatus = TrafficSystem->RecallNearestEmergencyDispatch(SpotlightTarget.Tile)
-			? TEXT("Dispatch vehicle at the spotlight recalled.")
-			: TEXT("No dispatch vehicle at the spotlight to recall.");
+			? TEXT("Dispatch vehicle recalled.")
+			: TEXT("No dispatch vehicle at or bound for the spotlight to recall.");
 	}
 	UE_LOG(LogSimCopterHelicopterPawn, Display, TEXT("Dispatch: %s"), *LastDispatchStatus);
 }

@@ -3949,8 +3949,21 @@ bool ASimCopterTrafficSystemActor::ClearEmergencyDispatch(SimCopterDispatch::ESe
 
 bool ASimCopterTrafficSystemActor::RecallNearestEmergencyDispatch(const FIntPoint& SpotlightTile)
 {
+	// A unit counts when it is near the light, or when the light is on the place it was sent to: that
+	// can be snapped TargetRoadSnapRadius tiles away, and the unit itself may still be across the city.
 	FSimCopterDispatchVehicle* Nearest = nullptr;
 	int32 NearestDistanceSquared = MAX_int32;
+	const auto Consider = [&](FSimCopterDispatchVehicle& Vehicle, const FIntPoint& Tile, const int32 Radius)
+	{
+		const FIntPoint Offset = Tile - SpotlightTile;
+		const int32 DistanceSquared = Offset.X * Offset.X + Offset.Y * Offset.Y;
+		if (FMath::Max(FMath::Abs(Offset.X), FMath::Abs(Offset.Y)) <= Radius &&
+			DistanceSquared < NearestDistanceSquared)
+		{
+			Nearest = &Vehicle;
+			NearestDistanceSquared = DistanceSquared;
+		}
+	};
 	for (int32 ServiceIndex = 0; ServiceIndex < DispatchServiceCount; ++ServiceIndex)
 	{
 		for (FSimCopterDispatchVehicle& Vehicle : DispatchVehicles[ServiceIndex])
@@ -3963,14 +3976,8 @@ bool ASimCopterTrafficSystemActor::RecallNearestEmergencyDispatch(const FIntPoin
 			{
 				continue;
 			}
-			const FIntPoint Offset = VehicleTile - SpotlightTile;
-			const int32 DistanceSquared = Offset.X * Offset.X + Offset.Y * Offset.Y;
-			if (FMath::Max(FMath::Abs(Offset.X), FMath::Abs(Offset.Y)) <= SimCopterDispatch::ClearDispatchRadius &&
-				DistanceSquared < NearestDistanceSquared)
-			{
-				Nearest = &Vehicle;
-				NearestDistanceSquared = DistanceSquared;
-			}
+			Consider(Vehicle, VehicleTile, SimCopterDispatch::ClearDispatchRadius);
+			Consider(Vehicle, Vehicle.DestinationTile, SimCopterDispatch::TargetRoadSnapRadius);
 		}
 	}
 	if (Nearest == nullptr)

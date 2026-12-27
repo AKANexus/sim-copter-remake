@@ -33,13 +33,14 @@ the left stick.
 
 | Control | Action |
 | --- | --- |
-| `A` | Dispatch the highlighted service and close. With the stick centred, Cancel just closes |
-| `X` | Recall the dispatched vehicle closest to the spotlight, of any service, and close |
+| `A` | Dispatch the highlighted service and close. With the stick centred, it just closes |
+| `X` | Recall the dispatched vehicle closest to the spotlight or sent there, of any service, and close |
 | D-pad left | Go to passengers |
 | D-pad right | Go to tools |
 | `B` | Close the menu |
 
-The spotlight determines the dispatch and chase tile, and `X` reaches two tiles around it. The recalled
+The spotlight determines the dispatch and chase tile, and `X` reaches vehicles
+within two tiles of it or sent to within four, so a vehicle still on its way can be recalled. The recalled
 vehicle drives back to its station; vehicles already returning are skipped. The controller has no recall-all;
 the button on the dispatch card still does it. The original Shift+F2-F5 bindings retain their
 selected-service, spotlight-local release behavior.
@@ -50,7 +51,7 @@ Point with the left stick. The radial only contains tools installed on and avail
 
 | Control | Action |
 | --- | --- |
-| `A` | Equip the highlighted tool and close. With the stick centred, Cancel just closes |
+| `A` | Equip the highlighted tool and close. With the stick centred, it just closes |
 | D-pad left | Go to dispatch |
 | `B` | Close the menu, keeping the current tool |
 
@@ -119,7 +120,8 @@ to flight when closed.
 
 ## Wheel layout and input contexts
 
-The wheels use a compact segmented ring with a clear selected rim and a central title.
+The wheels use a compact segmented ring with a clear selected rim. The hub is empty so the
+view behind it stays visible, and the title sits under the ring.
 They scale down to fit small viewports. Slot zero is above the hub and slots proceed
 clockwise. Painting and selection share `GetRadialSlotDirection`; the left stick
 reports up as positive Y (Unreal's viewport only negates the right stick), so the pawn flips it for selection. The former constraint-canvas labels
@@ -127,7 +129,7 @@ were offset twice because slots default to centre alignment, so the visible labe
 were displaced from their selection directions.
 
 Police (Chase) is a separate fourth segment, using the police service in spotlight-chase mode.
-The centre of each wheel is Cancel, highlighted whenever the stick is centred. The wheel fades out over
+With the stick centred nothing is highlighted, and `A` closes the menu without selecting. The wheel fades out over
 0.25 seconds; the activated segment turns gold and fades over 0.75 seconds. Actions take effect
 immediately, and the fading wheel never captures input. `B` closes the menu
 and does nothing outside it. Triggers and LB/RB remain available for altitude and sliding while using wheels.

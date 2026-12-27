@@ -26,9 +26,9 @@ bool FSimCopterControllerContextsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Pointing up highlights Fire Truck"), Pawn->ControllerRadialIndex, 0);
 	Pawn->ControllerLeftY(0.0f);
 	Pawn->UpdateControllerRadialSelection();
-	TestEqual(TEXT("Centring returns to Cancel"), Pawn->ControllerRadialIndex, INDEX_NONE);
+	TestEqual(TEXT("Centring clears the highlight"), Pawn->ControllerRadialIndex, INDEX_NONE);
 	Pawn->ControllerPrimaryPressed();
-	TestTrue(TEXT("A on Cancel closes the menu"), Pawn->ControllerMode == EMode::None);
+	TestTrue(TEXT("A with no service highlighted closes the menu"), Pawn->ControllerMode == EMode::None);
 	Pawn->ControllerPrimaryPressed();
 	Pawn->ControllerCancelPressed();
 	TestTrue(TEXT("B closes the menu from dispatch"), Pawn->ControllerMode == EMode::None);
@@ -49,7 +49,7 @@ bool FSimCopterControllerContextsTest::RunTest(const FString& Parameters)
 	Pawn->UpdateControllerRadialSelection();
 	const ESimCopterHelicopterTool ToolBefore = Pawn->SelectedTool;
 	Pawn->ControllerPrimaryPressed();
-	TestTrue(TEXT("A on Cancel closes the menu from tools"), Pawn->ControllerMode == EMode::None);
+	TestTrue(TEXT("A with no tool highlighted closes the menu"), Pawn->ControllerMode == EMode::None);
 	Pawn->ControllerPrimaryPressed();
 	Pawn->ControllerDPadRightPressed();
 	Pawn->ControllerCancelPressed();
