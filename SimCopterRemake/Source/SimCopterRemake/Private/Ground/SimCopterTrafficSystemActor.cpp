@@ -4439,8 +4439,8 @@ bool ASimCopterTrafficSystemActor::TryActivateBurglarCar(
 
 	// GEO object 0x11e is CARROBBR, table name "badguy" - the body the original loads for this
 	// class, and the id FUN_0049dab0 tests for.
-	// The speeder's base speed is drawn the same way every other car's is; the 1.75x it runs at
-	// comes from the fleeing multiplier on top, not from a different base.
+	// The burglar's base speed is drawn the same way every other car's is; what it runs at when
+	// fleeing comes from FUN_004b89e0's multiplier on top, not from a different base.
 	Car->ConfigureAgent(
 		ESimCopterGroundAgentKind::Vehicle,
 		TEXT("CARROBBR"),
@@ -4460,8 +4460,8 @@ bool ASimCopterTrafficSystemActor::TryActivateBurglarCar(
 		Car->SetRouteState(NodeIndex, INDEX_NONE);
 	}
 
-	// FUN_0049d980: a speeder runs at 1.75x until the searchlight finds it.
-	Car->SetTrafficSpeedScale(SimCopterCriminalCar::GetFleeingSpeedMultiplier(true, 0, INDEX_NONE));
+	// FUN_004b89e0: ordinary road speed until the searchlight finds it.
+	Car->SetTrafficSpeedScale(1.0f);
 
 	CriminalCars.Add(Car);
 	VehicleAgents.Add(Car);
@@ -4797,7 +4797,7 @@ void ASimCopterTrafficSystemActor::RunBurglarOutsidePhase(ASimCopterGroundAgent&
 		Car.SetFleeing(true);
 		Car.SetSpotlightMark(0);
 		Car.SetCriminalState(static_cast<uint8>(SimCopterCriminalCar::EState::Cruising));
-		Car.SetTrafficSpeedScale(SimCopterCriminalCar::GetFleeingSpeedMultiplier(true, 0, INDEX_NONE));
+		Car.SetTrafficSpeedScale(1.0f);
 		UE_LOG(LogSimCopterTrafficSystem, Display,
 			TEXT("Burglar returned to event %d's car; the getaway cycle continues."),
 			Car.GetCriminalEventId());
@@ -4824,6 +4824,11 @@ void ASimCopterTrafficSystemActor::UpdateCriminalCars(const float DeltaSeconds)
 	const float MarkRadiusCm =
 		SimCopterCriminalCar::GetSpotlightMarkRadiusOriginalUnits(SpotlightMarkBand) * CmPerUnit;
 	ASimCopterMissionSystemActor* Missions = ResolveMissionSystem();
+
+	SpotlightMarkFadeSeconds += DeltaSeconds;
+	const int32 MarkFadeTicks = FMath::FloorToInt(
+		SpotlightMarkFadeSeconds / SimCopterCriminalCar::SpotlightMarkFadeTickSeconds);
+	SpotlightMarkFadeSeconds -= MarkFadeTicks * SimCopterCriminalCar::SpotlightMarkFadeTickSeconds;
 
 	for (int32 Index = CriminalCars.Num() - 1; Index >= 0; --Index)
 	{
@@ -4887,6 +4892,10 @@ void ASimCopterTrafficSystemActor::UpdateCriminalCars(const float DeltaSeconds)
 				CarLocation.X - SpotlightMarkWorldLocation.X,
 				CarLocation.Y - SpotlightMarkWorldLocation.Y);
 			bLit = Flat.SizeSquared() <= MarkRadiusCm * MarkRadiusCm;
+		}
+		if (!bLit)
+		{
+			Car->SetSpotlightMark(SimCopterCriminalCar::FadeSpotlightMark(Car->GetSpotlightMark(), MarkFadeTicks));
 		}
 		Car->SetSpotlightMark(SimCopterCriminalCar::AccumulateSpotlightMark(
 			Car->GetSpotlightMark(), bLit, bSpotlightMarkActive));
@@ -5053,9 +5062,9 @@ void ASimCopterTrafficSystemActor::UpdateCriminalCars(const float DeltaSeconds)
 			continue;
 		}
 
-		// FUN_0049d980: the mark decides how fast the getaway car can run.
-		Car->SetTrafficSpeedScale(SimCopterCriminalCar::GetFleeingSpeedMultiplier(
-			Car->IsFleeing(), Car->GetSpotlightMark(), SpotlightMarkBand));
+		// FUN_004b89e0: the state and the mark decide how fast the getaway car runs.
+		Car->SetTrafficSpeedScale(SimCopterCriminalCar::GetBurglarSpeedMultiplier(
+			State, Car->GetSpotlightMark(), SpotlightMarkBand));
 	}
 }
 

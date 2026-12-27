@@ -27,6 +27,15 @@ constexpr int32 BandSpeedMultiplier1616[] = {
 // The multiplier a fleeing car runs at when the beam is not on it.
 constexpr int32 UnmarkedFleeingMultiplier1616 = 0x1c000; // 1.75
 
+// FUN_004b89e0's own factors for a CARROBBR in state 2. Ghidra drops the x87 half of that function,
+// so they are read from the executable: 2.0, times the band's factor while the beam is on it.
+constexpr float BurglarFleeingMultiplier = 2.0f;
+constexpr float BurglarBandFactor[] = {
+	1.0f / 1.66f, // band 0
+	1.0f / 1.33f, // band 1
+	1.0f / 1.15f, // band 2
+};
+
 constexpr float Fixed1616ToFloat = 1.0f / 65536.0f;
 }
 
@@ -62,6 +71,11 @@ int32 AccumulateSpotlightMark(const int32 Current, const bool bLit, const bool b
 	return Current + SpotlightMarkStep;
 }
 
+int32 FadeSpotlightMark(const int32 Current, const int32 Ticks)
+{
+	return FMath::Max(0, Current - FMath::Max(0, Ticks));
+}
+
 float GetFleeingSpeedMultiplier(const bool bFleeing, const int32 SpotlightMark, const int32 Band)
 {
 	if (!bFleeing)
@@ -74,6 +88,19 @@ float GetFleeingSpeedMultiplier(const bool bFleeing, const int32 SpotlightMark, 
 		return static_cast<float>(BandSpeedMultiplier1616[Band]) * Fixed1616ToFloat;
 	}
 	return static_cast<float>(UnmarkedFleeingMultiplier1616) * Fixed1616ToFloat;
+}
+
+float GetBurglarSpeedMultiplier(const EState State, const int32 SpotlightMark, const int32 Band)
+{
+	if (State != EState::Fleeing)
+	{
+		return 1.0f;
+	}
+	if (SpotlightMark > 0 && Band >= 0 && Band < UE_ARRAY_COUNT(BurglarBandFactor))
+	{
+		return BurglarFleeingMultiplier * BurglarBandFactor[Band];
+	}
+	return BurglarFleeingMultiplier;
 }
 
 bool AcceptsStopOrder(

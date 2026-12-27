@@ -25,9 +25,17 @@ Criminal cars and police pursuit, decoded and ported 2026-07-26. Notes in repo
 *illumination accumulator*, not a wanted flag. Interaction mode **1** is the searchlight
 (`FUN_0049f680` case 1 -> `FUN_004a01f0`): +2 per tick to a cap of 10 while the object is inside
 the band radius (48/72/96 units for bands 0/1/2, horizontal distance only), and **zeroed outright
-when the light goes off**. It does two things: `FUN_0049d980` drops a fleeing car from 1.75x
+when the light goes off**. It does two things: `FUN_0049d980` drops an ambient Speeder from 1.75x
 speed to 1.05/1.32/1.52x, and `FUN_004b89a0` lets a police car force it to stop. **An unmarked
 getaway car cannot be stopped by police at all.**
+
+**A CARROBBR has its own speed rule, `FUN_004b89e0`, and it runs the other way.** Flag `0x800` is
+never set on it, so it drives at 1.0x until lit. In state 2 it runs at 2.0x, or 2.0/1.66, 2.0/1.33
+and 2.0/1.15 (1.20x/1.50x/1.74x) while marked from band 0/1/2. Ghidra drops the x87 half of the
+function; the numbers were read from a `SimCopter.exe` linked 1997-04-01, whose addresses differ from
+the exports (`0x4bf680` there, constants at `0x4fce90` and `0x50eff8`). The mark also loses 1 per tick
+in `FUN_0049be50`, so it only lasts while the light stays on the car. The port fades it for the
+burglar; the ambient Speeder still holds it while the light is on anywhere.
 
 Traps:
 - `FUN_004b89a0` (criminal car vtable[1]) is **not in the Ghidra export set** - it is folded into

@@ -1238,6 +1238,8 @@ public:
 	FVector SpotlightMarkWorldLocation = FVector::ZeroVector;
 	int32 SpotlightMarkBand = INDEX_NONE;
 	bool bSpotlightMarkActive = false;
+	// Time not yet turned into whole FadeSpotlightMark ticks.
+	float SpotlightMarkFadeSeconds = 0.0f;
 
 	// The live burglar cars. The original's pool is fixed at five (FUN_00479bb0).
 	TArray<TWeakObjectPtr<ASimCopterGroundAgent>> CriminalCars;
