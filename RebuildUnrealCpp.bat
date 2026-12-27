@@ -2,7 +2,13 @@
 setlocal
 
 set "REPO_ROOT=%~dp0"
-set "UE_ROOT=C:\GameDev\UE_5.8"
+
+rem Engine root: an existing UE_ROOT wins, then the default install path, then the location the
+rem Epic Games Launcher recorded in the registry for 5.8.
+if not defined UE_ROOT if exist "C:\GameDev\UE_5.8\Engine\Build\BatchFiles\Build.bat" set "UE_ROOT=C:\GameDev\UE_5.8"
+if not defined UE_ROOT for /f "tokens=2,*" %%A in ('reg query "HKLM\SOFTWARE\EpicGames\Unreal Engine\5.8" /v InstalledDirectory /reg:64 2^>nul ^| find "REG_SZ"') do set "UE_ROOT=%%B"
+if not defined UE_ROOT set "UE_ROOT=C:\GameDev\UE_5.8"
+
 set "PROJECT_FILE=%REPO_ROOT%SimCopterRemake\SimCopterRemake.uproject"
 set "BUILD_SCRIPT=%UE_ROOT%\Engine\Build\BatchFiles\Build.bat"
 set "BUILD_TARGET=SimCopterRemakeEditor"
@@ -21,6 +27,7 @@ if /I "%~1"=="Shipping" (
 if not exist "%BUILD_SCRIPT%" (
     echo Unreal Build.bat was not found:
     echo   %BUILD_SCRIPT%
+    echo Set UE_ROOT to your Unreal Engine 5.8 folder and run this again.
     set "EXIT_CODE=1"
     goto :finish
 )
