@@ -602,13 +602,15 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 bool FSimCopterDispatchArrivalActionTest::RunTest(const FString& Parameters)
 {
 	TestTrue(TEXT("a normal response enters the on-scene action"),
-		DoesDispatchArrivalEnterOnScene(ESimCopterDispatchVehicleState::Responding));
-	TestTrue(TEXT("an F5 chase response also enters the on-scene action"),
-		DoesDispatchArrivalEnterOnScene(ESimCopterDispatchVehicleState::Chasing));
+		DoesDispatchArrivalEnterOnScene(ESimCopterDispatchVehicleState::Responding, false));
+	TestTrue(TEXT("an F5 chase enters it once its target is stopping"),
+		DoesDispatchArrivalEnterOnScene(ESimCopterDispatchVehicleState::Chasing, true));
+	TestFalse(TEXT("an F5 chase with nobody stopping keeps following the light"),
+		DoesDispatchArrivalEnterOnScene(ESimCopterDispatchVehicleState::Chasing, false));
 	TestFalse(TEXT("an on-scene vehicle does not arrive a second time"),
-		DoesDispatchArrivalEnterOnScene(ESimCopterDispatchVehicleState::OnScene));
+		DoesDispatchArrivalEnterOnScene(ESimCopterDispatchVehicleState::OnScene, true));
 	TestFalse(TEXT("a returning vehicle does not run a scene action at its station"),
-		DoesDispatchArrivalEnterOnScene(ESimCopterDispatchVehicleState::Returning));
+		DoesDispatchArrivalEnterOnScene(ESimCopterDispatchVehicleState::Returning, true));
 	return true;
 }
 

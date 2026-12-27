@@ -31,8 +31,8 @@ plausible-but-wrong behaviour.
 - State 3 re-reads the spotlight every frame (`FUN_004b9e40` case 2) and the car halts only once
   its target car is halting (`veh[4] & 0x30`). Then it calls `FUN_004bd980(0xe, 8/0xe, ...)` and
   deploys an officer. Reaching the destination tile is not enough: parking there put the officer
-  out while the burglar was still driving. With no target car the original just follows the light;
-  the remake also lets the officer out for a criminal on foot nearby, who starts BHAV 1150.
+  out while the burglar was still driving. With no target car it just follows the light:
+  F5 never deploys for a criminal on foot or a riot, which is what F4 is for.
 - The remake-only cockpit dispatch strip exposes chase as a fourth selector entry,
   `POLICE (CHASE)`, but it must resolve back to the real `Police` service with state 3. Do not
   extend `EService`: the adjacent `CLEAR` button uses the same Shift+F clear path, so both police
