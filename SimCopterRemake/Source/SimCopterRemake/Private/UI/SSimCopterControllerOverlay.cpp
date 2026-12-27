@@ -160,7 +160,7 @@ TSharedRef<SWidget> SSimCopterControllerOverlay::BuildDispatchWheel()
 		NSLOCTEXT(
 			"SimCopterController",
 			"DispatchInstructions",
-			"A  DISPATCH\nB  CANCEL     Y  RECALL ALL"), DispatchWheel);
+			"RELEASE B  DISPATCH\nY  RECALL ALL"), DispatchWheel);
 }
 
 TSharedRef<SWidget> SSimCopterControllerOverlay::BuildToolWheel()
@@ -185,7 +185,7 @@ TSharedRef<SWidget> SSimCopterControllerOverlay::BuildToolWheel()
 		NSLOCTEXT(
 			"SimCopterController",
 			"ToolInstructions",
-			"A  EQUIP     B  CANCEL\nX  PASSENGERS"), ToolWheel);
+			"RELEASE A  EQUIP\nX  PASSENGERS"), ToolWheel);
 }
 
 TSharedRef<SWidget> SSimCopterControllerOverlay::BuildRadialWheel(

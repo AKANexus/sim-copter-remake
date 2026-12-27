@@ -12,8 +12,8 @@ the existing keyboard and mouse controls.
 | Right stick | Pan/orbit the camera like holding the right mouse button |
 | `RT` / `LT` | Climb / descend; on the ground these also hold engine start / shutdown |
 | `LB` / `RB` | Slide left / right, equivalent to `Q` / `E` |
-| `A` | Open the tool radial |
-| `B` | Open the dispatch radial |
+| `A` (hold) | Tool radial |
+| `B` (hold) | Dispatch radial |
 | `Y` | Exit the helicopter when it is safely landed |
 | View / Back | Cycle camera view |
 | Menu / Start | Pause or resume |
@@ -36,14 +36,13 @@ slide described above.
 
 ## Dispatch radial
 
-Press `B` to open the dispatch radial and select Fire Truck, Police, Ambulance, or Police (Chase) with the right
-stick. The radial stays open until it is confirmed or cancelled.
+Hold `B` to open the dispatch radial and select Fire Truck, Police, Ambulance, or Police (Chase) with the right
+stick.
 
-| Control while the dispatch radial is open | Action |
+| Control while `B` is held | Action |
 | --- | --- |
-| `A` | Dispatch the highlighted segment; with nothing highlighted, just close |
-| `B` | Cancel and close without dispatching |
 | `Y` | Recall every active dispatch and chase vehicle, then close |
+| Release `B` | Dispatch only if a segment is highlighted; otherwise just close |
 
 The spotlight determines the dispatch and chase tile. Recall All is immediate and does not require
 a valid spotlight target; the original Shift+F2-F5 bindings retain their selected-service,
@@ -51,13 +50,13 @@ spotlight-local release behavior.
 
 ## Tool radial and use
 
-Press `A` to open the tool radial, navigate with the right stick, and press `A` again to equip the
-highlighted installed tool. Press `B` to cancel without changing tools.
+Hold `A` to open the tool radial, navigate with the right stick, and release `A` to equip the
+highlighted installed tool. Releasing with the stick centred keeps the current tool.
 
 | Control | Action |
 | --- | --- |
 | `X` | Activate the equipped tool; held tools remain active until `X` is released |
-| `X` with the tool radial open | Open passenger selection |
+| `A` (held) + `X` | Open passenger selection |
 | D-pad up/down with bucket selected | Raise/lower the bucket |
 | D-pad up/down with rescue harness selected | Raise/lower the harness |
 | D-pad left/right with megaphone selected | Select the previous/next message |
@@ -66,7 +65,7 @@ The radial only contains tools installed on and available to the current helicop
 
 ## Passengers
 
-Press `A` to open the tool radial, then `X` to enter passenger-selection mode. The selected seat is highlighted on the dashboard.
+Hold `A` and press `X` to enter passenger-selection mode; you can then release `A`. The selected seat is highlighted on the dashboard.
 
 | Control in passenger-selection mode | Action |
 | --- | --- |
@@ -124,11 +123,11 @@ were offset twice because slots default to centre alignment, so the visible labe
 were displaced from their selection directions.
 
 Police (Chase) is a separate fourth segment, using the police service in spotlight-chase mode.
-Both wheels commit on `A` only with a highlighted segment. The wheel fades out over
+Both wheels commit on button release only with a highlighted segment. The wheel fades out over
 0.25 seconds; the activated segment turns gold and fades over 0.75 seconds. Actions take effect
 immediately, and the fading wheel never captures input. Centring the stick
-keeps the highlight, because the same thumb has to leave the stick to press `A`. Y recalls all and closes the wheel.
-B always cancels a wheel, and closing one never opens the other. A and B retain select/confirm and back/cancel in
+clears the highlight, so release from centre does nothing; there is no separate cancel button. Y recalls all and
+closes the wheel. A and B do nothing inside the other button's wheel. A and B retain select/confirm and back/cancel in
 the passenger menu. Triggers and LB/RB remain available for altitude and sliding while using wheels. On foot, A remains jump.
 
 Controller support is a remake-specific scheme; these changes route through the

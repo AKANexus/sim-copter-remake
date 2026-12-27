@@ -16,10 +16,17 @@ bool FSimCopterControllerContextsTest::RunTest(const FString& Parameters)
 	Pawn->ControllerPrimaryPressed();
 	TestTrue(TEXT("A opens the tool wheel in flight"), Pawn->ControllerMode == ESimCopterControllerMode::ToolWheel);
 	Pawn->ControllerCancelPressed();
-	TestTrue(TEXT("B cancels the tool wheel without opening dispatch"), Pawn->ControllerMode == ESimCopterControllerMode::None);
+	TestTrue(TEXT("B neither cancels nor replaces the held tool wheel"), Pawn->ControllerMode == ESimCopterControllerMode::ToolWheel);
+	Pawn->ReleaseControllerDispatchWheel();
+	const ESimCopterHelicopterTool ToolBefore = Pawn->SelectedTool;
+	Pawn->ReleaseControllerToolWheel();
+	TestTrue(TEXT("Releasing A closes the tool wheel"), Pawn->ControllerMode == ESimCopterControllerMode::None);
+	TestTrue(TEXT("Releasing A with nothing highlighted keeps the tool"), Pawn->SelectedTool == ToolBefore);
 	Pawn->ControllerPrimaryPressed();
 	Pawn->ControllerPassengerPressed();
 	TestTrue(TEXT("X in the tool wheel opens passengers"), Pawn->ControllerMode == ESimCopterControllerMode::PassengerSelect);
+	Pawn->ReleaseControllerToolWheel();
+	TestTrue(TEXT("Releasing A leaves passengers open"), Pawn->ControllerMode == ESimCopterControllerMode::PassengerSelect);
 	Pawn->MissionPassengerSlots.AddDefaulted();
 	Pawn->ControllerPassengerSlot = 0;
 	Pawn->ControllerPrimaryPressed();
@@ -30,30 +37,29 @@ bool FSimCopterControllerContextsTest::RunTest(const FString& Parameters)
 	Pawn->ControllerCancelPressed();
 	TestTrue(TEXT("B exits passengers without opening dispatch"), Pawn->ControllerMode == ESimCopterControllerMode::None);
 
-	// Equip: the highlight must survive the thumb moving from the right stick to A.
+	Pawn->ReleaseControllerDispatchWheel();
+
 	Pawn->ControllerPrimaryPressed();
 	Pawn->ControllerToolWheelTools = {ESimCopterHelicopterTool::WaterBucket, ESimCopterHelicopterTool::Megaphone};
 	Pawn->ControllerRightY(1.0f);
-	Pawn->UpdateControllerRadialSelection();
+	Pawn->ReleaseControllerToolWheel();
+	TestTrue(TEXT("Releasing A equips the highlighted tool"), Pawn->SelectedTool == ESimCopterHelicopterTool::Megaphone);
 	Pawn->ControllerRightY(0.0f);
-	Pawn->ControllerPrimaryPressed();
-	TestTrue(TEXT("A equips the highlighted tool"), Pawn->SelectedTool == ESimCopterHelicopterTool::Megaphone);
-	TestTrue(TEXT("Equipping closes the wheel"), Pawn->ControllerMode == ESimCopterControllerMode::None);
 
 	Pawn->ControllerCancelPressed();
 	TestTrue(TEXT("B opens the dispatch wheel in flight"), Pawn->ControllerMode == ESimCopterControllerMode::DispatchWheel);
 	TestEqual(TEXT("Wheel opens with no implicit dispatch"), Pawn->ControllerRadialIndex, INDEX_NONE);
 	Pawn->ControllerPrimaryPressed();
-	TestTrue(TEXT("A with nothing highlighted just closes"), Pawn->ControllerMode == ESimCopterControllerMode::None);
-	Pawn->ControllerCancelPressed();
+	Pawn->ReleaseControllerToolWheel();
+	TestTrue(TEXT("A does not affect the held dispatch wheel"), Pawn->ControllerMode == ESimCopterControllerMode::DispatchWheel);
 	Pawn->ControllerRightY(-1.0f);
 	Pawn->UpdateControllerRadialSelection();
 	TestEqual(TEXT("Pointing up highlights Fire Truck"), Pawn->ControllerRadialIndex, 0);
 	Pawn->ControllerRightY(0.0f);
 	Pawn->UpdateControllerRadialSelection();
-	TestEqual(TEXT("Centring keeps the dispatch highlight"), Pawn->ControllerRadialIndex, 0);
-	Pawn->ControllerCancelPressed();
-	TestTrue(TEXT("B cancels the dispatch wheel"), Pawn->ControllerMode == ESimCopterControllerMode::None);
+	TestEqual(TEXT("Centring removes the old dispatch highlight"), Pawn->ControllerRadialIndex, INDEX_NONE);
+	Pawn->ReleaseControllerDispatchWheel();
+	TestTrue(TEXT("Unhighlighted release closes dispatch"), Pawn->ControllerMode == ESimCopterControllerMode::None);
 
 	Pawn->bEngineRunning = true;
 	Pawn->ControllerSlideLeftPressed();

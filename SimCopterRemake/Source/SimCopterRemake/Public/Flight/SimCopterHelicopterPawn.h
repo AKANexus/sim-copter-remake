@@ -1833,14 +1833,14 @@ private:
 	void Interact();
 	void ToggleGamePause();
 
-	// Controller context actions. A/B open the tool/dispatch wheel, which then owns the right
-	// stick and A (confirm) / B (cancel); R3 owns right-stick Y and LT/RT; passenger mode owns
+	// Controller context actions. Holding A/B opens the tool/dispatch wheel, which owns the right
+	// stick and commits its highlight on release; R3 owns right-stick Y and LT/RT; passenger mode owns
 	// X/A/B and D-pad left/right. LB/RB slide in every context.
 	void OpenControllerDispatchWheel();
-	void ConfirmControllerDispatchWheel();
+	void ReleaseControllerDispatchWheel();
 	void DispatchControllerSelection();
 	void OpenControllerToolWheel();
-	void ConfirmControllerToolWheel();
+	void ReleaseControllerToolWheel();
 	void ControllerCameraAdjustPressed();
 	void ControllerCameraAdjustReleased();
 

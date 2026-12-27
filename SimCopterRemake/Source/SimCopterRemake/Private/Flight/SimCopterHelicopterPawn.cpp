@@ -1080,9 +1080,11 @@ void ASimCopterHelicopterPawn::SetupPlayerInputComponent(UInputComponent* Player
 	PlayerInputComponent->BindKey(EKeys::Gamepad_RightThumbstick, IE_Released, this, &ASimCopterHelicopterPawn::ControllerCameraAdjustReleased);
 
 	PlayerInputComponent->BindKey(EKeys::Gamepad_FaceButton_Bottom, IE_Pressed, this, &ASimCopterHelicopterPawn::ControllerPrimaryPressed);
+	PlayerInputComponent->BindKey(EKeys::Gamepad_FaceButton_Bottom, IE_Released, this, &ASimCopterHelicopterPawn::ReleaseControllerToolWheel);
 	PlayerInputComponent->BindKey(EKeys::Gamepad_FaceButton_Left, IE_Pressed, this, &ASimCopterHelicopterPawn::ControllerPassengerPressed);
 	PlayerInputComponent->BindKey(EKeys::Gamepad_FaceButton_Left, IE_Released, this, &ASimCopterHelicopterPawn::StopPrimaryToolUse);
 	PlayerInputComponent->BindKey(EKeys::Gamepad_FaceButton_Right, IE_Pressed, this, &ASimCopterHelicopterPawn::ControllerCancelPressed);
+	PlayerInputComponent->BindKey(EKeys::Gamepad_FaceButton_Right, IE_Released, this, &ASimCopterHelicopterPawn::ReleaseControllerDispatchWheel);
 	PlayerInputComponent->BindKey(EKeys::Gamepad_FaceButton_Top, IE_Pressed, this, &ASimCopterHelicopterPawn::ControllerEnterExitPressed);
 	PlayerInputComponent->BindKey(EKeys::Gamepad_Special_Left, IE_Pressed, this, &ASimCopterHelicopterPawn::ControllerBackPressed);
 	// L3 is owned by the player controller: show/hide contextual help.
@@ -2708,7 +2710,7 @@ void ASimCopterHelicopterPawn::ResetTransientInputState()
 	EngineStartHoldAlpha = 0.0f;
 	EngineShutdownHoldElapsed = 0.0f;
 	EngineShutdownHoldAlpha = 0.0f;
-	// Wheels stay open until A or B, so losing the pawn has to close them.
+	// The button release that closes a wheel never arrives once the pawn is unpossessed.
 	ControllerMode = ESimCopterControllerMode::None;
 
 	PitchInput = 0.0f;
@@ -4328,7 +4330,7 @@ void ASimCopterHelicopterPawn::DispatchControllerSelection()
 	}
 }
 
-void ASimCopterHelicopterPawn::ConfirmControllerDispatchWheel()
+void ASimCopterHelicopterPawn::ReleaseControllerDispatchWheel()
 {
 	if (ControllerMode == ESimCopterControllerMode::DispatchWheel)
 	{
@@ -4350,7 +4352,7 @@ void ASimCopterHelicopterPawn::OpenControllerToolWheel()
 	RefreshDashboardSeats();
 }
 
-void ASimCopterHelicopterPawn::ConfirmControllerToolWheel()
+void ASimCopterHelicopterPawn::ReleaseControllerToolWheel()
 {
 	if (ControllerMode != ESimCopterControllerMode::ToolWheel)
 	{
@@ -4383,7 +4385,8 @@ void ASimCopterHelicopterPawn::ControllerPrimaryPressed()
 	switch (ControllerMode)
 	{
 	case ESimCopterControllerMode::DispatchWheel:
-		ConfirmControllerDispatchWheel();
+	case ESimCopterControllerMode::ToolWheel:
+		// Wheels are hold-to-open and commit on release; other face buttons never close them.
 		break;
 	case ESimCopterControllerMode::PassengerSelect:
 		if (MissionPassengerSlots.IsValidIndex(ControllerPassengerSlot))
@@ -4395,9 +4398,6 @@ void ASimCopterHelicopterPawn::ControllerPrimaryPressed()
 		break;
 	case ESimCopterControllerMode::PassengerConfirm:
 		ConfirmControllerPassengerAction();
-		break;
-	case ESimCopterControllerMode::ToolWheel:
-		ConfirmControllerToolWheel();
 		break;
 	default:
 		OpenControllerToolWheel();
@@ -4461,12 +4461,8 @@ void ASimCopterHelicopterPawn::ControllerCancelPressed()
 	switch (ControllerMode)
 	{
 	case ESimCopterControllerMode::DispatchWheel:
-		CloseControllerMode();
-		break;
 	case ESimCopterControllerMode::ToolWheel:
-		SetSelectedTool(ControllerToolWheelOriginal);
-		ControllerMode = ESimCopterControllerMode::None;
-		RefreshDashboardSeats();
+		// There is no cancel button: releasing with the stick centred closes without acting.
 		break;
 	case ESimCopterControllerMode::PassengerConfirm:
 		ControllerMode = ESimCopterControllerMode::PassengerSelect;
@@ -4584,14 +4580,22 @@ void ASimCopterHelicopterPawn::ControllerDPadRightReleased()
 
 void ASimCopterHelicopterPawn::UpdateControllerInput(const float DeltaSeconds)
 {
-	UpdateControllerRadialSelection();
-
-	// Releases are not delivered while a menu has the game paused; never let a slide stick.
+	// Releases are not delivered while a menu has the game paused; never let a slide or an open
+	// wheel stick. A wheel whose release was missed closes without acting.
 	if (const APlayerController* PlayerController = Cast<APlayerController>(GetController()))
 	{
 		bControllerSlideLeftHeld &= PlayerController->IsInputKeyDown(EKeys::Gamepad_LeftShoulder);
 		bControllerSlideRightHeld &= PlayerController->IsInputKeyDown(EKeys::Gamepad_RightShoulder);
+		if ((ControllerMode == ESimCopterControllerMode::ToolWheel &&
+				!PlayerController->IsInputKeyDown(EKeys::Gamepad_FaceButton_Bottom)) ||
+			(ControllerMode == ESimCopterControllerMode::DispatchWheel &&
+				!PlayerController->IsInputKeyDown(EKeys::Gamepad_FaceButton_Right)))
+		{
+			CloseControllerMode();
+			RefreshDashboardSeats();
+		}
 	}
+	UpdateControllerRadialSelection();
 
 	const bool bRadialOwnsRightStick =
 		ControllerMode == ESimCopterControllerMode::DispatchWheel ||
@@ -4658,14 +4662,13 @@ void ASimCopterHelicopterPawn::UpdateControllerRadialSelection()
 		FVector2D(ControllerRightXInput, ControllerRightYInput),
 		SlotCount,
 		ControllerRadialIndex);
-	// A centred stick keeps the last highlight: the same thumb has to leave the stick to press A.
-	if (NewIndex == INDEX_NONE || NewIndex == ControllerRadialIndex)
+	if (NewIndex == ControllerRadialIndex)
 	{
 		return;
 	}
 
 	ControllerRadialIndex = NewIndex;
-	if (ControllerMode == ESimCopterControllerMode::DispatchWheel)
+	if (ControllerMode == ESimCopterControllerMode::DispatchWheel && NewIndex != INDEX_NONE)
 	{
 		SelectedDispatchService = SimCopterControllerInput::GetDispatchSelection(ControllerRadialIndex).ServiceIndex;
 	}
