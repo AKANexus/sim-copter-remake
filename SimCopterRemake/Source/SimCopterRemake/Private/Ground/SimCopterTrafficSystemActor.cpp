@@ -4226,6 +4226,24 @@ bool ASimCopterTrafficSystemActor::TryRetargetDispatchVehicle(FSimCopterDispatch
 		}
 	}
 
+	// FUN_004be5e0 plans from the node at the end of the stretch the car is already on, so a new
+	// destination never turns it round between nodes. Planning from the tile it stands on sent it
+	// back to that tile's centre each time a chased car reached a new tile.
+	int32 PreviousNode = INDEX_NONE;
+	if (const ASimCopterGroundAgent* Agent = Vehicle.Agent.Get(); Agent != nullptr && Agent->HasMoveTarget())
+	{
+		const int32* FromNode = RoadNodeIndexByTile.Find(FromRoadTile);
+		const int32 NodeAhead = Agent->GetRouteTargetNode();
+		if (FromNode != nullptr && RoadNodes.IsValidIndex(NodeAhead) &&
+			!SimCopterTunnel::IsPortal(RoadNodes[*FromNode].BuildingId) &&
+			!SimCopterTunnel::IsPortal(RoadNodes[NodeAhead].BuildingId) &&
+			SimCopterDispatch::CanReplanFromNodeAhead(*FromNode, NodeAhead, RoadNodes[*FromNode].Neighbors))
+		{
+			FromRoadTile = FIntPoint(RoadNodes[NodeAhead].FileX, RoadNodes[NodeAhead].FileY);
+			PreviousNode = NodeAhead != *FromNode ? *FromNode : Agent->GetRoutePrevNode();
+		}
+	}
+
 	TArray<int32> Route;
 	if (!TryPlanRoadRoute(FromRoadTile, DestinationTile, Route))
 	{
@@ -4235,6 +4253,12 @@ bool ASimCopterTrafficSystemActor::TryRetargetDispatchVehicle(FSimCopterDispatch
 	Vehicle.DestinationTile = DestinationTile;
 	Vehicle.RouteNodes = MoveTemp(Route);
 	Vehicle.RouteCursor = 0;
+	if (RoadNodes.IsValidIndex(PreviousNode))
+	{
+		// AdvanceDispatchRoute reads the node behind the cursor to keep the car in its lane.
+		Vehicle.RouteNodes.Insert(PreviousNode, 0);
+		Vehicle.RouteCursor = 1;
+	}
 	AdvanceDispatchRoute(Vehicle);
 	return true;
 }
