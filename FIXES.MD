@@ -314,8 +314,9 @@ suspect in area".
 **Cause.** A chasing police car parked as soon as it reached its destination tile. In the original
 (`FUN_004b9e40` case 2) it halts only when the burglar's car is stopping.
 
-**Fix.** Keep chasing until the burglar's car is stopping. Unlike the original, the officer also
-gets out for a wanted criminal on foot within four tiles.
+**Fix.** Keep chasing until the burglar's car is stopping. As in the original, chase mode (F5)
+never lets an officer out for someone on foot or for a riot. That is what the normal call (F4) is
+for.
 
 **How to test.** Chase the burglar with two or three police cars, moving the light off the car now
 and then. No police car should park until the burglar is stopping.
