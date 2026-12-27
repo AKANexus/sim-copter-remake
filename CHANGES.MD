@@ -21,6 +21,13 @@ A mode, entered with a key, an option or a menu, that pauses all game mechanics 
 timers, fuel use and so on) while the player adjusts the chase camera with the sticks or with
 `W` `A` `S` `D` `Q` `E` `R` `F`. Leaving the mode unpauses everything.
 
+### Left stick selects in the wheels
+
+The left stick, instead of the right one, should select the option in the tool and dispatch wheels.
+The right thumb is already holding `A` or `B` while a wheel is open.
+
+**Known effect.** The helicopter will not respond to the left stick while a wheel is open.
+
 ### Rework the three views
 
 The original game had three views: Chase, Top down and Cockpit.
