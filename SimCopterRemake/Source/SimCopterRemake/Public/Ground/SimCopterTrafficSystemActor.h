@@ -1003,6 +1003,9 @@ public:
 	// their feet - i.e. holding the hands-up pose or walking to the police car.
 	bool HasArrestedCriminalNear(const FVector& WorldLocation, float RadiusCm) const;
 
+	// Anyone within RadiusCm in a criminal state, on foot and not caught yet.
+	bool HasWantedCriminalNear(const FVector& WorldLocation, float RadiusCm) const;
+
 	// SCHOOK: HelicopterObjectCollision 0x0048ad50 (its people arm, narrowed)
 	// The airframe running somebody over. FUN_0048ad50 hands every object overlapping the aircraft
 	// FUN_0049a4f0(0xc, ...), which for a person is interaction mode 12 -> BHAV 912 "Rxn: Large fast

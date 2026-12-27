@@ -115,6 +115,11 @@ bool IsWithinChaseStopOrderRange(const FIntPoint& PoliceTile, const FIntPoint& T
 		FMath::Abs(PoliceTile.Y - TargetTile.Y) <= ChaseStopOrderRings;
 }
 
+bool MayChaseArrive(const bool bHasTargetCar, const bool bTargetHalting, const bool bCriminalOnFootNear)
+{
+	return bHasTargetCar ? bTargetHalting : bCriminalOnFootNear;
+}
+
 bool IsBurglarAboard(const EState State, const EDoorPhase DoorPhase, const bool bDriverReturned)
 {
 	if (State == EState::BurglarOutside)

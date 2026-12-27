@@ -1837,6 +1837,28 @@ bool ASimCopterTrafficSystemActor::HasArrestedCriminalNear(const FVector& WorldL
 	return false;
 }
 
+bool ASimCopterTrafficSystemActor::HasWantedCriminalNear(const FVector& WorldLocation, const float RadiusCm) const
+{
+	const float RadiusSq = FMath::Square(RadiusCm);
+	for (const TWeakObjectPtr<ASimCopterGroundAgent>& AgentPtr : PedestrianAgents)
+	{
+		const ASimCopterGroundAgent* Agent = AgentPtr.Get();
+		if (Agent == nullptr || Agent->IsActorBeingDestroyed() || Agent->IsHidden() ||
+			Agent->GetBehaviorAttribute(EBhavAttr::CriminalCaught) != 0)
+		{
+			continue;
+		}
+		// DAT_0058de80's criminals: states 10..13, BHAV 1300-1303.
+		const int32 State = int32(int16(Agent->GetBehaviorAttribute(EBhavAttr::State)));
+		if (State >= 10 && State <= 13 &&
+			FVector::DistSquared(WorldLocation, Agent->GetActorLocation()) <= RadiusSq)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 int32 ASimCopterTrafficSystemActor::RunOverCriminalsUnderHelicopter(ASimCopterHelicopterPawn& Helicopter)
 {
 	int32 RunOver = 0;
@@ -5272,16 +5294,20 @@ void ASimCopterTrafficSystemActor::UpdateOneDispatchVehicle(SimCopterDispatch::E
 	case ESimCopterDispatchVehicleState::Responding:
 	{
 		bool bHaltBesideTarget = false;
+		bool bMayArrive = true;
 		if (Vehicle.State == ESimCopterDispatchVehicleState::Chasing)
 		{
 			// FUN_004b9e40 case 2 sweeps three rings around the *spotlight* tile first: a
 			// speeder found there is driven to directly, and only when there is none does the
 			// unit fall back to the radius-4 road snap below.
 			bool bChasingTarget = false;
+			bool bHasTarget = false;
+			bool bTargetHalting = false;
 			if (SimCopterDispatch::IsTileInBounds(SpotlightChaseTile))
 			{
 				if (ASimCopterGroundAgent* Target = FindPursuitTarget(SpotlightChaseTile))
 				{
+					bHasTarget = true;
 					int32 TargetX = 0;
 					int32 TargetY = 0;
 					if (Target->TryGetTileCoordinate(TargetX, TargetY))
@@ -5314,8 +5340,9 @@ void ASimCopterTrafficSystemActor::UpdateOneDispatchVehicle(SimCopterDispatch::E
 
 							// FUN_004b9e40 case 2 halts the police car itself as soon as its target
 							// is halting (veh[4] & 0x30) this close, wherever it may stop.
+							bTargetHalting = Target->IsStopOrdered() || Target->IsStopped();
 							bHaltBesideTarget =
-								(Target->IsStopOrdered() || Target->IsStopped()) &&
+								bTargetHalting &&
 								SimCopterCriminalCar::GetTileStepDistance(PoliceTile, TargetTile) <
 									SimCopterCriminalCar::ChaseHaltTileSteps &&
 								CanVehicleStopOnTile(PoliceTile);
@@ -5336,13 +5363,19 @@ void ASimCopterTrafficSystemActor::UpdateOneDispatchVehicle(SimCopterDispatch::E
 					TryRetargetDispatchVehicle(Vehicle, ChaseRoadTile);
 				}
 			}
+
+			const float OnFootRadiusCm = GetPeopleWorldCmPerOriginalUnit() * 64.0f *
+				static_cast<float>(SimCopterDispatch::TargetRoadSnapRadius);
+			bMayArrive = SimCopterCriminalCar::MayChaseArrive(
+				bHasTarget,
+				bTargetHalting,
+				!bHasTarget && HasWantedCriminalNear(Vehicle.Agent->GetActorLocation(), OnFootRadiusCm));
 		}
 
-		if (bHaltBesideTarget || HasDispatchVehicleArrived(Vehicle))
+		if (bHaltBesideTarget || (bMayArrive && HasDispatchVehicleArrived(Vehicle)))
 		{
 			check(DoesDispatchArrivalEnterOnScene(Vehicle.State));
-			// SCHOOK: PoliceUpdate 0x004b9e40, cases 2 and 3. The F5 chase state only
-			// changes how the destination is acquired while driving. On arrival it calls
+			// SCHOOK: PoliceUpdate 0x004b9e40, cases 2 and 3. Once an F5 car has halted it calls
 			// FUN_004bd980(0xe, 8/0xe, ...), exactly like a fixed police response, so the
 			// shared on-scene pass must put the officer on foot too.
 			Vehicle.State = ESimCopterDispatchVehicleState::OnScene;
