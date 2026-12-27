@@ -45,6 +45,25 @@ service that is under the spotlight.
 The original game has something close: Shift+F2-F5, which releases one chosen service around the
 spotlight.
 
+### Aim the dispatch with the camera
+
+While the dispatch wheel is open, the searchlight temporarily follows the camera, so the player can
+point at the exact place the unit should go. When the wheel closes, the searchlight returns to its
+previous position.
+
+- The dispatch wheel loses the Cancel option in its centre, so the view is clear for aiming.
+- Cancelling works the same way: closing the wheel with none of the four services selected does
+  nothing.
+
+**Depends on** [PR 8](https://github.com/AKANexus/sim-copter-remake/pull/8), still open. There, the
+left stick selects the option, the right stick moves the camera while the wheel is open, and the
+centre shows Cancel.
+
+**Related.** With "Recall only the service under the spotlight" above, `Y` would recall what the
+camera is pointing at.
+
+**Undecided.** Whether to suggest it to the original project.
+
 ### Subtitles for voices
 
 Subtitles for the dispatcher, the pilot's megaphone, and the police and ambulance radios. A
