@@ -737,7 +737,10 @@ private:
 	void DispatchScheduledType(int32 Bucket);
 
 	// FUN_004a92f0 helpers.
-	bool TryPickRandomTileNearCamera(int32& OutX, int32& OutY); // FUN_004abb30
+	bool TryPickRandomTileNearCamera(int32& OutX, int32& OutY); // FUN_004abb30 around DAT_0061a618
+	void PickRandomTileNear(int32 OriginX, int32 OriginY, int32& OutX, int32& OutY); // FUN_004abb30
+	// FUN_004a7a10's 0x40 arm: ten rolls for the building a transport party waits at.
+	bool TryPickTransportPickupTile(int32 DestinationX, int32 DestinationY, int32& OutX, int32& OutY);
 	void NoteCreationResult(bool bCreated);
 
 	// FUN_004a7a10 helpers.
