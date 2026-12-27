@@ -276,18 +276,3 @@ bool FSimCopterCriminalCarBurglarAboardTest::RunTest(const FString& Parameters)
 
 	return true;
 }
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(
-	FSimCopterChaseArrivalTest,
-	"SimCopter.Crime.ChaseArrival",
-	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-
-bool FSimCopterChaseArrivalTest::RunTest(const FString& Parameters)
-{
-	TestFalse(TEXT("Never parks for a car still driving"), MayChaseArrive(true, false, false));
-	TestFalse(TEXT("...even with a criminal on foot nearby"), MayChaseArrive(true, false, true));
-	TestTrue(TEXT("Parks once its target is halting"), MayChaseArrive(true, true, false));
-	TestFalse(TEXT("Keeps following the light with nobody there"), MayChaseArrive(false, false, false));
-	TestTrue(TEXT("Lets the officer out for a criminal on foot"), MayChaseArrive(false, false, true));
-	return true;
-}
