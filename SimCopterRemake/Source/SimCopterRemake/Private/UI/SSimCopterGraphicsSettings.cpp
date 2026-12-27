@@ -1111,6 +1111,21 @@ void SSimCopterGraphicsSettings::PopulateRows(const TSharedRef<SVerticalBox>& Ro
 				LOCTEXT("PercentFormat", "{0}%"), FText::AsNumber(FMath::RoundToInt(Scale * 100.0f)));
 		}));
 
+	AddRow(BuildCheckboxRow(
+		LOCTEXT("Subtitles", "Subtitles"),
+		[this]()
+		{
+			const USimCopterSettings* Settings = GetSettings(this);
+			return Settings == nullptr || Settings->AreSubtitlesEnabled();
+		},
+		[this](const bool bEnabled)
+		{
+			if (USimCopterSettings* Settings = GetSettings(this))
+			{
+				Settings->SetSubtitlesEnabled(bEnabled);
+			}
+		}));
+
 	const auto AddFovRow = [this, &AddRow](
 		const FText& Label,
 		TFunction<float(const USimCopterSettings*)> Getter,
@@ -1366,6 +1381,7 @@ void SSimCopterGraphicsSettings::CaptureEnteredState()
 		Entered.DayRealMinutes = Settings->GetDayRealMinutes();
 		Entered.NightRealMinutes = Settings->GetNightRealMinutes();
 		Entered.HudScale = Settings->GetHudScale();
+		Entered.bSubtitles = Settings->AreSubtitlesEnabled();
 		Entered.OnFootFov = Settings->GetOnFootFov();
 		Entered.HelicopterFov = Settings->GetHelicopterFov();
 		Entered.CockpitFov = Settings->GetCockpitFov();
@@ -1419,6 +1435,7 @@ void SSimCopterGraphicsSettings::RestoreEnteredState()
 		Settings->SetDayRealMinutes(Entered.DayRealMinutes);
 		Settings->SetNightRealMinutes(Entered.NightRealMinutes);
 		Settings->SetHudScale(Entered.HudScale);
+		Settings->SetSubtitlesEnabled(Entered.bSubtitles);
 		Settings->SetOnFootFov(Entered.OnFootFov);
 		Settings->SetHelicopterFov(Entered.HelicopterFov);
 		Settings->SetCockpitFov(Entered.CockpitFov);

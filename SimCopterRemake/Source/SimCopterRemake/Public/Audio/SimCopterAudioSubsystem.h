@@ -23,6 +23,7 @@
 
 #include "CoreMinimal.h"
 #include "Audio/SimCopterSoundTable.h"
+#include "Audio/SimCopterSubtitles.h"
 #include "Subsystems/WorldSubsystem.h"
 #include "SimCopterAudioSubsystem.generated.h"
 
@@ -199,6 +200,9 @@ public:
 
 	/** True if a dispatcher voice clip is currently playing or queued. */
 	bool IsRadioVoicePlayingOrQueued() const;
+
+	/** What is being said right now, for the subtitle overlay. Empty when nobody is speaking. */
+	FText GetSubtitleText() const;
 
 	// --- one-off files outside the table ---
 
@@ -395,6 +399,10 @@ private:
 	TArray<int32> DispatchVoiceQueue;
 	int32 CurrentDispatchVoiceId = INDEX_NONE;
 	double CurrentDispatchVoiceEndTime = 0.0;
+
+	/** Lines on screen; fed by the three places a spoken clip can start. */
+	FSimCopterSubtitleTrack SubtitleTrack;
+	void ShowSubtitle(const FString& WavName, double DurationSeconds);
 
 	/** Clips loaded by PlayFile2D / SetFile, keyed by lowercase relative path. */
 	TMap<FString, FSimCopterPcmClip> ClipCache;

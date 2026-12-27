@@ -193,6 +193,10 @@ public:
 	bool IsAutoQuietEnabled() const { return bAutoQuiet; }
 	void SetAutoQuietEnabled(bool bEnabled);
 
+	/** Subtitles for the spoken clips. The remake's own; its row is on the Options page. */
+	bool AreSubtitlesEnabled() const { return bSubtitlesEnabled; }
+	void SetSubtitlesEnabled(bool bEnabled) { bSubtitlesEnabled = bEnabled; }
+
 	// --- graphics (the remake's, control 0x7d5) ---
 
 	/**
@@ -422,6 +426,9 @@ private:
 
 	UPROPERTY(Config)
 	bool bAutoQuiet = true;
+
+	UPROPERTY(Config)
+	bool bSubtitlesEnabled = true;
 
 	UPROPERTY(Config)
 	bool bLowPowerMode = false;
