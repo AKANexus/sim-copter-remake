@@ -37,14 +37,6 @@ The original game had three views: Chase, Top down and Cockpit.
   - From memory, and to be checked: in the original game the water cannon was visible in this view
     when the helicopter had one.
 
-### Recall only the service under the spotlight
-
-`Y` in the controller's dispatch wheel recalls every dispatched vehicle. It should recall only the
-service that is under the spotlight.
-
-The original game has something close: Shift+F2-F5, which releases one chosen service around the
-spotlight.
-
 ### Aim the dispatch with the camera
 
 While the dispatch wheel is open, the searchlight temporarily follows the camera, so the player can
@@ -59,8 +51,8 @@ previous position.
 left stick selects the option, the right stick moves the camera while the wheel is open, and the
 centre shows Cancel.
 
-**Related.** With "Recall only the service under the spotlight" above, `Y` would recall what the
-camera is pointing at.
+**Related.** With PR 8, `X` in the dispatch wheel recalls the unit closest to the spotlight, so it
+would recall what the camera is pointing at.
 
 **Undecided.** Whether to suggest it to the original project.
 
@@ -71,21 +63,27 @@ firefighter radio could also be created.
 
 ## Em andamento
 
-### Left stick selects in the wheels
+### One controller menu on A
 
 [PR 8](https://github.com/AKANexus/sim-copter-remake/pull/8), waiting to be built and tested
 
-The left stick, instead of the right one, selects the option in the tool and dispatch wheels.
+`A` opens a menu with dispatch, tools and passengers, instead of one wheel on `A` and another on `B`.
+Nothing has to be held.
 
-- One press of `A` or `B` opens the wheel, and a second press of the same button selects. Before,
-  the button had to be held.
-- The centre of the wheel is a visible Cancel option. Letting go of the stick returns to it, and
-  selecting it does nothing.
+| Where | `A` | `B` | `X` | `Y` | D-pad |
+| --- | --- | --- | --- | --- | --- |
+| Dispatch (opens first) | Dispatch | Close | Recall the unit closest to the spotlight | | Left: passengers. Right: tools |
+| Tools | Equip | Back to dispatch | | | |
+| Passengers | | Back to dispatch | | Drop, after a confirmation | Choose the passenger |
+
+- The left stick, instead of the right one, points at the option. The centre of each wheel is Cancel.
 - The helicopter does not respond to the left stick while a wheel is open. `RT` / `LT` and
-  `LB` / `RB` still work.
-- The right stick stays free look while a wheel is open.
+  `LB` / `RB` still work, and the right stick stays free look.
 - A direction already held when a wheel opens or closes is ignored until the stick centres or
   changes direction.
+- The controller no longer recalls every dispatched vehicle at once. The original game has something
+  close to the new `X`: Shift+F2-F5, which releases one chosen service around the spotlight.
+- Outside the menu, `B` does nothing.
 
 ## Encerrados
 
