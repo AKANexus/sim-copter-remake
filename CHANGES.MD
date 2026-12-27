@@ -49,8 +49,11 @@ firefighter radio could also be created.
 [PR 8](https://github.com/AKANexus/sim-copter-remake/pull/8), waiting to be built and tested
 
 The left stick, instead of the right one, selects the option in the tool and dispatch wheels.
-The right thumb is already holding `A` or `B` while a wheel is open.
 
+- One press of `A` or `B` opens the wheel, and a second press of the same button selects. Before,
+  the button had to be held.
+- The centre of the wheel is a visible Cancel option. Letting go of the stick returns to it, and
+  selecting it does nothing.
 - The helicopter does not respond to the left stick while a wheel is open. `RT` / `LT` and
   `LB` / `RB` still work.
 - The right stick stays free look while a wheel is open.
