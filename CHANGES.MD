@@ -63,7 +63,7 @@ firefighter radio could also be created.
 
 ## Em andamento
 
-### Easier equipment page with the controller
+### Easier hangar with the controller
 
 [PR 7](https://github.com/AKANexus/sim-copter-remake/pull/7), not tested in the game yet
 
@@ -75,6 +75,10 @@ Three changes to the hangar's Upgrades page:
   own it, or to Sell if they do. If they cannot afford it, the selection stays on the item. After a
   purchase or sale it returns to the item.
 - **`B` goes to Done.** With Done selected, both `A` and `B` leave the page.
+
+In the rest of the hangar, `B` is now Back: Catalog, Mission Log and Inventory return to the hangar's
+main page, and from there `B` leaves the hangar. Before, `B` did nothing there. The other menus
+already worked this way, except the main menu, where `B` still does nothing.
 
 ## Encerrados
 
