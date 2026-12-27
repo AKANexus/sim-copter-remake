@@ -17,6 +17,7 @@ Fixes that already have code:
 | --- | --- | --- | --- |
 | [Transport passengers sent into the water](#transport-passengers-sent-into-the-water) | Yes | Not confirmed | No |
 | [UFO flies in every city](#ufo-flies-in-every-city) | Yes | Not confirmed | No |
+| [Yellow selection borders misaligned in windowed mode](#yellow-selection-borders-misaligned-in-windowed-mode) | No, in review | No | No |
 | [Black trees and signs](#black-trees-and-signs) | No, on hold | No | No |
 
 The first two compile in Unreal. Their automation tests have not been run.
@@ -48,11 +49,6 @@ aligned with the road they were on.
 ### Sun leaks through the hangar roof
 
 **Bug.** On entering the hangar, sunlight leaks through the roof.
-
-### Yellow selection borders misaligned in windowed mode
-
-**Bug.** With the Xbox controller, the yellow selection borders in the interface line up only in full
-screen. In windowed mode they are misaligned.
 
 ### Black trees and signs
 
@@ -111,6 +107,22 @@ no Apache in play, the UFO should never appear.
 **Overlap.** The branch conflicts with the original project's
 [PR 10](https://github.com/JamesIV4/sim-copter-remake/pull/10), which does not change when the UFO
 flies.
+
+### Yellow selection borders misaligned in windowed mode
+
+- **Original issue:** none known
+- **Fork PR:** [PR 7](https://github.com/AKANexus/sim-copter-remake/pull/7)
+- **Branch to send:** [`claude/project-thread-eb0ado`](https://github.com/AKANexus/sim-copter-remake/tree/claude/project-thread-eb0ado)
+
+**Bug.** With the Xbox controller, the yellow selection borders in the menus line up only in full
+screen. In windowed mode they are shifted by the window's position on the desktop.
+
+**Fix.** The border is now placed in window coordinates instead of desktop coordinates. All menus
+share this code. Not compiled yet.
+
+**How to test.** Run in a window away from the top-left corner of the screen and move through the
+menus with the controller. The border should stay on the selected item, also after moving the
+window.
 
 ## Encerrados
 
