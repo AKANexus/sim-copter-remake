@@ -54,6 +54,19 @@ riot.
 **To confirm.** In the screenshot the vehicle is white with a red bar on the roof, so it looks like
 an emergency vehicle. Check whether ordinary traffic does the same.
 
+### Dispatched units cannot be cancelled
+
+**Bug.** It is impossible to cancel a call for a unit (police, ambulance or fire truck).
+
+**To confirm.** The remake has controls meant for this: `Y` in the controller's dispatch wheel
+recalls every vehicle, and the dispatch panel has a CLEAR button (Shift+F2-F5 on the keyboard) that
+releases the selected service around the spotlight. It is not yet known whether these were tried and
+failed.
+
+### Voice lines missing when calling a unit
+
+**Bug.** The voice lines that should play when the player calls a unit are missing.
+
 ### Sun leaks through the hangar roof
 
 **Bug.** On entering the hangar, sunlight leaks through the roof.
