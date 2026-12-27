@@ -19,6 +19,7 @@ Fixes that already have code:
 | [UFO flies in every city](#ufo-flies-in-every-city) | Yes | Yes | No, waiting for my review |
 | [Yellow selection borders misaligned in windowed mode](#yellow-selection-borders-misaligned-in-windowed-mode) | Yes | Alignment confirmed; dark edge seen in a screenshot | No, waiting for my review |
 | [Police never catch the burglar on foot](#police-never-catch-the-burglar-on-foot) | No, in PR 11 | No | No |
+| [All vehicles drive twice as fast](#all-vehicles-drive-twice-as-fast) | No, in PR 12 | No | No |
 | [Black trees and signs](#black-trees-and-signs) | No, on hold | No | No |
 
 The first three compile in Unreal. Their automation tests have not been run.
@@ -173,7 +174,7 @@ window.
 
 ### Police never catch the burglar on foot
 
-- **Status:** written, not compiled or tested in the game yet. Nothing has been sent.
+- **Status:** being tested in the game; the chase itself is not confirmed yet. Nothing has been sent.
 - **Original issue:** none known
 - **Fork PR:** [PR 11](https://github.com/AKANexus/sim-copter-remake/pull/11)
 - **Branch to send:** [`claude/project-thread-6mb3lv`](https://github.com/AKANexus/sim-copter-remake/tree/claude/project-thread-6mb3lv)
@@ -211,6 +212,29 @@ car. It should keep driving until the police car is beside it. The burglar shoul
 foot with the officer behind. The log prints `Dispatch: police officer (state 8) got out`.
 
 **Related.** Not the same cause as [Vehicle driving](#vehicle-driving).
+
+### All vehicles drive twice as fast
+
+- **Status:** written, not compiled or tested in the game yet. Nothing has been sent.
+- **Original issue:** none known
+- **Fork PR:** [PR 12](https://github.com/AKANexus/sim-copter-remake/pull/12)
+- **Branch to send:** [`claude/fix-vehicle-speed-floor`](https://github.com/AKANexus/sim-copter-remake/tree/claude/fix-vehicle-speed-floor)
+
+**Bug.** Every vehicle drives about twice as fast as in the original game. A burglar or a speeder
+goes faster than the first helicopter, so the spotlight cannot be kept on it.
+
+**Cause.** The code is the same in the original project's `main` (`11977d3`). The traffic system
+gives each vehicle its original speed, 225 to 294 cm/s (`FUN_0049dbb0`), but `ApplyAgentShape` then
+raises anything below 520 cm/s to 520. All vehicles end up at the same 520, and the burglar, speeder
+and police multipliers are applied on top.
+
+**Measured in the game.** An ordinary car crossed 10 tiles in 7.6 seconds. At 520 cm/s that takes
+7.7 seconds. In the original it takes 14 to 18.
+
+**Fix.** Remove the 520 minimum for vehicles.
+
+**How to test.** In a new session, time an ordinary car over 10 tiles in a straight line: 14 to 18
+seconds. A saved game keeps the old speed for vehicles already on the map.
 
 ## Encerrados
 
