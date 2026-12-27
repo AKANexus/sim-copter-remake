@@ -47,7 +47,7 @@ previous position.
 - Cancelling works the same way: closing the wheel with none of the four services selected does
   nothing.
 
-**Depends on** [PR 8](https://github.com/AKANexus/sim-copter-remake/pull/8), still open. There, the
+**Builds on** [PR 8](https://github.com/AKANexus/sim-copter-remake/pull/8), already merged. There, the
 left stick selects the option, the right stick moves the camera while the wheel is open, and the
 centre is empty.
 
@@ -63,9 +63,13 @@ firefighter radio could also be created.
 
 ## Em andamento
 
+None yet.
+
+## Encerrados
+
 ### One controller menu on A
 
-[PR 8](https://github.com/AKANexus/sim-copter-remake/pull/8), waiting to be built and tested
+[PR 8](https://github.com/AKANexus/sim-copter-remake/pull/8), 2026-12-27
 
 `A` opens a menu with dispatch, tools and passengers, instead of one wheel on `A` and another on `B`.
 Nothing has to be held.
@@ -88,11 +92,9 @@ Nothing has to be held.
   close to the new `X`: Shift+F2-F5, which releases one chosen service around the spotlight.
 - Outside the menu, `B` does nothing.
 
-## Encerrados
-
 ### Xbox controller layout in the helicopter
 
-[PR 3](https://github.com/AKANexus/sim-copter-remake/pull/3), 2026-12-27
+[PR 3](https://github.com/AKANexus/sim-copter-remake/pull/3), 2026-12-27. PR 8 above later replaced the wheels described here.
 
 | Control | Original project | This fork |
 | --- | --- | --- |
