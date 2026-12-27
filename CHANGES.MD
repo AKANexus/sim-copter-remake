@@ -49,9 +49,11 @@ firefighter radio could also be created.
 
 ## Em andamento
 
+## Encerrados
+
 ### Toggle the spotlight with R3 alone
 
-[PR 10](https://github.com/AKANexus/sim-copter-remake/pull/10)
+[PR 10](https://github.com/AKANexus/sim-copter-remake/pull/10), 2026-12-27
 
 Clicking R3 toggles the spotlight. In the original project, R3 is a modifier: holding it turns the
 left stick into a slide, makes `X` toggle the spotlight, and blocks the winch and megaphone controls
@@ -59,8 +61,6 @@ on the D-pad.
 
 **Why.** `LB` and `RB` already slide the helicopter, so R3 is free for the spotlight, with no
 combination to hold.
-
-## Encerrados
 
 ### Rework the three views
 
