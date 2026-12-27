@@ -47,6 +47,9 @@ public:
 
 	virtual FReply OnKeyDown(const FGeometry& MyGeometry, const FKeyEvent& InKeyEvent) override;
 
+protected:
+	virtual bool OnControllerBack() override;
+
 private:
 	enum class EPage : uint8
 	{
@@ -86,6 +89,12 @@ private:
 	TSharedPtr<SConstraintCanvas> PageCanvas;
 	TSharedPtr<class SOverlay> Backdrop;
 	TSharedPtr<SWidget> InitialFocusWidget;
+
+	// The upgrades page's controls the controller highlight jumps between. Null on every other page.
+	TSharedPtr<SWidget> UpgradeItemWidget; // the item in UpgradeRow
+	TSharedPtr<SWidget> UpgradeBuyWidget;
+	TSharedPtr<SWidget> UpgradeSellWidget;
+	TSharedPtr<SWidget> UpgradeDoneWidget;
 
 	void ShowPage(EPage NewPage);
 	void RebuildPage();

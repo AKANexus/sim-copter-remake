@@ -208,7 +208,7 @@ FReply SSimCopterNavigableMenu::OnPreviewKeyDown(const FGeometry& Geometry, cons
 			bEditingControl = false;
 			FSlateApplication::Get().SetUserFocus(Event.GetUserIndex(), SharedThis(this), EFocusCause::Navigation);
 		}
-		else if (GetTypeAsString() != TEXT("SSimCopterMainMenu"))
+		else if (!OnControllerBack() && GetTypeAsString() != TEXT("SSimCopterMainMenu"))
 			OnKeyDown(Geometry, KeyEvent(EKeys::Escape, Event.GetUserIndex()));
 		return FReply::Handled();
 	}

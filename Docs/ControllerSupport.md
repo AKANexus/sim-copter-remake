@@ -110,6 +110,10 @@ hangar pages and airport check-up use spatial controller navigation:
   then `A` to confirm. Text entry itself uses the platform's text input.
 - `B` first leaves an active control, then cancels or goes back one page. On the root
   main menu it stays on the menu; choose Quit and press `A` to exit.
+- On the hangar's Upgrades page each item, icon and description, is one selection. `A` on it
+  moves the outline to Buy, or to Sell if you own it; if you cannot afford it, the outline stays on
+  the item. After a purchase or sale it returns to the item. `B` goes to Done, and with Done
+  selected `A` or `B` leaves the page.
 - Hangar catalog tabs and equipment hotspots are included. Settings scroll to reveal
   the selected control. The original main-menu lamps and city preview selection follow
   controller navigation.

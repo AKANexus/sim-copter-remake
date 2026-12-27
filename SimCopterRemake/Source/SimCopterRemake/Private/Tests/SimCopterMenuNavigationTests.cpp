@@ -60,6 +60,13 @@ public:
 	int32 Clicked = INDEX_NONE;
 	int32 Clicks = 0;
 	int32 Cancels = 0;
+	int32 BackTarget = INDEX_NONE;
+	virtual bool OnControllerBack() override
+	{
+		if (BackTarget == INDEX_NONE || IsControlSelected(Buttons[BackTarget])) return false;
+		SelectControl(Buttons[BackTarget]);
+		return true;
+	}
 	TSharedPtr<SButton> Buttons[4];
 	TSharedPtr<SSimCopterCheckupSlider> Slider;
 	virtual FReply OnKeyDown(const FGeometry&, const FKeyEvent& Event) override
@@ -92,6 +99,23 @@ bool FSimCopterMenuSpatialTest::RunTest(const FString&)
 	TestEqual(TEXT("A second B cancels the page"), Menu->Cancels, 1);
 	const TArray<FSlateRect> Rects{FSlateRect(0, 0, 50, 50), FSlateRect(100, 0, 150, 50), FSlateRect(0, 100, 50, 150)};
 	TestEqual(TEXT("At the edge focus stays put"), SSimCopterNavigableMenu::FindSpatialTarget(Rects, 0, {-1, 0}), 0);
+	return true;
+}
+
+// The hangar's upgrades page uses this for B: first to Done, then out.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSimCopterMenuBackTargetTest, "SimCopter.Controller.MenuBackTarget",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FSimCopterMenuBackTargetTest::RunTest(const FString&)
+{
+	TSharedRef<SNavigationTestMenu> Menu = SNew(SNavigationTestMenu);
+	Menu->BackTarget = 1;
+	ArrangeMenu(Menu);
+	Press(Menu, EKeys::Gamepad_FaceButton_Right);
+	TestEqual(TEXT("The first B does not leave the page"), Menu->Cancels, 0);
+	Press(Menu, EKeys::Gamepad_FaceButton_Bottom);
+	TestEqual(TEXT("The first B moves the highlight, and A activates that control"), Menu->Clicked, 1);
+	Press(Menu, EKeys::Gamepad_FaceButton_Right);
+	TestEqual(TEXT("The second B leaves the page"), Menu->Cancels, 1);
 	return true;
 }
 

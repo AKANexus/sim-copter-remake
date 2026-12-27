@@ -23,6 +23,11 @@ protected:
 	virtual const FSlateBrush* GetFocusBrush() const override { return nullptr; }
 	virtual void OnControllerSelectionChanged(int32 Index) {}
 	virtual bool IsCapturingControllerBinding() const { return false; }
+	// Controller B with nothing being edited. Return true to replace the default, which cancels the page.
+	virtual bool OnControllerBack() { return false; }
+	// For pages that rebuild their widgets: puts the highlight on a control of the new page.
+	void SelectControl(const TSharedPtr<SWidget>& Control) { SelectedControl = Control; bEditingControl = false; }
+	bool IsControlSelected(const TSharedPtr<SWidget>& Control) const { return Control.IsValid() && SelectedControl.Pin() == Control; }
 
 private:
 	TWeakPtr<SWidget> SelectedControl;
