@@ -41,6 +41,18 @@ Traps:
   the police car.
 - The proximity gate on the on-scene path is `FUN_0049b000 < 3` (octile *tile steps*), not the
   `0x600000` world distance - that one belongs to the chase path.
+- **The chase's own stop order is a different, shorter reach.** A rolling F5 car goes through
+  `FUN_0049dad0`: one ring around *the police car*, and only when the target is `0x11e` and the
+  caller `0x11d`. The `0x600000` arm is gated on flag `0x800`, i.e. the ambient Speeder. The port
+  measured from `DestinationTile`, which is the target's tile by then, so any lit getaway car was
+  stopped from across the map and the burglar was back in it before the police arrived.
+- **The police car halts beside a halted target**, fewer than two steps away, not on its tile; and
+  `FUN_004be6b0` case 3 runs a chasing car at `0x1cccc` (1.8x), or it could never get that close.
+- **Officer state 0xe is for flag `0x800` only.** CARROBBR never carries it, so a burglar always
+  gets state 8, the foot chase. The remake's `IsFleeing()` is not that flag: it is also true for a
+  driving CARROBBR.
+- **The officer must not get out before the burglar does.** BHAV 1401 rec[10] looks for a criminal
+  on foot about five ticks after spawning and gives up at once when there is none.
 - **The stop has two placement outcomes and they are easy to swap.** `FUN_004b8b60` posts
   `EVT_SetCategory` value 4 (`CAT_ExpireSilently`) *only when* `FUN_0049bd00(0xf, 0xd)` returns 0
   - nobody could be placed, so the record is retired with **no payout**. On success it posts

@@ -103,9 +103,26 @@ bool AcceptsStopOrder(
 	return !bAlreadyStopping;
 }
 
-int32 GetOfficerPersonState(const bool bHasTarget, const bool bTargetFleeing)
+int32 GetOfficerPersonState(const bool bHasTarget, const bool bTargetIsSpeeder)
 {
-	return (bHasTarget && bTargetFleeing) ? OfficerStateAgainstFleeing : OfficerStateDefault;
+	return (bHasTarget && bTargetIsSpeeder) ? OfficerStateAgainstFleeing : OfficerStateDefault;
+}
+
+bool IsWithinChaseStopOrderRange(const FIntPoint& PoliceTile, const FIntPoint& TargetTile)
+{
+	// FUN_004beda0(1) walks the full square ring, so a diagonal neighbour counts.
+	return FMath::Abs(PoliceTile.X - TargetTile.X) <= ChaseStopOrderRings &&
+		FMath::Abs(PoliceTile.Y - TargetTile.Y) <= ChaseStopOrderRings;
+}
+
+bool IsBurglarAboard(const EState State, const EDoorPhase DoorPhase, const bool bDriverReturned)
+{
+	if (State == EState::BurglarOutside)
+	{
+		return bDriverReturned || DoorPhase != EDoorPhase::None;
+	}
+	// FUN_004b8b60 places the person as aDrOpen ends and aDrClose starts.
+	return DoorPhase != EDoorPhase::ClosingForBurglary;
 }
 
 int32 GetTileStepDistance(const FIntPoint& A, const FIntPoint& B)

@@ -20,9 +20,9 @@ bool FSimCopterCriminalCarTargetTest::RunTest(const FString& Parameters)
 
 	// FUN_004b9e40: the officer's state depends on what the car was doing.
 	TestEqual(TEXT("No target deploys the plain officer"), GetOfficerPersonState(false, false), 8);
-	TestEqual(TEXT("A stopped non-fleeing target still deploys the plain officer"),
+	TestEqual(TEXT("A burglar, moving or not, deploys the officer who chases on foot"),
 		GetOfficerPersonState(true, false), 8);
-	TestEqual(TEXT("A fleeing target deploys the 0xe officer"), GetOfficerPersonState(true, true), 0xe);
+	TestEqual(TEXT("An ambient Speeder deploys the 0xe officer"), GetOfficerPersonState(true, true), 0xe);
 	TestEqual(TEXT("Every deployed officer uses retail behavior class 0xe"), OfficerBehaviorClass, 0xe);
 
 	// FUN_004a6e60 / FUN_0049be50: the ambient Speeder is maintained independently of the
@@ -176,6 +176,53 @@ bool FSimCopterCriminalCarStopOrderTest::RunTest(const FString& Parameters)
 		AcceptsStopOrder(EState::Fleeing, 0, PoliceCarMessageId, false));
 	TestTrue(TEXT("...but one tick of searchlight is enough to make it stoppable"),
 		AcceptsStopOrder(EState::Fleeing, SpotlightMarkStep, PoliceCarMessageId, false));
+
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FSimCopterCriminalCarChaseRangeTest,
+	"SimCopter.Crime.ChaseRange",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FSimCopterCriminalCarChaseRangeTest::RunTest(const FString& Parameters)
+{
+	// FUN_0049dad0: FUN_004beda0(1) around the police car, diagonals included.
+	const FIntPoint Police(10, 82);
+	TestTrue(TEXT("Same tile"), IsWithinChaseStopOrderRange(Police, Police));
+	TestTrue(TEXT("Next tile along"), IsWithinChaseStopOrderRange(Police, FIntPoint(11, 82)));
+	TestTrue(TEXT("Diagonal neighbour"), IsWithinChaseStopOrderRange(Police, FIntPoint(9, 81)));
+	TestFalse(TEXT("Two tiles off is too far"), IsWithinChaseStopOrderRange(Police, FIntPoint(12, 82)));
+	TestFalse(TEXT("Across the map is too far"), IsWithinChaseStopOrderRange(Police, FIntPoint(78, 70)));
+
+	// Every tile an order can be given from is also close enough for the police car to halt.
+	TestTrue(TEXT("A police car that gave the order halts there"),
+		GetTileStepDistance(Police, FIntPoint(9, 81)) < ChaseHaltTileSteps);
+	TestTrue(TEXT("A chasing car outpaces an unlit getaway car"),
+		ChaseSpeedMultiplier > GetFleeingSpeedMultiplier(true, 0, INDEX_NONE));
+
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FSimCopterCriminalCarBurglarAboardTest,
+	"SimCopter.Crime.BurglarAboard",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FSimCopterCriminalCarBurglarAboardTest::RunTest(const FString& Parameters)
+{
+	// The officer waits through all of these...
+	TestTrue(TEXT("Driving"), IsBurglarAboard(EState::Cruising, EDoorPhase::None, false));
+	TestTrue(TEXT("Pulling over"), IsBurglarAboard(EState::Stopping, EDoorPhase::None, false));
+	TestTrue(TEXT("Door opening"), IsBurglarAboard(EState::Stopping, EDoorPhase::OpeningForBurglary, false));
+	TestTrue(TEXT("Just back"), IsBurglarAboard(EState::BurglarOutside, EDoorPhase::None, true));
+	TestTrue(TEXT("Back, door closing"),
+		IsBurglarAboard(EState::BurglarOutside, EDoorPhase::ClosingForReturn, true));
+
+	// ...and gets out for these.
+	TestFalse(TEXT("Out, door closing behind them"),
+		IsBurglarAboard(EState::Stopping, EDoorPhase::ClosingForBurglary, false));
+	TestFalse(TEXT("On foot"), IsBurglarAboard(EState::BurglarOutside, EDoorPhase::None, false));
 
 	return true;
 }

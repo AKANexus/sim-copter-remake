@@ -200,6 +200,8 @@ public:
 
 	void SetTrafficSpeedScale(float NewSpeedScale);
 	void LimitTrafficSpeedScale(float MaxSpeedScale);
+	// Scales what the traffic passes left this frame, so a car they stopped stays stopped.
+	void MultiplyTrafficSpeedScale(float Multiplier);
 	void ApplyTrafficBrake(float MaxSpeedScale, float DeltaSeconds, float BrakeRate);
 	void AddTrafficVelocityImpulse(const FVector& ImpulseCmPerSec);
 	void MoveByTrafficSeparation(const FVector& WorldDelta);

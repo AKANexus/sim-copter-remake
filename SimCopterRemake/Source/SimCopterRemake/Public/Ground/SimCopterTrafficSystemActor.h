@@ -164,6 +164,9 @@ struct FSimCopterDispatchVehicle
 	// no reason to sit out the rest of its stay.
 	TWeakObjectPtr<ASimCopterGroundAgent> DeployedOfficer;
 	bool bOfficerDeployed = false;
+	// The getaway car is in reach but the burglar is still in it, so the officer stays put. Set
+	// afresh by every police on-scene attempt; not saved.
+	bool bOfficerWaitingForBurglar = false;
 	// FUN_004b8f60 -> FUN_004bd980(0x0c, 5): the state-5 Medik this ambulance put
 	// on the ground. Its person+0x170 points back to Agent, so BHAV 269 can return
 	// to this exact ambulance and opcode 61 can release it.

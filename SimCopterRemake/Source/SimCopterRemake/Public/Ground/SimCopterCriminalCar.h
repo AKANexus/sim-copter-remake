@@ -61,6 +61,17 @@ constexpr int32 SpotlightMarkMax = 10;
 constexpr int32 PursuitScanRings = 3;
 constexpr int32 PursuitMaxTileSteps = 3;
 
+// FUN_004b9e40 case 2, the F5 chase. A rolling police car reaches the getaway car through
+// FUN_0049dad0, whose FUN_004beda0(1) spiral is the eight tiles around the police car itself. An
+// ambient Speeder is excluded there and is ordered from 0x600000 (96.0 units) instead.
+constexpr int32 ChaseStopOrderRings = 1;
+constexpr float ChaseSpeederStopOrderUnits = 96.0f;
+// ...and the police car halts itself once its target is halting fewer than two steps away.
+constexpr int32 ChaseHaltTileSteps = 2;
+// FUN_004be6b0 case 3: a chasing car runs at 0x1cccc times its own road speed, which is what lets
+// it close on a car running at 1.75x.
+constexpr float ChaseSpeedMultiplier = 1.8f;
+
 // FUN_004a6e60 only calls FUN_0049af70 once every 64 simulation ticks after the first
 // successful designation. FUN_0049be50 repeats event 0x21 at 0xa0000 (10.0 s) while a stopped
 // speeder is still waiting for a police car.
@@ -156,8 +167,17 @@ SIMCOPTERREMAKE_API bool AcceptsStopOrder(
 	int32 CallerMessageId,
 	bool bAlreadyStopping);
 
-// FUN_004b9e40: the officer's state is 0xe when the car it just stopped was fleeing, 8 otherwise.
-SIMCOPTERREMAKE_API int32 GetOfficerPersonState(bool bHasTarget, bool bTargetFleeing);
+// FUN_004b9e40: the officer's state is 0xe when the target carries flag 0x800, 8 otherwise. Only
+// FUN_0049af00/FUN_0049af70 raise 0x800, and only on ordinary cars, so it means "ambient Speeder".
+// CARROBBR never has it: a burglar always gets the officer who gives chase on foot.
+SIMCOPTERREMAKE_API int32 GetOfficerPersonState(bool bHasTarget, bool bTargetIsSpeeder);
+
+// FUN_0049dad0's reach: is the target on one of the eight tiles around the police car, or its own?
+SIMCOPTERREMAKE_API bool IsWithinChaseStopOrderRange(const FIntPoint& PoliceTile, const FIntPoint& TargetTile);
+
+// Is the burglar in the getaway car right now? True while it drives, pulls over and opens its door,
+// and again once its driver has come back.
+SIMCOPTERREMAKE_API bool IsBurglarAboard(EState State, EDoorPhase DoorPhase, bool bDriverReturned);
 
 // FUN_0049b000's octile step count, which the pursuit compares against PursuitMaxTileSteps.
 SIMCOPTERREMAKE_API int32 GetTileStepDistance(const FIntPoint& A, const FIntPoint& B);

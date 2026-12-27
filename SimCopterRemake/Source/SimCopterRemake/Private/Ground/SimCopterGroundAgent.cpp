@@ -6423,6 +6423,11 @@ void ASimCopterGroundAgent::LimitTrafficSpeedScale(float MaxSpeedScale)
 	TrafficSpeedScale = FMath::Min(TrafficSpeedScale, FMath::Clamp(MaxSpeedScale, 0.0f, 1.75f));
 }
 
+void ASimCopterGroundAgent::MultiplyTrafficSpeedScale(const float Multiplier)
+{
+	TrafficSpeedScale *= FMath::Max(0.0f, Multiplier);
+}
+
 void ASimCopterGroundAgent::MakeCriminalCar(const int32 InEventId, const int32 CruiseDelay1616)
 {
 	// FUN_004b8540: the pool slot is claimed, the mission event id recorded at +0x113, and the
