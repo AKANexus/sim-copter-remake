@@ -493,6 +493,11 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInterface> TexturedMaterial;
 
+	// M_SimCopterLitSpriteTexture - masked and lit. Trees, signs and other direct images use it when
+	// their textures are decoded at load because the local atlas bake is missing.
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInterface> DirectImageMaterial;
+
 	// M_SimCopterRotorDisc - the near-translucent haze Maxis face type 11 is drawn with. The
 	// helicopter has used it for its rotor blur all along; the city needs it because face type 11
 	// is not a helicopter-only type. PP200, the SC2000 wind power plant, models its whole fan

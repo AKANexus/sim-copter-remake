@@ -119,6 +119,15 @@ int32 MakeMaxisTextureKey(uint8 TextureFile, uint8 TextureNumber)
 	return (static_cast<int32>(TextureFile) << 8) | static_cast<int32>(TextureNumber);
 }
 
+// Texture file 0 is the direct-image space: face types 2 and 13, the sprite cards and the rare
+// direct polygons. Their palette index 0 is the transparency key, so a runtime-decoded one needs the
+// masked material, exactly as BakeCityAtlas.py parents MI_CityImage_<n>. Every other file is an
+// opaque wall/roof atlas page.
+bool IsDirectImageTextureKey(int32 TextureKey)
+{
+	return TextureKey >= 0 && (TextureKey >> 8) == 0;
+}
+
 int32 GetMaxisFaceTextureKey(const FMaxisMeshFace& Face)
 {
 	// Face type 2 keys the same direct-image space as 13 (TextureAtlasIndex is always 0 on them).
@@ -3410,6 +3419,13 @@ ASimCity2000CityActor::ASimCity2000CityActor()
 		TexturedMaterial = TexturedMaterialFinder.Object;
 	}
 
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> DirectImageMaterialFinder(
+		TEXT("/Game/Materials/M_SimCopterLitSpriteTexture.M_SimCopterLitSpriteTexture"));
+	if (DirectImageMaterialFinder.Succeeded())
+	{
+		DirectImageMaterial = DirectImageMaterialFinder.Object;
+	}
+
 	// Shared with the helicopter's rotor blur on purpose: it is the same face type drawn the same
 	// way, and one tuned haze keeps a windmill wheel and a rotor disc reading alike.
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> BlurDiscMaterialFinder(
@@ -3606,6 +3622,10 @@ void ASimCity2000CityActor::RebuildCity()
 	BakedCityAtlasMaterials.PageMaterials.GetKeys(AvailableBakedAtlasPageIds);
 	BakedCityAtlasMaterials.DirectImageMaterials.GetKeys(AvailableBakedDirectImageIds);
 	LastOriginalTextureCount += BakedCityAtlasMaterials.NumLoadedMaterials();
+	if (bRenderOriginalTextures && BakedCityAtlasMaterials.NumLoadedMaterials() == 0)
+	{
+		UE_LOG(LogSimCity2000CityActor, Warning, TEXT("No baked city materials in /Game/Generated/CityAtlas; decoding the original art at load instead, without the night windows. Run Tools/Unreal/BakeCityAtlas.py in the editor to create them."));
+	}
 
 	const bool bUseBakedCityMeshTextures = BakedCityAtlasMaterials.PageMaterials.Num() > 0 || BakedCityAtlasMaterials.DirectImageMaterials.Num() > 0;
 	const bool bUseBakedTerrainTextures = BakedCityAtlasMaterials.TerrainLowMaterial != nullptr || BakedCityAtlasMaterials.TerrainHighMaterial != nullptr;
@@ -4102,6 +4122,12 @@ void ASimCity2000CityActor::RebuildCity()
 	const bool bUseInstancedBuildings = bRenderOriginalMeshes && bOriginalMeshLibraryLoaded && bInstanceBuildingMeshes;
 	TileBuildingIds.Init(INDEX_NONE, FSimCity2000City::TileCount);
 
+	// Parent for a texture decoded at load, used when the local atlas bake does not exist.
+	auto GetRuntimeTextureParent = [this](int32 TextureKey) -> UMaterialInterface*
+	{
+		return IsDirectImageTextureKey(TextureKey) && DirectImageMaterial != nullptr ? DirectImageMaterial : TexturedMaterial;
+	};
+
 	// One material per section key, shared by every model that uses it, so a texture is not
 	// re-instanced per building.
 	TMap<int32, UMaterialInterface*> BuildingSectionMaterials;
@@ -4135,11 +4161,11 @@ void ASimCity2000CityActor::RebuildCity()
 				Resolved = *Baked;
 			}
 		}
-		else if (TexturedMaterial != nullptr)
+		else if (UMaterialInterface* RuntimeParent = GetRuntimeTextureParent(SectionKey))
 		{
 			if (UTexture2D* const* Texture = OriginalTexturesByKey.Find(SectionKey))
 			{
-				if (UMaterialInstanceDynamic* TextureMaterial = UMaterialInstanceDynamic::Create(TexturedMaterial, this))
+				if (UMaterialInstanceDynamic* TextureMaterial = UMaterialInstanceDynamic::Create(RuntimeParent, this))
 				{
 					TextureMaterial->SetTextureParameterValue(TEXT("Texture"), *Texture);
 					OriginalTextureMaterials.Add(TextureMaterial);
@@ -5523,7 +5549,7 @@ void ASimCity2000CityActor::RebuildCity()
 		}
 		else
 		{
-			UMaterialInstanceDynamic* TextureMaterial = UMaterialInstanceDynamic::Create(TexturedMaterial, this);
+			UMaterialInstanceDynamic* TextureMaterial = UMaterialInstanceDynamic::Create(GetRuntimeTextureParent(TextureKey), this);
 			if (TextureMaterial != nullptr)
 			{
 				TextureMaterial->SetTextureParameterValue(TEXT("Texture"), RuntimeTexture);

@@ -18,6 +18,15 @@ Ruled out on the way: these meshes are **not Nanite** (no `NaniteSettings` anywh
 actor — the material's `used_with_nanite` flag is defensive), so the Nanite programmable-raster
 explanation does not apply here.
 
+## Black slabs instead of trees = the atlas bake is missing (2026-12-27)
+
+`Content/Generated/CityAtlas` is gitignored, so a fresh clone has none of it until
+`Tools/Unreal/BakeCityAtlas.py` runs in the editor. The city actor then decodes the art at load, and
+that fallback put every texture on the opaque `M_SimCopterLitTexture`: the alpha key was in the
+texture and nothing read it. Direct images (texture file 0) now use `M_SimCopterLitSpriteTexture`,
+the parent the bake gives them. The log warns when the bake is missing. Still run it: the fallback
+has no night pages or painted window masks.
+
 ## Per-family shading ceilings (2026-08-07)
 
 Making the cards Default Lit fixed the inversion but created a new one at the other end: **in bright
