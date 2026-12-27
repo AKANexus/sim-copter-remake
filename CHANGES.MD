@@ -56,6 +56,18 @@ would recall what the camera is pointing at.
 
 **Undecided.** Whether to suggest it to the original project.
 
+### Easier equipment page with the controller
+
+Two changes to the hangar's Upgrades page, which can be done together:
+
+- **One selection per item.** The yellow selection border can land on an item's icon or on its
+  description, and both do the same thing. It should surround the whole item, icon and description
+  together.
+- **Jump to the right button.** Choosing an item should move the selection straight to Buy if the
+  player does not own it, or to Sell if they do.
+
+**To decide.** Where the selection goes when the player cannot afford the item.
+
 ### Subtitles for voices
 
 Subtitles for the dispatcher, the pilot's megaphone, and the police and ambulance radios. A
