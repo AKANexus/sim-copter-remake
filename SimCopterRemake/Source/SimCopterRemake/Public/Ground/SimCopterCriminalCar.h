@@ -187,6 +187,12 @@ SIMCOPTERREMAKE_API int32 GetOfficerPersonState(bool bHasTarget, bool bTargetIsS
 // FUN_0049dad0's reach: is the target on one of the eight tiles around the police car, or its own?
 SIMCOPTERREMAKE_API bool IsWithinChaseStopOrderRange(const FIntPoint& PoliceTile, const FIntPoint& TargetTile);
 
+// May an F5 car that has reached its destination park and put its officer out? FUN_004b9e40 case 2
+// halts only once its target is halting (veh[4] & 0x30), so it never parks for a car still driving.
+// With no target car the original keeps following the light for good; the remake also lets the
+// officer out for a criminal who is on foot nearby.
+SIMCOPTERREMAKE_API bool MayChaseArrive(bool bHasTargetCar, bool bTargetHalting, bool bCriminalOnFootNear);
+
 // Is the burglar in the getaway car right now? True while it drives, pulls over and opens its door,
 // and again once its driver has come back.
 SIMCOPTERREMAKE_API bool IsBurglarAboard(EState State, EDoorPhase DoorPhase, bool bDriverReturned);
