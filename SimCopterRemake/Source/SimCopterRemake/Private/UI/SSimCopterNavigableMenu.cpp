@@ -274,11 +274,19 @@ int32 SSimCopterNavigableMenu::OnPaint(const FPaintArgs& Args, const FGeometry& 
 	const float Radius = Outline ? Outline->RadiusPerHeight *
 		(Geometry.AbsoluteToLocal(Target.LocalToAbsolute(FVector2D(0, TargetSize.Y))) -
 		 Geometry.AbsoluteToLocal(Target.LocalToAbsolute(FVector2D::ZeroVector))).Size() : 3.0f;
-	const FSlateRoundedBoxBrush Brush(FLinearColor::Transparent, Radius,
-		bEditingControl ? FLinearColor(0.2f, 1, 0.8f) : FLinearColor(1, 0.8f, 0.15f), 2.0f);
-	FSlateDrawElement::MakeBox(Elements, ++Layer,
-		Geometry.ToPaintGeometry(FVector2f(Bounds.Right - Bounds.Left, Bounds.Bottom - Bounds.Top),
-			FSlateLayoutTransform(FVector2f(Bounds.Left, Bounds.Top))),
-		&Brush, ESlateDrawEffect::None, FLinearColor::Transparent);
+	// The original pages range from near-black to near-white, and yellow alone vanishes on the light
+	// ones, so a dark border goes underneath and shows on both sides of the coloured line.
+	const float LineWidth = 3.0f;
+	const float EdgeWidth = 1.5f;
+	const auto DrawBorder = [&](float Outset, float Width, const FLinearColor& Color)
+	{
+		const FSlateRoundedBoxBrush Brush(FLinearColor::Transparent, Radius + Outset, Color, Width);
+		FSlateDrawElement::MakeBox(Elements, ++Layer,
+			Geometry.ToPaintGeometry(FVector2f(Bounds.Right - Bounds.Left + Outset * 2, Bounds.Bottom - Bounds.Top + Outset * 2),
+				FSlateLayoutTransform(FVector2f(Bounds.Left - Outset, Bounds.Top - Outset))),
+			&Brush, ESlateDrawEffect::None, FLinearColor::Transparent);
+	};
+	DrawBorder(EdgeWidth, LineWidth + EdgeWidth * 2, FLinearColor(0.01f, 0.01f, 0.01f, 0.9f));
+	DrawBorder(0.0f, LineWidth, bEditingControl ? FLinearColor(0.2f, 1, 0.8f) : FLinearColor(1, 0.8f, 0.15f));
 	return Layer;
 }
