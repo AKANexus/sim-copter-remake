@@ -15,12 +15,12 @@ Fixes that already have code:
 
 | Fix | In this fork's `main` | Tested in game | Sent to the original project |
 | --- | --- | --- | --- |
-| [Transport passengers sent into the water](#transport-passengers-sent-into-the-water) | Yes | Not confirmed | No |
-| [UFO flies in every city](#ufo-flies-in-every-city) | Yes | Not confirmed | No |
-| [Yellow selection borders misaligned in windowed mode](#yellow-selection-borders-misaligned-in-windowed-mode) | Yes | Alignment confirmed; dark edge seen in a screenshot | No |
+| [Transport passengers sent into the water](#transport-passengers-sent-into-the-water) | Yes | Yes | No, waiting for my review |
+| [UFO flies in every city](#ufo-flies-in-every-city) | Yes | Yes | No, waiting for my review |
+| [Yellow selection borders misaligned in windowed mode](#yellow-selection-borders-misaligned-in-windowed-mode) | Yes | Alignment confirmed; dark edge seen in a screenshot | No, waiting for my review |
 | [Black trees and signs](#black-trees-and-signs) | No, on hold | No | No |
 
-The first two compile in Unreal. Their automation tests have not been run.
+The first three compile in Unreal. Their automation tests have not been run.
 
 ## Registrados
 
@@ -98,6 +98,7 @@ bake.
 
 ### Transport passengers sent into the water
 
+- **Status:** ready to send, waiting for my review. Nothing has been sent.
 - **Original issue:** [issue 5](https://github.com/JamesIV4/sim-copter-remake/issues/5)
 - **Fork PR:** [PR 1](https://github.com/AKANexus/sim-copter-remake/pull/1)
 - **Branch to send:** [`claude/project-thread-908p61`](https://github.com/AKANexus/sim-copter-remake/tree/claude/project-thread-908p61)
@@ -119,6 +120,7 @@ inside a much larger change. If it is merged first, this fix is probably no long
 
 ### UFO flies in every city
 
+- **Status:** ready to send, waiting for my review. Nothing has been sent.
 - **Original issue:** none known
 - **Fork PR:** [PR 5](https://github.com/AKANexus/sim-copter-remake/pull/5)
 - **Branch to send:** [`claude/project-thread-fti3nt`](https://github.com/AKANexus/sim-copter-remake/tree/claude/project-thread-fti3nt)
@@ -138,6 +140,7 @@ flies.
 
 ### Yellow selection borders misaligned in windowed mode
 
+- **Status:** ready to send, waiting for my review. Nothing has been sent.
 - **Original issue:** none known
 - **Fork PR:** [PR 7](https://github.com/AKANexus/sim-copter-remake/pull/7), which also has personal changes
 - **Branch to send:** [`claude/menu-selection-border`](https://github.com/AKANexus/sim-copter-remake/tree/claude/menu-selection-border)
