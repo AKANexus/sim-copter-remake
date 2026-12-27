@@ -797,6 +797,7 @@ private:
 	void UpdateTunnelTransits(float DeltaSeconds);
 	friend class FSimCopterParamedicCabinHandoffTest;
 	friend class FSimCopterPoliceRoofBoardingTest;
+	friend class FSimCopterPoliceChaseSpeedTest;
 	TArray<FSimCopterGroundRouteNode> RoadNodes;
 	TArray<FSimCopterGroundRouteNode> PedestrianNodes;
 	TMap<FIntPoint, int32> RoadNodeIndexByTile;

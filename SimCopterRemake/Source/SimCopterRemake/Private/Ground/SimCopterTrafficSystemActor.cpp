@@ -5262,6 +5262,10 @@ void ASimCopterTrafficSystemActor::UpdateOneDispatchVehicle(SimCopterDispatch::E
 	// on, so it appears the frame the unit is dispatched and clears the frame it arrives.
 	UpdateDispatchMarker(Service, Vehicle);
 
+	Vehicle.Agent->SetChaseSpeedMultiplier(Vehicle.State == ESimCopterDispatchVehicleState::Chasing
+		? SimCopterCriminalCar::ChaseSpeedMultiplier
+		: 1.0f);
+
 	switch (Vehicle.State)
 	{
 	case ESimCopterDispatchVehicleState::Chasing:
@@ -5270,8 +5274,6 @@ void ASimCopterTrafficSystemActor::UpdateOneDispatchVehicle(SimCopterDispatch::E
 		bool bHaltBesideTarget = false;
 		if (Vehicle.State == ESimCopterDispatchVehicleState::Chasing)
 		{
-			Vehicle.Agent->MultiplyTrafficSpeedScale(SimCopterCriminalCar::ChaseSpeedMultiplier);
-
 			// FUN_004b9e40 case 2 sweeps three rings around the *spotlight* tile first: a
 			// speeder found there is driven to directly, and only when there is none does the
 			// unit fall back to the radius-4 road snap below.

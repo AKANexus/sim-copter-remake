@@ -1,7 +1,10 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "CoreMinimal.h"
+#include "Engine/World.h"
 #include "Ground/SimCopterCriminalCar.h"
+#include "Ground/SimCopterGroundAgent.h"
+#include "Ground/SimCopterTrafficSystemActor.h"
 #include "Misc/AutomationTest.h"
 
 using namespace SimCopterCriminalCar;
@@ -201,6 +204,53 @@ bool FSimCopterCriminalCarChaseRangeTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("A chasing car outpaces an unlit getaway car"),
 		ChaseSpeedMultiplier > GetFleeingSpeedMultiplier(true, 0, INDEX_NONE));
 
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FSimCopterPoliceChaseSpeedTest,
+	"SimCopter.Crime.ChaseSpeed",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FSimCopterPoliceChaseSpeedTest::RunTest(const FString& Parameters)
+{
+	const UWorld::InitializationValues Init = UWorld::InitializationValues()
+		.AllowAudioPlayback(false).CreatePhysicsScene(false).CreateNavigation(false).CreateAISystem(false);
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &Init);
+	ASimCopterTrafficSystemActor* Traffic = World->SpawnActor<ASimCopterTrafficSystemActor>();
+	ASimCopterGroundAgent* Car = World->SpawnActor<ASimCopterGroundAgent>();
+	Car->AgentKind = ESimCopterGroundAgentKind::Vehicle;
+	Car->MovementSpeedCmPerSec = 400.0f;
+	Car->SetMoveTarget(FVector(1000000.0f, 0.0f, 0.0f));
+
+	auto& Fleet = Traffic->DispatchVehicles[static_cast<int32>(SimCopterDispatch::EService::Police)];
+	Fleet.SetNum(1);
+	Fleet[0].Agent = Car;
+	Fleet[0].State = ESimCopterDispatchVehicleState::Chasing;
+	Fleet[0].DestinationTile = FIntPoint(INDEX_NONE, INDEX_NONE);
+
+	// A dispatched car is outside the traffic pool, so nothing resets its speed scale between
+	// frames. Ten seconds of chase must hold 1.8x, not reach 1.8 to the power of the frame count.
+	const float FrameSeconds = 1.0f / 60.0f;
+	const auto Drive = [&]()
+	{
+		for (int32 Frame = 0; Frame < 600; ++Frame)
+		{
+			Traffic->UpdateOneDispatchVehicle(SimCopterDispatch::EService::Police, 0, FrameSeconds);
+			Car->UpdateMovement(FrameSeconds);
+		}
+	};
+	Drive();
+	TestEqual(TEXT("A long chase holds 1.8x"),
+		static_cast<float>(Car->GetCurrentVelocityCmPerSec().Size()), 400.0f * ChaseSpeedMultiplier, 1.0f);
+	TestFalse(TEXT("The chasing car stays on the map"), Car->GetActorLocation().ContainsNaN());
+
+	Fleet[0].State = ESimCopterDispatchVehicleState::Returning;
+	Drive();
+	TestEqual(TEXT("A recalled car drops back to its road speed"),
+		static_cast<float>(Car->GetCurrentVelocityCmPerSec().Size()), 400.0f, 1.0f);
+
+	World->DestroyWorld(false);
 	return true;
 }
 

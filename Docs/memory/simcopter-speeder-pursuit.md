@@ -48,6 +48,9 @@ Traps:
   stopped from across the map and the burglar was back in it before the police arrived.
 - **The police car halts beside a halted target**, fewer than two steps away, not on its tile; and
   `FUN_004be6b0` case 3 runs a chasing car at `0x1cccc` (1.8x), or it could never get that close.
+  Set that factor outright each frame (`SetChaseSpeedMultiplier`), never multiply it into
+  `TrafficSpeedScale`: dispatched cars are not in `VehicleAgents`, so no pass resets theirs, and
+  1.8 per frame overflowed to infinity in 2.5 s.
 - **Officer state 0xe is for flag `0x800` only.** CARROBBR never carries it, so a burglar always
   gets state 8, the foot chase. The remake's `IsFleeing()` is not that flag: it is also true for a
   driving CARROBBR.
