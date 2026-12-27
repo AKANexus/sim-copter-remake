@@ -1,0 +1,71 @@
+# Fixes
+
+Bug fixes meant for the [original project](https://github.com/JamesIV4/sim-copter-remake). Each one
+has its own branch, cut from the original project's `main` and holding only that fix, and is also
+merged into this fork's `main`. Nothing is sent before it has been tested in the game.
+
+Personal changes go in [CHANGES.MD](CHANGES.MD).
+
+| Fix | In this fork's `main` | Tested in game | Sent to the original project |
+| --- | --- | --- | --- |
+| [Transport passengers sent into the water](#transport-passengers-sent-into-the-water) | Yes | Not confirmed | No |
+| [UFO flies in every city](#ufo-flies-in-every-city) | Yes | Not confirmed | No |
+| [Black trees and signs](#black-trees-and-signs) | No, on hold | No | No |
+
+The first two compile in Unreal. Their automation tests have not been run.
+
+## Transport passengers sent into the water
+
+- **Original issue:** [issue 5](https://github.com/JamesIV4/sim-copter-remake/issues/5)
+- **Fork PR:** [PR 1](https://github.com/AKANexus/sim-copter-remake/pull/1)
+- **Branch to send:** [`claude/project-thread-908p61`](https://github.com/AKANexus/sim-copter-remake/tree/claude/project-thread-908p61)
+
+**Bug.** When no suitable building was found, the destination was the pickup point mirrored across
+the map, without checking the tile. On a coastal city that can be open sea.
+
+**Fix.** As in the original game (`FUN_004a7a10`), the destination is the building the mission
+placer chose, and the pickup is a second building rolled around it.
+
+**How to test.** Start a new transport mission in a coastal city. One already active in an older
+save keeps its old destination.
+
+**Known limit.** MedEvac still uses the old fallback in a city with no hospital.
+
+**Overlap.** The original project's
+[PR 10](https://github.com/JamesIV4/sim-copter-remake/pull/10), by someone else, ports the same rule
+inside a much larger change. If it is merged first, this fix is probably no longer needed.
+
+## UFO flies in every city
+
+- **Original issue:** none known
+- **Fork PR:** [PR 5](https://github.com/AKANexus/sim-copter-remake/pull/5)
+- **Branch to send:** [`claude/project-thread-fti3nt`](https://github.com/AKANexus/sim-copter-remake/tree/claude/project-thread-fti3nt)
+
+**Bug.** The UFO was always enabled. In the original game it appears only once an Apache has been
+placed (`FUN_00484790` sets `DAT_00504084`).
+
+**Fix.** The UFO flies only if the city has the Apache's military parking tile (XBLD `0xe7`) or an
+Apache is in play. In the shipped cities, the tile is in career cities 25-29 and `volcano.sc2`.
+
+**How to test.** On city load, the log prints `Apache pad: yes` or `Apache pad: no`. With `no` and
+no Apache in play, the UFO should never appear.
+
+**Overlap.** The branch conflicts with the original project's
+[PR 10](https://github.com/JamesIV4/sim-copter-remake/pull/10), which does not change when the UFO
+flies.
+
+## Black trees and signs
+
+- **Status:** on hold. The draft is not in this fork's `main` and has not been compiled.
+- **Original issue:** none known
+- **Fork PR:** [PR 4](https://github.com/AKANexus/sim-copter-remake/pull/4), draft
+- **Branch to send:** none yet. The draft's branch starts from this fork's `main`, so it needs a
+  clean one.
+
+**Bug.** Trees and signs draw as opaque black slabs when `Tools/Unreal/BakeCityAtlas.py` has not
+been run.
+
+**Proposed fix.** Use the material that respects transparency for those images even without the
+bake.
+
+**Workaround.** Run the bake script.
