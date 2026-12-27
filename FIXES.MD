@@ -20,6 +20,7 @@ Fixes that already have code:
 | [Yellow selection borders misaligned in windowed mode](#yellow-selection-borders-misaligned-in-windowed-mode) | Yes | Alignment confirmed; dark edge seen in a screenshot | No, waiting for my review |
 | [Police never catch the burglar on foot](#police-never-catch-the-burglar-on-foot) | Yes | Yes | No, waiting for my review |
 | [All vehicles drive twice as fast](#all-vehicles-drive-twice-as-fast) | Yes | Yes | No, waiting for my review |
+| [Burglar car flees without its acceleration sound](#burglar-car-flees-without-its-acceleration-sound) | No, PR open | No | No |
 | [Black trees and signs](#black-trees-and-signs) | No, on hold | No | No |
 
 The first five compile in Unreal. Their automation tests have not been run.
@@ -236,6 +237,28 @@ and police multipliers are applied on top.
 
 **How to test.** In a new session, time an ordinary car over 10 tiles in a straight line: 14 to 18
 seconds. A saved game keeps the old speed for vehicles already on the map.
+
+### Burglar car flees without its acceleration sound
+
+- **Status:** PR open in this fork. Not compiled or tested in the game yet.
+- **Original issue:** none known
+- **Fork PR:** [PR 14](https://github.com/AKANexus/sim-copter-remake/pull/14)
+- **Branch to send:** [`claude/burglar-accel-sound`](https://github.com/AKANexus/sim-copter-remake/tree/claude/burglar-accel-sound)
+
+**Bug.** When the spotlight makes the burglar's car flee, it speeds up in silence. The original
+plays `accel2.wav`.
+
+**Cause.** The code is the same in the original project's `main` (`11977d3`). `UpdateCriminalCars`
+changes the car's state but never plays the sound that `FUN_004b8630` case 0 plays (`0x2a`).
+
+**Fix.** Play the sound at the car when it goes from cruising to fleeing, unless it is already
+playing. As in the original, a car looking for a place to stop starts fleeing without it.
+
+**Not included.** The original also spawns a small effect behind the car at that moment
+(`FUN_004af220`, type 6).
+
+**How to test.** Start a Burglar mission and light the car while it is driving normally. The sound
+should play once as it speeds up, and again only if it is caught after 20 seconds out of the light.
 
 ## Encerrados
 
