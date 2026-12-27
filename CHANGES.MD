@@ -51,6 +51,30 @@ firefighter radio could also be created.
 
 ## Encerrados
 
+### The original burglar's reaction to the spotlight
+
+[PR 13](https://github.com/AKANexus/sim-copter-remake/pull/13), 2026-12-27. Merged before being compiled or tested in the game.
+
+The burglar drives like ordinary traffic until the spotlight finds them, and then flees. In the
+original project it is the other way round: fast until lit, then slower.
+
+| Burglar's car | Original project | This fork, as in the original game |
+| --- | --- | --- |
+| Not lit yet | 1.75x | 1.0x |
+| Lit from up to 2 tiles | 1.05x | 1.20x |
+| Lit from 2 to 4 tiles | 1.32x | 1.50x |
+| Lit from 4 to 6 tiles | 1.52x | 1.74x |
+| Out of the light, for about 20 s | 1.75x | 2.0x |
+
+The car also stops counting as lit about half a second after the light leaves it. In the original
+project it counts as lit while the spotlight is on, wherever it points. The police can only stop a lit
+car, so the light has to stay on it.
+
+**Why.** This is how the original game does it (`FUN_004b89e0`, `FUN_0049be50`). The original project
+gave the burglar the rule of the ambient Speeder, which is unchanged here.
+
+**Builds on** two fixes in [FIXES.MD](FIXES.MD): the police chase (PR 11) and the vehicle speed (PR 12).
+
 ### Toggle the spotlight with R3 alone
 
 [PR 10](https://github.com/AKANexus/sim-copter-remake/pull/10), 2026-12-27

@@ -18,8 +18,8 @@ Fixes that already have code:
 | [Transport passengers sent into the water](#transport-passengers-sent-into-the-water) | Yes | Yes | No, waiting for my review |
 | [UFO flies in every city](#ufo-flies-in-every-city) | Yes | Yes | No, waiting for my review |
 | [Yellow selection borders misaligned in windowed mode](#yellow-selection-borders-misaligned-in-windowed-mode) | Yes | Alignment confirmed; dark edge seen in a screenshot | No, waiting for my review |
-| [Police never catch the burglar on foot](#police-never-catch-the-burglar-on-foot) | No, in PR 11 | No | No |
-| [All vehicles drive twice as fast](#all-vehicles-drive-twice-as-fast) | No, in PR 12 | Yes | No |
+| [Police never catch the burglar on foot](#police-never-catch-the-burglar-on-foot) | Yes | Yes | No, waiting for my review |
+| [All vehicles drive twice as fast](#all-vehicles-drive-twice-as-fast) | Yes | Yes | No, waiting for my review |
 | [Black trees and signs](#black-trees-and-signs) | No, on hold | No | No |
 
 The first three compile in Unreal. Their automation tests have not been run.
@@ -174,7 +174,7 @@ window.
 
 ### Police never catch the burglar on foot
 
-- **Status:** being tested in the game; the chase itself is not confirmed yet. Nothing has been sent.
+- **Status:** merged into this fork's `main` and confirmed in the game. Waiting for my review before it is sent.
 - **Original issue:** none known
 - **Fork PR:** [PR 11](https://github.com/AKANexus/sim-copter-remake/pull/11)
 - **Branch to send:** [`claude/project-thread-6mb3lv`](https://github.com/AKANexus/sim-copter-remake/tree/claude/project-thread-6mb3lv)
@@ -211,11 +211,12 @@ and the officer waits in the car until the burglar is out.
 car. It should keep driving until the police car is beside it. The burglar should then run away on
 foot with the officer behind. The log prints `Dispatch: police officer (state 8) got out`.
 
-**Related.** Not the same cause as [Vehicle driving](#vehicle-driving).
+**Related.** Not the same cause as [Vehicle driving](#vehicle-driving). PR 13, a personal change in
+[CHANGES.MD](CHANGES.MD), later changed how fast the burglar flees in this fork.
 
 ### All vehicles drive twice as fast
 
-- **Status:** compiled and confirmed in the game. Nothing has been sent.
+- **Status:** merged into this fork's `main` and confirmed in the game. Waiting for my review before it is sent.
 - **Original issue:** none known
 - **Fork PR:** [PR 12](https://github.com/AKANexus/sim-copter-remake/pull/12)
 - **Branch to send:** [`claude/fix-vehicle-speed-floor`](https://github.com/AKANexus/sim-copter-remake/tree/claude/fix-vehicle-speed-floor)
