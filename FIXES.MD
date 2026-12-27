@@ -19,7 +19,7 @@ Fixes that already have code:
 | [UFO flies in every city](#ufo-flies-in-every-city) | Yes | Yes | No, waiting for my review |
 | [Yellow selection borders misaligned in windowed mode](#yellow-selection-borders-misaligned-in-windowed-mode) | Yes | Alignment confirmed; dark edge seen in a screenshot | No, waiting for my review |
 | [Police never catch the burglar on foot](#police-never-catch-the-burglar-on-foot) | No, in PR 11 | No | No |
-| [All vehicles drive twice as fast](#all-vehicles-drive-twice-as-fast) | No, in PR 12 | No | No |
+| [All vehicles drive twice as fast](#all-vehicles-drive-twice-as-fast) | No, in PR 12 | Yes | No |
 | [Black trees and signs](#black-trees-and-signs) | No, on hold | No | No |
 
 The first three compile in Unreal. Their automation tests have not been run.
@@ -215,7 +215,7 @@ foot with the officer behind. The log prints `Dispatch: police officer (state 8)
 
 ### All vehicles drive twice as fast
 
-- **Status:** written, not compiled or tested in the game yet. Nothing has been sent.
+- **Status:** compiled and confirmed in the game. Nothing has been sent.
 - **Original issue:** none known
 - **Fork PR:** [PR 12](https://github.com/AKANexus/sim-copter-remake/pull/12)
 - **Branch to send:** [`claude/fix-vehicle-speed-floor`](https://github.com/AKANexus/sim-copter-remake/tree/claude/fix-vehicle-speed-floor)
@@ -229,7 +229,7 @@ raises anything below 520 cm/s to 520. All vehicles end up at the same 520, and 
 and police multipliers are applied on top.
 
 **Measured in the game.** An ordinary car crossed 10 tiles in 7.6 seconds. At 520 cm/s that takes
-7.7 seconds. In the original it takes 14 to 18.
+7.7 seconds. In the original it takes 14 to 18. With the fix, it took about 14.5.
 
 **Fix.** Remove the 520 minimum for vehicles.
 
