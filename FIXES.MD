@@ -22,7 +22,7 @@ Fixes that already have code:
 | [All vehicles drive twice as fast](#all-vehicles-drive-twice-as-fast) | Yes | Yes | No, waiting for my review |
 | [Black trees and signs](#black-trees-and-signs) | No, on hold | No | No |
 
-The first three compile in Unreal. Their automation tests have not been run.
+The first five compile in Unreal. Their automation tests have not been run.
 
 ## Registrados
 
