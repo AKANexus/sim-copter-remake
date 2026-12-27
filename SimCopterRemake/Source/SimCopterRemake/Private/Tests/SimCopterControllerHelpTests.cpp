@@ -59,7 +59,7 @@ bool FSimCopterHelpContextsTest::RunTest(const FString&)
 	TestFalse(TEXT("Dispatch does not show unrelated broadcast controls"), Rows.ContainsByPredicate([](const FPrompt& Row) { return Row.Label.Contains(TEXT("Broadcast")); }));
 	State.Context = EContext::Flight;
 	Rows = BuildPrompts(State);
-	TestFalse(TEXT("Flight help never mentions the unbound R3"), Rows.ContainsByPredicate([](const FPrompt& Row) { return Row.Icon == TEXT("r3"); }));
+	TestTrue(TEXT("Flight help shows R3 toggling the spotlight"), Rows.ContainsByPredicate([](const FPrompt& Row) { return Row.Icon == TEXT("r3") && Row.Label == TEXT("Toggle spotlight"); }));
 	TestFalse(TEXT("Megaphone help has no D-pad spotlight aim"), Rows.ContainsByPredicate([](const FPrompt& Row) { return Row.Icon.Contains(TEXT("dpad")) || Row.Icon == TEXT("vertical"); }));
 	TestEqual(TEXT("Expanded help still ends with the same toggle"), Rows.Last().Icon, FString(TEXT("l3")));
 	return true;

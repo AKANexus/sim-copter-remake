@@ -61,6 +61,7 @@ TArray<FPrompt> BuildPrompts(const FState& State)
 			Add(TEXT("a"), TEXT("Menu"));
 			Add(TEXT("lb"), TEXT("Slide left"));
 			Add(TEXT("rb"), TEXT("Slide right"));
+			Add(TEXT("r3"), TEXT("Toggle spotlight"));
 			if (State.bCanExit) Add(TEXT("y"), TEXT("Exit helicopter"));
 			break;
 		}

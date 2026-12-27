@@ -19,7 +19,7 @@ the existing keyboard and mouse controls.
 | View / Back | Cycle camera view: Chase, Top down, Cockpit |
 | Menu / Start | Pause or resume |
 | `L3` | Show / hide contextual button help |
-| `R3` | Unused |
+| `R3` | Toggle the spotlight, equivalent to `L` |
 
 In Top down and Cockpit the right stick turns a gimballed camera, up looks up, and it stays where it
 is left. Changing view centres it again.
@@ -180,7 +180,7 @@ The megaphone's broadcast row includes the current message; the D-pad icon expla
 how to change it without broadcasting. X / Square broadcasts. No top-of-screen tool
 help panel is shown. Wheel and passenger control hints live in this list too.
 
-The controller has no spotlight toggle: `L` on the keyboard switches it, and it starts on.
+Clicking `R3` toggles the spotlight, which starts on.
 D-pad spotlight aiming has been removed.
 Keyboard spotlight aiming remains unchanged.
 
