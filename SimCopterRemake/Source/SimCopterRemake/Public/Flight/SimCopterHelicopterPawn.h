@@ -567,7 +567,6 @@ public:
 
 	// Read-only controller presentation state consumed by the radial/passenger Slate layer.
 	ESimCopterControllerMode GetControllerMode() const { return ControllerMode; }
-	bool IsControllerModifierHeld() const { return bControllerModifierHeld; }
 	int32 GetControllerRadialIndex() const { return ControllerRadialIndex; }
 	const TArray<ESimCopterHelicopterTool>& GetControllerToolWheelTools() const { return ControllerToolWheelTools; }
 	int32 GetControllerPassengerSlot() const { return ControllerPassengerSlot; }
@@ -1673,7 +1672,6 @@ private:
 	float ControllerRightXInput = 0.0f;
 	float ControllerRightYInput = 0.0f;
 	float ControllerRightTriggerInput = 0.0f;
-	bool bControllerModifierHeld = false;
 	float ControllerLeftTriggerInput = 0.0f;
 	bool bControllerSlideLeftHeld = false;
 	bool bControllerSlideRightHeld = false;
@@ -1859,15 +1857,13 @@ private:
 
 	// Controller context actions. A opens the menu on its dispatch wheel; D-pad left/right moves
 	// between its pages: passengers, dispatch, tools. A selects, B closes the menu, and an open wheel
-	// owns the left stick. R3 is the slide/spotlight modifier. LB/RB slide in every context.
+	// owns the left stick. LB/RB slide in every context.
 	void OpenControllerDispatchWheel();
 	void CommitControllerDispatchWheel();
 	void DispatchControllerSelection();
 	void OpenControllerToolWheel();
 	void CommitControllerToolWheel();
 	void OpenControllerPassengers();
-	void ControllerModifierPressed();
-	void ControllerModifierReleased();
 
 	void ControllerPrimaryPressed();
 	void ControllerSlideLeftPressed();

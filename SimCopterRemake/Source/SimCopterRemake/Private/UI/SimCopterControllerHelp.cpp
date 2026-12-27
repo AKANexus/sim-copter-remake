@@ -19,10 +19,6 @@ TArray<FPrompt> BuildPrompts(const FState& State)
 	{
 		switch (State.Context)
 		{
-		case EContext::Modifier:
-			Add(TEXT("x"), TEXT("Toggle spotlight"));
-			Add(TEXT("r3"), TEXT("Release to return to tools"));
-			break;
 		case EContext::ToolWheel:
 			Add(TEXT("ls"), TEXT("Select tool"));
 			Add(TEXT("a"), TEXT("Equip"));

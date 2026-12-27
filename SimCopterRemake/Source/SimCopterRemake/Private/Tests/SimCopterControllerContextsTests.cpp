@@ -133,13 +133,11 @@ bool FSimCopterControllerContextsTest::RunTest(const FString& Parameters)
 	Pawn->bEngineRunning = false;
 
 	const float ZoomBefore = Pawn->CameraZoomAlpha;
-	Pawn->bControllerModifierHeld = true;
 	Pawn->ControllerRightX(1.0f);
 	Pawn->ControllerRightY(1.0f);
 	Pawn->UpdateControllerInput();
 	Pawn->UpdateCamera(0.05f);
-	TestEqual(TEXT("R3 + right stick never zooms"), Pawn->CameraZoomAlpha, ZoomBefore);
-	Pawn->bControllerModifierHeld = false;
+	TestEqual(TEXT("Right stick never zooms"), Pawn->CameraZoomAlpha, ZoomBefore);
 	Pawn->CameraYawOffsetDeg = 0.0f;
 	Pawn->UpdateCamera(0.05f);
 	TestTrue(TEXT("Right stick orbits the camera in flight"), Pawn->CameraYawOffsetDeg > 0.0f);
@@ -169,22 +167,17 @@ bool FSimCopterControllerContextsTest::RunTest(const FString& Parameters)
 	Pawn->bSpotlightTargetFrozen = true; // Test aim accumulation without a city trace.
 	Pawn->SpotlightAimPitchInput = Pawn->SpotlightAimYawInput = 0;
 	Pawn->SpotlightAimPitch1616 = Pawn->SpotlightAimYaw1616 = 0;
-	for (bool bModifier : {false, true})
-	{
-		Pawn->bControllerModifierHeld = bModifier;
-		Pawn->ControllerDPadUpPressed();
-		Pawn->ControllerDPadRightPressed();
-		Pawn->UpdateControllerToolManipulation();
-		Pawn->UpdateSpotlightTarget(0.05f);
-		TestEqual(TEXT("D-pad never changes spotlight pitch"), Pawn->SpotlightAimPitch1616, 0);
-		TestEqual(TEXT("D-pad never changes spotlight yaw"), Pawn->SpotlightAimYaw1616, 0);
-		Pawn->ControllerDPadUpReleased();
-		Pawn->ControllerDPadRightReleased();
-	}
+	Pawn->ControllerDPadUpPressed();
+	Pawn->ControllerDPadRightPressed();
+	Pawn->UpdateControllerToolManipulation();
+	Pawn->UpdateSpotlightTarget(0.05f);
+	TestEqual(TEXT("D-pad never changes spotlight pitch"), Pawn->SpotlightAimPitch1616, 0);
+	TestEqual(TEXT("D-pad never changes spotlight yaw"), Pawn->SpotlightAimYaw1616, 0);
+	Pawn->ControllerDPadUpReleased();
+	Pawn->ControllerDPadRightReleased();
 	Pawn->SpotlightAimPitchInput = 1;
 	Pawn->UpdateSpotlightTarget(0.05f);
 	TestTrue(TEXT("Keyboard spotlight input still adjusts aim"), Pawn->SpotlightAimPitch1616 != 0);
-	Pawn->bControllerModifierHeld = false;
 	Pawn->SelectedTool = ESimCopterHelicopterTool::Megaphone;
 	Pawn->SelectedMegaphoneMessage = static_cast<ESimCopterMegaphoneMessage>(0);
 	Pawn->ControllerDPadUpPressed();

@@ -4,9 +4,7 @@
 
 #include "CoreMinimal.h"
 
-// Pure controller-routing helpers. Keeping the context switch out of the pawn makes the
-// modifier behavior independently testable: the left stick must never feed turn and slide
-// during the same frame.
+// Pure controller-routing helpers, kept out of the pawn so they are independently testable.
 namespace SimCopterControllerInput
 {
 constexpr int32 DispatchSlotCount = 4;
@@ -35,7 +33,6 @@ struct SIMCOPTERREMAKE_API FFlightRouting
 	// path expects forward stick as a negative axis (FUN_00485f50).
 	int32 PitchAxisPercent = 0;
 	int32 TurnAxisPercent = 0;
-	int32 SlideAxisPercent = 0;
 
 	// +1 is right, -1 is left. LB/RB are buttons, so they map to the original's slide keys.
 	int32 SlideCommand = 0;
@@ -45,13 +42,10 @@ struct SIMCOPTERREMAKE_API FFlightRouting
 	int32 CollectiveCommand = 0;
 };
 
-// Left stick is the analog equivalent of WASD. LB/RB slide left/right, and R3 is an analog slide
-// modifier: while held, left X feeds the original joystick slide axis instead of the coordinated
-// turn axis. RT is up and LT is down.
+// Left stick is the analog equivalent of WASD. LB/RB slide left/right. RT is up and LT is down.
 SIMCOPTERREMAKE_API FFlightRouting ResolveFlightRouting(
 	float LeftStickX,
 	float LeftStickY,
-	bool bModifierHeld,
 	float LeftTriggerValue,
 	float RightTriggerValue,
 	bool bSlideLeftHeld = false,
