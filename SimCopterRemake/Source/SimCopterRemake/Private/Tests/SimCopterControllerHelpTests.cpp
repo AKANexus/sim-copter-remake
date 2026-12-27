@@ -32,7 +32,7 @@ bool FSimCopterHelpContextsTest::RunTest(const FString&)
 	State.bHasTool = true;
 	State.bMegaphone = true;
 	State.Message = TEXT("Evacuate");
-	for (EContext Context : {EContext::Flight, EContext::Camera, EContext::ToolWheel,
+	for (EContext Context : {EContext::Flight, EContext::Modifier, EContext::ToolWheel,
 		EContext::DispatchWheel, EContext::Passengers, EContext::ConfirmPassenger, EContext::OnFoot})
 	{
 		State.Context = Context;
@@ -46,6 +46,8 @@ bool FSimCopterHelpContextsTest::RunTest(const FString&)
 	auto Rows = BuildPrompts(State);
 	TestEqual(TEXT("Megaphone broadcast displays the actual message"), Rows[0].Label, FString(TEXT("Broadcast: Evacuate")));
 	TestEqual(TEXT("Message changes use the horizontal D-pad icon"), Rows[1].Icon, FString(TEXT("horizontal")));
+	for (const TCHAR* Icon : {TEXT("a"), TEXT("b"), TEXT("lb"), TEXT("rb")})
+		TestTrue(TEXT("Flight help shows both wheels and both slides"), Rows.ContainsByPredicate([Icon](const FPrompt& Row) { return Row.Icon == Icon; }));
 	TestFalse(TEXT("Airborne help omits exit"), Rows.ContainsByPredicate([](const FPrompt& Row) { return Row.Icon == TEXT("y"); }));
 	State.bCanExit = true;
 	Rows = BuildPrompts(State);
@@ -54,9 +56,9 @@ bool FSimCopterHelpContextsTest::RunTest(const FString&)
 	State.Context = EContext::DispatchWheel;
 	Rows = BuildPrompts(State);
 	TestFalse(TEXT("Dispatch does not show unrelated broadcast controls"), Rows.ContainsByPredicate([](const FPrompt& Row) { return Row.Icon == TEXT("x"); }));
-	State.Context = EContext::Camera;
+	State.Context = EContext::Modifier;
 	Rows = BuildPrompts(State);
-	TestFalse(TEXT("Camera help has no D-pad spotlight aim"), Rows.ContainsByPredicate([](const FPrompt& Row) { return Row.Icon.Contains(TEXT("dpad")) || Row.Icon == TEXT("vertical"); }));
+	TestFalse(TEXT("Modifier help has no D-pad spotlight aim"), Rows.ContainsByPredicate([](const FPrompt& Row) { return Row.Icon.Contains(TEXT("dpad")) || Row.Icon == TEXT("vertical"); }));
 	TestEqual(TEXT("Expanded help still ends with the same toggle"), Rows.Last().Icon, FString(TEXT("l3")));
 	return true;
 }

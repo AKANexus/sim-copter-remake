@@ -19,21 +19,18 @@ TArray<FPrompt> BuildPrompts(const FState& State)
 	{
 		switch (State.Context)
 		{
-		case EContext::Camera:
-			Add(TEXT("rs"), TEXT("Zoom camera"));
+		case EContext::Modifier:
 			Add(TEXT("x"), TEXT("Toggle spotlight"));
 			Add(TEXT("r3"), TEXT("Release to return to tools"));
 			break;
 		case EContext::ToolWheel:
 			Add(TEXT("rs"), TEXT("Select tool"));
-			Add(TEXT("lb"), TEXT("Release to equip"));
-			Add(TEXT("b"), TEXT("Cancel"));
+			Add(TEXT("a"), TEXT("Release to equip"));
 			if (State.bHasPassengers) Add(TEXT("x"), TEXT("Select passenger"));
 			break;
 		case EContext::DispatchWheel:
 			Add(TEXT("rs"), TEXT("Select service"));
-			Add(TEXT("rb"), TEXT("Release to dispatch"));
-			Add(TEXT("b"), TEXT("Cancel"));
+			Add(TEXT("b"), TEXT("Release to dispatch"));
 			Add(TEXT("y"), TEXT("Recall all"));
 			break;
 		case EContext::Passengers:
@@ -57,9 +54,11 @@ TArray<FPrompt> BuildPrompts(const FState& State)
 				Add(TEXT("x"), State.bMegaphone ? FString(TEXT("Broadcast: ")) + State.Message : State.ToolAction);
 				if (State.bMegaphone) Add(TEXT("horizontal"), TEXT("Change message"));
 				else if (State.bRope) Add(TEXT("vertical"), TEXT("Raise / lower"));
-				Add(TEXT("lb"), TEXT("Hold to change tool"));
+				Add(TEXT("a"), TEXT("Hold to change tool"));
 			}
-			Add(TEXT("rb"), TEXT("Hold to dispatch"));
+			Add(TEXT("b"), TEXT("Hold to dispatch"));
+			Add(TEXT("lb"), TEXT("Slide left"));
+			Add(TEXT("rb"), TEXT("Slide right"));
 			if (State.bCanExit) Add(TEXT("y"), TEXT("Exit helicopter"));
 			break;
 		}

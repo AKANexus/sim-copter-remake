@@ -14,53 +14,81 @@ bool FSimCopterControllerContextsTest::RunTest(const FString& Parameters)
 	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &Init);
 	ASimCopterHelicopterPawn* Pawn = World->SpawnActor<ASimCopterHelicopterPawn>();
 	Pawn->ControllerPrimaryPressed();
-	TestTrue(TEXT("A holds climb in flight"), Pawn->bControllerClimbHeld);
-	Pawn->ControllerToolWheelPressed();
-	TestFalse(TEXT("Opening a wheel clears A flight hold"), Pawn->bControllerClimbHeld);
+	TestTrue(TEXT("A opens the tool wheel in flight"), Pawn->ControllerMode == ESimCopterControllerMode::ToolWheel);
+	Pawn->ControllerCancelPressed();
+	TestTrue(TEXT("B neither cancels nor replaces the held tool wheel"), Pawn->ControllerMode == ESimCopterControllerMode::ToolWheel);
+	Pawn->ReleaseControllerDispatchWheel();
+	const ESimCopterHelicopterTool ToolBefore = Pawn->SelectedTool;
+	Pawn->ReleaseControllerToolWheel();
+	TestTrue(TEXT("Releasing A closes the tool wheel"), Pawn->ControllerMode == ESimCopterControllerMode::None);
+	TestTrue(TEXT("Releasing A with nothing highlighted keeps the tool"), Pawn->SelectedTool == ToolBefore);
+	Pawn->ControllerPrimaryPressed();
 	Pawn->ControllerPassengerPressed();
-	TestTrue(TEXT("LB+X opens passengers"), Pawn->ControllerMode == ESimCopterControllerMode::PassengerSelect);
-	Pawn->ControllerToolWheelReleased();
-	TestTrue(TEXT("Releasing LB leaves passengers open"), Pawn->ControllerMode == ESimCopterControllerMode::PassengerSelect);
+	TestTrue(TEXT("X in the tool wheel opens passengers"), Pawn->ControllerMode == ESimCopterControllerMode::PassengerSelect);
+	Pawn->ReleaseControllerToolWheel();
+	TestTrue(TEXT("Releasing A leaves passengers open"), Pawn->ControllerMode == ESimCopterControllerMode::PassengerSelect);
 	Pawn->MissionPassengerSlots.AddDefaulted();
 	Pawn->ControllerPassengerSlot = 0;
 	Pawn->ControllerPrimaryPressed();
 	TestTrue(TEXT("A selects the passenger action"), Pawn->ControllerMode == ESimCopterControllerMode::PassengerConfirm);
-	TestFalse(TEXT("Passenger A never climbs"), Pawn->bControllerClimbHeld);
 	Pawn->ControllerPassengerConfirmChoice = 1;
 	Pawn->ControllerPrimaryPressed();
 	TestTrue(TEXT("A confirms the chosen Cancel action"), Pawn->ControllerMode == ESimCopterControllerMode::PassengerSelect);
 	Pawn->ControllerCancelPressed();
-	TestTrue(TEXT("B exits passengers"), Pawn->ControllerMode == ESimCopterControllerMode::None);
-	TestFalse(TEXT("B used to close a menu never descends"), Pawn->bControllerDescendHeld);
-	Pawn->ControllerCancelReleased();
+	TestTrue(TEXT("B exits passengers without opening dispatch"), Pawn->ControllerMode == ESimCopterControllerMode::None);
+
+	Pawn->ReleaseControllerDispatchWheel();
+
+	Pawn->ControllerPrimaryPressed();
+	Pawn->ControllerToolWheelTools = {ESimCopterHelicopterTool::WaterBucket, ESimCopterHelicopterTool::Megaphone};
+	Pawn->ControllerRightY(1.0f);
+	Pawn->ReleaseControllerToolWheel();
+	TestTrue(TEXT("Releasing A equips the highlighted tool"), Pawn->SelectedTool == ESimCopterHelicopterTool::Megaphone);
+	Pawn->ControllerRightY(0.0f);
+
 	Pawn->ControllerCancelPressed();
-	TestTrue(TEXT("Fresh B holds descent in flight"), Pawn->bControllerDescendHeld);
-	Pawn->ControllerCancelReleased();
-	Pawn->ControllerDispatchWheelPressed();
-	Pawn->ControllerCancelPressed();
-	Pawn->ControllerDispatchWheelReleased();
-	TestTrue(TEXT("Cancel plus release leaves dispatch closed"), Pawn->ControllerMode == ESimCopterControllerMode::None);
-	Pawn->ControllerDispatchWheelPressed();
+	TestTrue(TEXT("B opens the dispatch wheel in flight"), Pawn->ControllerMode == ESimCopterControllerMode::DispatchWheel);
 	TestEqual(TEXT("Wheel opens with no implicit dispatch"), Pawn->ControllerRadialIndex, INDEX_NONE);
+	Pawn->ControllerPrimaryPressed();
+	Pawn->ReleaseControllerToolWheel();
+	TestTrue(TEXT("A does not affect the held dispatch wheel"), Pawn->ControllerMode == ESimCopterControllerMode::DispatchWheel);
 	Pawn->ControllerRightY(-1.0f);
 	Pawn->UpdateControllerRadialSelection();
 	TestEqual(TEXT("Pointing up highlights Fire Truck"), Pawn->ControllerRadialIndex, 0);
 	Pawn->ControllerRightY(0.0f);
 	Pawn->UpdateControllerRadialSelection();
 	TestEqual(TEXT("Centring removes the old dispatch highlight"), Pawn->ControllerRadialIndex, INDEX_NONE);
-	Pawn->ControllerDispatchWheelReleased();
-	TestTrue(TEXT("Unhighlighted release closes without selecting a command"),
-		Pawn->ControllerMode == ESimCopterControllerMode::None);
-	Pawn->ControllerDispatchWheelPressed();
-	Pawn->ControllerRightY(-1.0f);
-	Pawn->ControllerPrimaryPressed();
-	TestTrue(TEXT("A leaves dispatch open for shoulder-release selection"),
-		Pawn->ControllerMode == ESimCopterControllerMode::DispatchWheel);
-	TestFalse(TEXT("Held dispatch A does not become climb"), Pawn->bControllerClimbHeld);
-	Pawn->ControllerDispatchWheelReleased();
-	TestTrue(TEXT("Later RB release remains outside dispatch context"),
-		Pawn->ControllerMode == ESimCopterControllerMode::None);
-	Pawn->ControllerPrimaryReleased();
+	Pawn->ReleaseControllerDispatchWheel();
+	TestTrue(TEXT("Unhighlighted release closes dispatch"), Pawn->ControllerMode == ESimCopterControllerMode::None);
+
+	const float ZoomBefore = Pawn->CameraZoomAlpha;
+	Pawn->bControllerModifierHeld = true;
+	Pawn->ControllerRightX(1.0f);
+	Pawn->ControllerRightY(1.0f);
+	Pawn->UpdateControllerInput();
+	Pawn->UpdateCamera(0.05f);
+	TestEqual(TEXT("R3 + right stick never zooms"), Pawn->CameraZoomAlpha, ZoomBefore);
+	Pawn->bControllerModifierHeld = false;
+	Pawn->CameraYawOffsetDeg = 0.0f;
+	Pawn->UpdateCamera(0.05f);
+	TestTrue(TEXT("Right stick orbits the camera in flight"), Pawn->CameraYawOffsetDeg > 0.0f);
+	Pawn->CameraYawOffsetDeg = 0.0f;
+	Pawn->ControllerMode = ESimCopterControllerMode::DispatchWheel;
+	Pawn->UpdateCamera(0.05f);
+	TestEqual(TEXT("An open wheel borrows the right stick from the camera"), Pawn->CameraYawOffsetDeg, 0.0f);
+	Pawn->ControllerMode = ESimCopterControllerMode::None;
+	Pawn->ControllerRightX(0.0f);
+	Pawn->ControllerRightY(0.0f);
+
+	Pawn->bEngineRunning = true;
+	Pawn->ControllerSlideLeftPressed();
+	TestTrue(TEXT("LB feeds the original slide-left key"), Pawn->BuildFlightInputs().bSlideLeftKey);
+	Pawn->ControllerSlideLeftReleased();
+	Pawn->ControllerSlideRightPressed();
+	TestTrue(TEXT("RB feeds the original slide-right key"), Pawn->BuildFlightInputs().bSlideRightKey);
+	Pawn->ControllerSlideRightReleased();
+	TestFalse(TEXT("Releasing RB stops the slide"), Pawn->BuildFlightInputs().bSlideRightKey);
+	Pawn->bEngineRunning = false;
 	Pawn->GroundClearanceCm = 0;
 	Pawn->bIsLanded = false;
 	TestFalse(TEXT("Exit hint eligibility requires landed, even at zero clearance"), Pawn->CanExitHelicopter());
@@ -70,9 +98,9 @@ bool FSimCopterControllerContextsTest::RunTest(const FString& Parameters)
 	Pawn->bSpotlightTargetFrozen = true; // Test aim accumulation without a city trace.
 	Pawn->SpotlightAimPitchInput = Pawn->SpotlightAimYawInput = 0;
 	Pawn->SpotlightAimPitch1616 = Pawn->SpotlightAimYaw1616 = 0;
-	for (bool bCamera : {false, true})
+	for (bool bModifier : {false, true})
 	{
-		Pawn->bControllerCameraAdjustHeld = bCamera;
+		Pawn->bControllerModifierHeld = bModifier;
 		Pawn->ControllerDPadUpPressed();
 		Pawn->ControllerDPadRightPressed();
 		Pawn->UpdateControllerToolManipulation();
@@ -85,7 +113,7 @@ bool FSimCopterControllerContextsTest::RunTest(const FString& Parameters)
 	Pawn->SpotlightAimPitchInput = 1;
 	Pawn->UpdateSpotlightTarget(0.05f);
 	TestTrue(TEXT("Keyboard spotlight input still adjusts aim"), Pawn->SpotlightAimPitch1616 != 0);
-	Pawn->bControllerCameraAdjustHeld = false;
+	Pawn->bControllerModifierHeld = false;
 	Pawn->SelectedTool = ESimCopterHelicopterTool::Megaphone;
 	Pawn->SelectedMegaphoneMessage = static_cast<ESimCopterMegaphoneMessage>(0);
 	Pawn->ControllerDPadUpPressed();
@@ -99,15 +127,15 @@ bool FSimCopterControllerContextsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Left wraps to last message"), static_cast<int32>(Pawn->SelectedMegaphoneMessage), static_cast<int32>(ESimCopterMegaphoneMessage::Count) - 1);
 	World->DestroyWorld(false);
 
-	// The hint must retain every keyboard alternative as well as the controller shortcut.
+	// The hint must retain every keyboard alternative as well as the controller trigger.
 	UInputSettings* Settings = UInputSettings::GetInputSettings();
 	const FInputAxisKeyMapping Extra(TEXT("SimCopterCollective"), EKeys::F10, 1.0f);
 	Settings->AddAxisMapping(Extra, false);
 	const FString Hint = ASimCopterHelicopterPawn::GetCollectiveUpKeyDisplayName().ToString();
 	TestTrue(TEXT("Hint includes a second live climb binding"), Hint.Contains(EKeys::F10.GetDisplayName().ToString()));
-	TestFalse(TEXT("Keyboard hint excludes controller A shortcut"), Hint.Contains(TEXT(" / A")));
+	TestFalse(TEXT("Keyboard hint excludes the controller trigger"), Hint.Contains(TEXT("RT")));
 	const FString PadHint = ASimCopterHelicopterPawn::GetCollectiveUpKeyDisplayName(true).ToString();
-	TestTrue(TEXT("Controller hint includes A"), PadHint.Contains(TEXT("A")));
+	TestEqual(TEXT("Controller hint names only RT"), PadHint, FString(TEXT("RT")));
 	TestFalse(TEXT("Controller hint excludes keyboard alternatives"), PadHint.Contains(TEXT("F10")));
 	TestEqual(TEXT("Controller exit hint names Y"), ASimCopterHelicopterPawn::GetExitHelicopterKeyDisplayName(true).ToString(), FString(TEXT("Y")));
 	Settings->RemoveAxisMapping(Extra, false);
