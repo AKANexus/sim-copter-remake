@@ -6413,14 +6413,17 @@ float ASimCopterGroundAgent::GetCollisionRadiusCm() const
 	return CollisionComponent != nullptr ? CollisionComponent->GetScaledCapsuleRadius() : 0.0f;
 }
 
+// The fastest scale any car runs at: a burglar fleeing with the light off it (FUN_004b89e0).
+static constexpr float MaxTrafficSpeedScale = 2.0f;
+
 void ASimCopterGroundAgent::SetTrafficSpeedScale(float NewSpeedScale)
 {
-	TrafficSpeedScale = FMath::Clamp(NewSpeedScale, 0.0f, 1.75f);
+	TrafficSpeedScale = FMath::Clamp(NewSpeedScale, 0.0f, MaxTrafficSpeedScale);
 }
 
 void ASimCopterGroundAgent::LimitTrafficSpeedScale(float MaxSpeedScale)
 {
-	TrafficSpeedScale = FMath::Min(TrafficSpeedScale, FMath::Clamp(MaxSpeedScale, 0.0f, 1.75f));
+	TrafficSpeedScale = FMath::Min(TrafficSpeedScale, FMath::Clamp(MaxSpeedScale, 0.0f, MaxTrafficSpeedScale));
 }
 
 void ASimCopterGroundAgent::SetChaseSpeedMultiplier(const float NewMultiplier)
@@ -6516,7 +6519,7 @@ bool ASimCopterGroundAgent::TryOrderStop(const int32 CallerMessageId)
 
 void ASimCopterGroundAgent::ApplyTrafficBrake(float MaxSpeedScale, float DeltaSeconds, float BrakeRate)
 {
-	const float ClampedSpeedScale = FMath::Clamp(MaxSpeedScale, 0.0f, 1.75f);
+	const float ClampedSpeedScale = FMath::Clamp(MaxSpeedScale, 0.0f, MaxTrafficSpeedScale);
 	LimitTrafficSpeedScale(ClampedSpeedScale);
 
 	const float BrakeAlpha = FMath::Clamp(1.0f - ClampedSpeedScale, 0.0f, 1.0f);

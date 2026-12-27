@@ -98,8 +98,8 @@ bool FSimCopterCriminalCarSpeedTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("...even one that has somehow been marked"),
 		GetFleeingSpeedMultiplier(false, SpotlightMarkMax, 0), 1.0f, Tolerance);
 
-	// An unmarked getaway car runs flat out.
-	TestEqual(TEXT("An unmarked getaway car runs at 1.75x"), GetFleeingSpeedMultiplier(true, 0, 1), 1.75f, Tolerance);
+	// An unmarked Speeder runs flat out.
+	TestEqual(TEXT("An unmarked Speeder runs at 1.75x"), GetFleeingSpeedMultiplier(true, 0, 1), 1.75f, Tolerance);
 
 	// Marked, the beam drags it down - and the tighter the band the more it drags.
 	const float Band0 = GetFleeingSpeedMultiplier(true, 2, 0);
@@ -201,8 +201,35 @@ bool FSimCopterCriminalCarChaseRangeTest::RunTest(const FString& Parameters)
 	// Every tile an order can be given from is also close enough for the police car to halt.
 	TestTrue(TEXT("A police car that gave the order halts there"),
 		GetTileStepDistance(Police, FIntPoint(9, 81)) < ChaseHaltTileSteps);
-	TestTrue(TEXT("A chasing car outpaces an unlit getaway car"),
-		ChaseSpeedMultiplier > GetFleeingSpeedMultiplier(true, 0, INDEX_NONE));
+	TestTrue(TEXT("A chasing car outpaces a lit getaway car"),
+		ChaseSpeedMultiplier > GetBurglarSpeedMultiplier(EState::Fleeing, SpotlightMarkMax, 2));
+	TestTrue(TEXT("...but not one that has lost the light"),
+		ChaseSpeedMultiplier < GetBurglarSpeedMultiplier(EState::Fleeing, 0, 2));
+
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FSimCopterBurglarSpeedTest,
+	"SimCopter.Crime.BurglarSpeed",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FSimCopterBurglarSpeedTest::RunTest(const FString& Parameters)
+{
+	// FUN_004b89e0: only state 2 is faster than ordinary traffic.
+	TestEqual(TEXT("Cruising is road speed"), GetBurglarSpeedMultiplier(EState::Cruising, 0, 0), 1.0f);
+	TestEqual(TEXT("Looking for a stop is road speed"),
+		GetBurglarSpeedMultiplier(EState::SeekingBurglaryStop, 0, 0), 1.0f);
+	TestEqual(TEXT("Lit from band 0"), GetBurglarSpeedMultiplier(EState::Fleeing, 2, 0), 1.2048f, 0.001f);
+	TestEqual(TEXT("Lit from band 1"), GetBurglarSpeedMultiplier(EState::Fleeing, 2, 1), 1.5038f, 0.001f);
+	TestEqual(TEXT("Lit from band 2"), GetBurglarSpeedMultiplier(EState::Fleeing, 2, 2), 1.7391f, 0.001f);
+	TestEqual(TEXT("Out of the light"), GetBurglarSpeedMultiplier(EState::Fleeing, 0, 0), 2.0f);
+
+	// FUN_0049be50: the mark runs down once the light is off the car.
+	TestEqual(TEXT("One tick takes one off"), FadeSpotlightMark(SpotlightMarkMax, 1), SpotlightMarkMax - 1);
+	TestEqual(TEXT("Ten ticks clear a full mark"), FadeSpotlightMark(SpotlightMarkMax, 10), 0);
+	TestEqual(TEXT("It stops at zero"), FadeSpotlightMark(1, 5), 0);
+	TestEqual(TEXT("No tick, no fade"), FadeSpotlightMark(4, 0), 4);
 
 	return true;
 }
