@@ -7030,7 +7030,8 @@ void ASimCopterGroundAgent::ApplyAgentShape()
 		CollisionComponent->SetCapsuleSize(VehicleCapsuleRadiusCm * PopulationWorldScale, VehicleCapsuleHalfHeightCm * PopulationWorldScale);
 		ProxyMeshComponent->SetRelativeLocation(FVector(0.0f, 0.0f, (-VehicleCapsuleHalfHeightCm + VehicleFallbackZCm) * PopulationWorldScale));
 		ProxyMeshComponent->SetRelativeScale3D(FVector(2.8f, 1.25f, 0.55f) * PopulationWorldScale);
-		MovementSpeedCmPerSec = FMath::Max(MovementSpeedCmPerSec, 520.0f);
+		// No speed floor here: FUN_0049dbb0 gives every vehicle its own road speed, and the traffic
+		// system passes it in. A 520 cm/s minimum used to run the whole street at twice that.
 	}
 	else
 	{
