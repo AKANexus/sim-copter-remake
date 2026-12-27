@@ -4366,8 +4366,8 @@ void ASimCopterHelicopterPawn::CommitControllerToolWheel()
 	UpdateControllerRadialSelection();
 	if (!ControllerToolWheelTools.IsValidIndex(ControllerRadialIndex))
 	{
-		// The central Cancel is the same as B: back to dispatch with the tool unchanged.
-		OpenControllerDispatchWheel();
+		// The central Cancel is the same as B: close with the tool unchanged.
+		ControllerCancelPressed();
 		return;
 	}
 	SetSelectedTool(ControllerToolWheelTools[ControllerRadialIndex]);
@@ -4460,16 +4460,14 @@ void ASimCopterHelicopterPawn::OpenControllerPassengers()
 
 void ASimCopterHelicopterPawn::ControllerCancelPressed()
 {
-	// B always backs out one level; outside the menu it does nothing.
+	// B closes the menu from any page; the D-pad moves between pages. Outside the menu it does nothing.
 	switch (ControllerMode)
 	{
 	case ESimCopterControllerMode::DispatchWheel:
-		CloseControllerMode();
-		RefreshDashboardSeats();
-		break;
 	case ESimCopterControllerMode::ToolWheel:
 	case ESimCopterControllerMode::PassengerSelect:
-		OpenControllerDispatchWheel();
+		CloseControllerMode();
+		RefreshDashboardSeats();
 		break;
 	case ESimCopterControllerMode::PassengerConfirm:
 		ControllerMode = ESimCopterControllerMode::PassengerSelect;
@@ -4508,7 +4506,11 @@ void ASimCopterHelicopterPawn::ControllerBackPressed()
 void ASimCopterHelicopterPawn::ControllerDPadUpPressed()
 {
 	bControllerDPadUpHeld = true;
-	if (ControllerMode == ESimCopterControllerMode::PassengerConfirm)
+	if (ControllerMode == ESimCopterControllerMode::PassengerSelect)
+	{
+		StepControllerPassengerSelection(-1);
+	}
+	else if (ControllerMode == ESimCopterControllerMode::PassengerConfirm)
 	{
 		ControllerPassengerConfirmChoice = 0;
 	}
@@ -4522,7 +4524,11 @@ void ASimCopterHelicopterPawn::ControllerDPadUpReleased()
 void ASimCopterHelicopterPawn::ControllerDPadDownPressed()
 {
 	bControllerDPadDownHeld = true;
-	if (ControllerMode == ESimCopterControllerMode::PassengerConfirm)
+	if (ControllerMode == ESimCopterControllerMode::PassengerSelect)
+	{
+		StepControllerPassengerSelection(1);
+	}
+	else if (ControllerMode == ESimCopterControllerMode::PassengerConfirm)
 	{
 		ControllerPassengerConfirmChoice = 1;
 	}
@@ -4540,9 +4546,9 @@ void ASimCopterHelicopterPawn::ControllerDPadLeftPressed()
 	{
 		OpenControllerPassengers();
 	}
-	else if (ControllerMode == ESimCopterControllerMode::PassengerSelect)
+	else if (ControllerMode == ESimCopterControllerMode::ToolWheel)
 	{
-		StepControllerPassengerSelection(-1);
+		OpenControllerDispatchWheel();
 	}
 	else if (ControllerMode == ESimCopterControllerMode::PassengerConfirm)
 	{
@@ -4571,7 +4577,7 @@ void ASimCopterHelicopterPawn::ControllerDPadRightPressed()
 	}
 	else if (ControllerMode == ESimCopterControllerMode::PassengerSelect)
 	{
-		StepControllerPassengerSelection(1);
+		OpenControllerDispatchWheel();
 	}
 	else if (ControllerMode == ESimCopterControllerMode::PassengerConfirm)
 	{

@@ -27,7 +27,8 @@ controller has free look and view cycling.
 
 ## Menu: dispatch
 
-`A` opens the menu on the dispatch radial. Point at Fire Truck, Police, Ambulance, or Police (Chase) with
+The menu has three pages side by side: passengers, dispatch and tools. D-pad left/right moves between
+them, and `B` closes the menu from any page. `A` opens it on the dispatch radial. Point at Fire Truck, Police, Ambulance, or Police (Chase) with
 the left stick.
 
 | Control | Action |
@@ -49,8 +50,9 @@ Point with the left stick. The radial only contains tools installed on and avail
 
 | Control | Action |
 | --- | --- |
-| `A` | Equip the highlighted tool and close. With the stick centred, Cancel goes back to dispatch |
-| `B` | Back to dispatch, keeping the current tool |
+| `A` | Equip the highlighted tool and close. With the stick centred, Cancel just closes |
+| D-pad left | Go to dispatch |
+| `B` | Close the menu, keeping the current tool |
 
 ## Menu: passengers
 
@@ -58,9 +60,10 @@ The selected seat is highlighted on the dashboard.
 
 | Control | Action |
 | --- | --- |
-| D-pad left/right | Select a passenger |
+| D-pad up/down | Select a passenger |
 | `Y` | Open the Drop / Cancel confirmation for the selected passenger |
-| `B` | Back to dispatch |
+| D-pad right | Go to dispatch |
+| `B` | Close the menu |
 
 In the confirmation, D-pad left/right switches between Drop and Cancel (up is Drop, down is Cancel), `A`
 confirms and `B` goes back to the passengers.
@@ -126,8 +129,8 @@ were displaced from their selection directions.
 Police (Chase) is a separate fourth segment, using the police service in spotlight-chase mode.
 The centre of each wheel is Cancel, highlighted whenever the stick is centred. The wheel fades out over
 0.25 seconds; the activated segment turns gold and fades over 0.75 seconds. Actions take effect
-immediately, and the fading wheel never captures input. `B` backs out one level at a
-time and does nothing outside the menu. Triggers and LB/RB remain available for altitude and sliding while using wheels.
+immediately, and the fading wheel never captures input. `B` closes the menu
+and does nothing outside it. Triggers and LB/RB remain available for altitude and sliding while using wheels.
 The helicopter ignores the left stick while a wheel is open, as if it were centred. The direction the stick
 already holds when a wheel opens or closes keeps its old role until the stick centres, turns to another direction
 or is pushed clearly further: flying forward highlights nothing, and choosing a segment does not jerk the aircraft. On foot, A remains jump.

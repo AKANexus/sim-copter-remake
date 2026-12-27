@@ -26,7 +26,8 @@ TArray<FPrompt> BuildPrompts(const FState& State)
 		case EContext::ToolWheel:
 			Add(TEXT("ls"), TEXT("Select tool"));
 			Add(TEXT("a"), TEXT("Equip"));
-			Add(TEXT("b"), TEXT("Back"));
+			Add(TEXT("horizontal"), TEXT("Left: dispatch"));
+			Add(TEXT("b"), TEXT("Close"));
 			break;
 		case EContext::DispatchWheel:
 			Add(TEXT("ls"), TEXT("Select service"));
@@ -36,9 +37,13 @@ TArray<FPrompt> BuildPrompts(const FState& State)
 			Add(TEXT("b"), TEXT("Close"));
 			break;
 		case EContext::Passengers:
-			Add(TEXT("horizontal"), TEXT("Select passenger"));
-			if (State.bHasPassengers) Add(TEXT("y"), TEXT("Drop passenger"));
-			Add(TEXT("b"), TEXT("Back"));
+			if (State.bHasPassengers)
+			{
+				Add(TEXT("vertical"), TEXT("Select passenger"));
+				Add(TEXT("y"), TEXT("Drop passenger"));
+			}
+			Add(TEXT("horizontal"), TEXT("Right: dispatch"));
+			Add(TEXT("b"), TEXT("Close"));
 			break;
 		case EContext::ConfirmPassenger:
 			Add(TEXT("horizontal"), TEXT("Drop / Cancel"));

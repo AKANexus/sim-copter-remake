@@ -1830,9 +1830,9 @@ private:
 	void Interact();
 	void ToggleGamePause();
 
-	// Controller context actions. A opens the menu on its dispatch wheel; D-pad left/right goes from
-	// there to passengers or tools. A selects, B backs out one level, and an open wheel owns the
-	// left stick. R3 is the slide/spotlight modifier. LB/RB slide in every context.
+	// Controller context actions. A opens the menu on its dispatch wheel; D-pad left/right moves
+	// between its pages: passengers, dispatch, tools. A selects, B closes the menu, and an open wheel
+	// owns the left stick. R3 is the slide/spotlight modifier. LB/RB slide in every context.
 	void OpenControllerDispatchWheel();
 	void CommitControllerDispatchWheel();
 	void DispatchControllerSelection();
