@@ -1636,6 +1636,10 @@ private:
 	// joystick path while keyboard WASD retains the original ramping-key behavior.
 	float ControllerLeftXInput = 0.0f;
 	float ControllerLeftYInput = 0.0f;
+	// Whether the left stick currently selects in a wheel instead of flying, and the direction it
+	// already held when that last changed (zero once released; see IsStickStillHeld).
+	bool bControllerLeftStickSelects = false;
+	FVector2D ControllerLeftStickHeldAtRoleChange = FVector2D::ZeroVector;
 	float ControllerRightXInput = 0.0f;
 	float ControllerRightYInput = 0.0f;
 	float ControllerRightTriggerInput = 0.0f;
@@ -1852,6 +1856,9 @@ private:
 	void ControllerDPadRightPressed();
 	void ControllerDPadRightReleased();
 	void UpdateControllerInput();
+	bool IsControllerWheelOpen() const;
+	void UpdateControllerLeftStickRole();
+	FVector2D GetControllerLeftStick(bool bForWheel) const;
 	void UpdateControllerRadialSelection();
 	void UpdateControllerToolManipulation();
 	void RebuildControllerToolWheel();

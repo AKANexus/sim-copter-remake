@@ -41,10 +41,11 @@ bool FSimCopterControllerContextsTest::RunTest(const FString& Parameters)
 
 	Pawn->ControllerPrimaryPressed();
 	Pawn->ControllerToolWheelTools = {ESimCopterHelicopterTool::WaterBucket, ESimCopterHelicopterTool::Megaphone};
-	Pawn->ControllerRightY(1.0f);
+	Pawn->ControllerLeftY(-1.0f);
 	Pawn->ReleaseControllerToolWheel();
 	TestTrue(TEXT("Releasing A equips the highlighted tool"), Pawn->SelectedTool == ESimCopterHelicopterTool::Megaphone);
-	Pawn->ControllerRightY(0.0f);
+	Pawn->ControllerLeftY(0.0f);
+	Pawn->UpdateControllerInput();
 
 	Pawn->ControllerCancelPressed();
 	TestTrue(TEXT("B opens the dispatch wheel in flight"), Pawn->ControllerMode == ESimCopterControllerMode::DispatchWheel);
@@ -52,14 +53,44 @@ bool FSimCopterControllerContextsTest::RunTest(const FString& Parameters)
 	Pawn->ControllerPrimaryPressed();
 	Pawn->ReleaseControllerToolWheel();
 	TestTrue(TEXT("A does not affect the held dispatch wheel"), Pawn->ControllerMode == ESimCopterControllerMode::DispatchWheel);
-	Pawn->ControllerRightY(-1.0f);
+	Pawn->ControllerLeftY(1.0f);
 	Pawn->UpdateControllerRadialSelection();
 	TestEqual(TEXT("Pointing up highlights Fire Truck"), Pawn->ControllerRadialIndex, 0);
-	Pawn->ControllerRightY(0.0f);
+	Pawn->ControllerLeftY(0.0f);
 	Pawn->UpdateControllerRadialSelection();
 	TestEqual(TEXT("Centring removes the old dispatch highlight"), Pawn->ControllerRadialIndex, INDEX_NONE);
 	Pawn->ReleaseControllerDispatchWheel();
 	TestTrue(TEXT("Unhighlighted release closes dispatch"), Pawn->ControllerMode == ESimCopterControllerMode::None);
+
+	// The left stick changes role with the wheel. No player controller is attached here, so the
+	// missed-release check in UpdateControllerInput leaves the wheel open.
+	Pawn->bEngineRunning = true;
+	Pawn->ControllerLeftY(1.0f);
+	Pawn->UpdateControllerInput();
+	TestEqual(TEXT("Left stick pitches in flight"), Pawn->BuildFlightInputs().PitchAxis, -100);
+	Pawn->ControllerCancelPressed();
+	Pawn->UpdateControllerInput();
+	TestEqual(TEXT("Flying forward does not highlight a service as the wheel opens"), Pawn->ControllerRadialIndex, INDEX_NONE);
+	TestEqual(TEXT("An open wheel takes pitch from the helicopter"), Pawn->BuildFlightInputs().PitchAxis, 0);
+	Pawn->ControllerLeftX(1.0f);
+	Pawn->ControllerLeftY(0.0f);
+	Pawn->ControllerRightTrigger(1.0f);
+	Pawn->UpdateControllerInput();
+	TestEqual(TEXT("Left stick right highlights the second service"), Pawn->ControllerRadialIndex, 1);
+	TestEqual(TEXT("An open wheel takes turn from the helicopter"), Pawn->BuildFlightInputs().TurnAxis, 0);
+	TestEqual(TEXT("RT still climbs with a wheel open"), Pawn->BuildFlightInputs().ClimbCommand, 1);
+	Pawn->ControllerRightTrigger(0.0f);
+	Pawn->CloseControllerMode();
+	Pawn->UpdateControllerInput();
+	TestEqual(TEXT("The direction that chose a segment does not turn the helicopter"), Pawn->BuildFlightInputs().TurnAxis, 0);
+	Pawn->ControllerLeftX(0.0f);
+	Pawn->UpdateControllerInput();
+	Pawn->ControllerLeftX(1.0f);
+	Pawn->UpdateControllerInput();
+	TestEqual(TEXT("After centring, the stick flies again"), Pawn->BuildFlightInputs().TurnAxis, 100);
+	Pawn->ControllerLeftX(0.0f);
+	Pawn->UpdateControllerInput();
+	Pawn->bEngineRunning = false;
 
 	const float ZoomBefore = Pawn->CameraZoomAlpha;
 	Pawn->bControllerModifierHeld = true;
@@ -75,7 +106,7 @@ bool FSimCopterControllerContextsTest::RunTest(const FString& Parameters)
 	Pawn->CameraYawOffsetDeg = 0.0f;
 	Pawn->ControllerMode = ESimCopterControllerMode::DispatchWheel;
 	Pawn->UpdateCamera(0.05f);
-	TestEqual(TEXT("An open wheel borrows the right stick from the camera"), Pawn->CameraYawOffsetDeg, 0.0f);
+	TestTrue(TEXT("Right stick still orbits the camera with a wheel open"), Pawn->CameraYawOffsetDeg > 0.0f);
 	Pawn->ControllerMode = ESimCopterControllerMode::None;
 	Pawn->ControllerRightX(0.0f);
 	Pawn->ControllerRightY(0.0f);

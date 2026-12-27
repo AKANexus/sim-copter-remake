@@ -1070,8 +1070,8 @@ void ASimCopterHelicopterPawn::SetupPlayerInputComponent(UInputComponent* Player
 	PlayerInputComponent->BindKey(EKeys::Hyphen, IE_Pressed, this, &ASimCopterHelicopterPawn::MapZoomOut);
 
 	// Controller contexts are direct key bindings rather than static action mappings: an open
-	// wheel, passenger mode and R3 deliberately change what A/B/X/Y, the right stick, LT/RT and
-	// the D-pad mean. LB/RB are always the original's dedicated slide-left/slide-right controls.
+	// wheel, passenger mode and R3 deliberately change what A/B/X/Y, the left stick and the
+	// D-pad mean. LB/RB are always the original's dedicated slide-left/slide-right controls.
 	PlayerInputComponent->BindKey(EKeys::Gamepad_RightShoulder, IE_Pressed, this, &ASimCopterHelicopterPawn::ControllerSlideRightPressed);
 	PlayerInputComponent->BindKey(EKeys::Gamepad_RightShoulder, IE_Released, this, &ASimCopterHelicopterPawn::ControllerSlideRightReleased);
 	PlayerInputComponent->BindKey(EKeys::Gamepad_LeftShoulder, IE_Pressed, this, &ASimCopterHelicopterPawn::ControllerSlideLeftPressed);
@@ -2726,6 +2726,8 @@ void ASimCopterHelicopterPawn::ResetTransientInputState()
 	ControllerRightXInput = 0.0f;
 	ControllerRightYInput = 0.0f;
 	ControllerRightTriggerInput = 0.0f;
+	bControllerLeftStickSelects = false;
+	ControllerLeftStickHeldAtRoleChange = FVector2D::ZeroVector;
 	LastClimbCommand = 0;
 }
 
@@ -4317,6 +4319,7 @@ void ASimCopterHelicopterPawn::OpenControllerDispatchWheel()
 	CloseControllerMode();
 	ControllerMode = ESimCopterControllerMode::DispatchWheel;
 	ControllerRadialIndex = INDEX_NONE;
+	UpdateControllerLeftStickRole();
 	RefreshControllerOverlayRadials();
 	RefreshDashboardSeats();
 }
@@ -4348,6 +4351,7 @@ void ASimCopterHelicopterPawn::OpenControllerToolWheel()
 	CloseControllerMode();
 	RebuildControllerToolWheel();
 	ControllerMode = ESimCopterControllerMode::ToolWheel;
+	UpdateControllerLeftStickRole();
 	RefreshControllerOverlayRadials();
 	RefreshDashboardSeats();
 }
@@ -4597,10 +4601,11 @@ void ASimCopterHelicopterPawn::UpdateControllerInput()
 	}
 	UpdateControllerRadialSelection();
 
+	const FVector2D FlightStick = GetControllerLeftStick(/*bForWheel=*/false);
 	const SimCopterControllerInput::FFlightRouting Routing =
 		SimCopterControllerInput::ResolveFlightRouting(
-			ControllerLeftXInput,
-			ControllerLeftYInput,
+			static_cast<float>(FlightStick.X),
+			static_cast<float>(FlightStick.Y),
 			bControllerModifierHeld,
 			ControllerLeftTriggerInput,
 			ControllerRightTriggerInput,
@@ -4613,8 +4618,40 @@ void ASimCopterHelicopterPawn::UpdateControllerInput()
 	UpdateControllerToolManipulation();
 }
 
+bool ASimCopterHelicopterPawn::IsControllerWheelOpen() const
+{
+	return ControllerMode == ESimCopterControllerMode::DispatchWheel ||
+		ControllerMode == ESimCopterControllerMode::ToolWheel;
+}
+
+void ASimCopterHelicopterPawn::UpdateControllerLeftStickRole()
+{
+	// Flying forward must not highlight the top segment as a wheel opens, and the direction that
+	// chose a segment must not jerk the aircraft as it closes.
+	const FVector2D Stick(ControllerLeftXInput, ControllerLeftYInput);
+	const bool bSelects = IsControllerWheelOpen();
+	if (bSelects != bControllerLeftStickSelects)
+	{
+		bControllerLeftStickSelects = bSelects;
+		ControllerLeftStickHeldAtRoleChange = Stick;
+	}
+	if (!SimCopterControllerInput::IsStickStillHeld(ControllerLeftStickHeldAtRoleChange, Stick))
+	{
+		ControllerLeftStickHeldAtRoleChange = FVector2D::ZeroVector;
+	}
+}
+
+FVector2D ASimCopterHelicopterPawn::GetControllerLeftStick(const bool bForWheel) const
+{
+	return IsControllerWheelOpen() == bForWheel && ControllerLeftStickHeldAtRoleChange.IsZero()
+		? FVector2D(ControllerLeftXInput, ControllerLeftYInput)
+		: FVector2D::ZeroVector;
+}
+
 void ASimCopterHelicopterPawn::UpdateControllerRadialSelection()
 {
+	UpdateControllerLeftStickRole();
+
 	int32 SlotCount = 0;
 	if (ControllerMode == ESimCopterControllerMode::DispatchWheel)
 	{
@@ -4629,8 +4666,11 @@ void ASimCopterHelicopterPawn::UpdateControllerRadialSelection()
 		return;
 	}
 
+	// Gamepad_LeftY arrives with up positive. Only Gamepad_RightY is negated by
+	// FSceneViewport::OnAnalogValueChanged, so flip it here into the wheel's screen space.
+	const FVector2D Stick = GetControllerLeftStick(/*bForWheel=*/true);
 	const int32 NewIndex = SimCopterControllerInput::ResolveRadialIndex(
-		FVector2D(ControllerRightXInput, ControllerRightYInput),
+		FVector2D(Stick.X, -Stick.Y),
 		SlotCount,
 		ControllerRadialIndex);
 	if (NewIndex == ControllerRadialIndex)
@@ -7171,10 +7211,12 @@ FSimCopterFlightInputs ASimCopterHelicopterPawn::BuildFlightInputs() const
 	Inputs.bTurnLeftKey = RollInput < -KeyThreshold;
 	Inputs.bSlideRightKey = YawInput > KeyThreshold;
 	Inputs.bSlideLeftKey = YawInput < -KeyThreshold;
+	// Centred while a wheel is open: the stick is choosing a segment. The triggers and LB/RB still fly.
+	const FVector2D FlightStick = GetControllerLeftStick(/*bForWheel=*/false);
 	const SimCopterControllerInput::FFlightRouting ControllerRouting =
 		SimCopterControllerInput::ResolveFlightRouting(
-			ControllerLeftXInput,
-			ControllerLeftYInput,
+			static_cast<float>(FlightStick.X),
+			static_cast<float>(FlightStick.Y),
 			bControllerModifierHeld,
 			ControllerLeftTriggerInput,
 			ControllerRightTriggerInput,
@@ -9069,16 +9111,10 @@ void ASimCopterHelicopterPawn::UpdateCamera(float DeltaSeconds)
 	// Gamepad look drives the camera continuously; mouse look only contributes while a mouse
 	// button is held (a click-drag). Dragging, then the CameraRecenterDelaySeconds window
 	// after release, holds the offset; gamepad look recenters immediately on release.
-	// An open wheel borrows the right stick for its selection.
-	const bool bControllerRightStickLooks =
-		ControllerMode != ESimCopterControllerMode::DispatchWheel &&
-		ControllerMode != ESimCopterControllerMode::ToolWheel;
-	const float ControllerYawLookInput =
-		bControllerRightStickLooks ? ControllerRightXInput * ControllerSensitivityX : 0.0f;
+	const float ControllerYawLookInput = ControllerRightXInput * ControllerSensitivityX;
 	// Match right-mouse drag in boom views: stick-up drags the world down. The cockpit's
 	// PitchLookSign below reverses it into ordinary head-look behavior.
-	const float ControllerPitchLookInput =
-		bControllerRightStickLooks ? -ControllerRightYInput * ControllerSensitivityY : 0.0f;
+	const float ControllerPitchLookInput = -ControllerRightYInput * ControllerSensitivityY;
 	float YawLookInput =
 		bFirstPersonView ? 0.0f : CameraYawInput + ControllerYawLookInput;
 	float PitchLookInput = CameraPitchInput + ControllerPitchLookInput;

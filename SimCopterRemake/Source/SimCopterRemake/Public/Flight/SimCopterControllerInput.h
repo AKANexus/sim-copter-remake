@@ -21,6 +21,11 @@ SIMCOPTERREMAKE_API FDispatchSelection GetDispatchSelection(int32 Slot);
 constexpr float RadialDeadZone = 0.45f;
 constexpr float TriggerPressedThreshold = 0.25f;
 
+// The left stick both flies and selects in a wheel. When a wheel opens or closes, the direction
+// the thumb already holds belongs to the old role. Held is the stick at that moment; this stays
+// true until the stick centres, turns to another direction or is pushed clearly further.
+SIMCOPTERREMAKE_API bool IsStickStillHeld(const FVector2D& Held, const FVector2D& Stick);
+
 // Detect deliberate analog movement; neutral noise and held reports are not new device use.
 SIMCOPTERREMAKE_API bool UpdateAnalogActivity(float Value, float& LastActiveValue);
 
@@ -56,6 +61,7 @@ SIMCOPTERREMAKE_API FVector2D GetRadialSlotDirection(int32 Index, int32 SlotCoun
 
 // Radial slot zero is at twelve o'clock and the remaining slots proceed clockwise. Returning
 // INDEX_NONE inside the dead zone removes the highlight: release from centre does nothing.
+// Stick is in screen space, like the painted wheel: up is negative Y.
 SIMCOPTERREMAKE_API int32 ResolveRadialIndex(
 	const FVector2D& Stick,
 	int32 SlotCount,

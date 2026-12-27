@@ -8,8 +8,8 @@ the existing keyboard and mouse controls.
 
 | Control | Action |
 | --- | --- |
-| Left stick | Analog equivalent of `WASD`: forward/back pitch and coordinated left/right turn |
-| Right stick | Free look: pan/orbit the camera like holding the right mouse button. Selects a segment while a radial is open |
+| Left stick | Analog equivalent of `WASD`: forward/back pitch and coordinated left/right turn. Selects a segment while a radial is open |
+| Right stick | Free look: pan/orbit the camera like holding the right mouse button, also while a radial is open |
 | `RT` / `LT` | Climb / descend; on the ground these also hold engine start / shutdown |
 | `LB` / `RB` | Slide left / right, equivalent to `Q` / `E` |
 | `A` (hold) | Tool radial |
@@ -26,7 +26,7 @@ controller has free look and view cycling.
 
 ## Dispatch radial
 
-Hold `B` to open the dispatch radial and select Fire Truck, Police, Ambulance, or Police (Chase) with the right
+Hold `B` to open the dispatch radial and select Fire Truck, Police, Ambulance, or Police (Chase) with the left
 stick.
 
 | Control while `B` is held | Action |
@@ -40,7 +40,7 @@ spotlight-local release behavior.
 
 ## Tool radial and use
 
-Hold `A` to open the tool radial, navigate with the right stick, and release `A` to equip the
+Hold `A` to open the tool radial, navigate with the left stick, and release `A` to equip the
 highlighted installed tool. Releasing with the stick centred keeps the current tool.
 
 | Control | Action |
@@ -107,8 +107,8 @@ to flight when closed.
 
 The wheels use a compact segmented ring with a clear selected rim and a central title.
 They scale down to fit small viewports. Slot zero is above the hub and slots proceed
-clockwise. Painting and selection share `GetRadialSlotDirection`; Unreal's viewport converts physical right-stick Y
-to downward Y before the pawn receives it, so selection uses that value directly. The former constraint-canvas labels
+clockwise. Painting and selection share `GetRadialSlotDirection`; the left stick
+reports up as positive Y (Unreal's viewport only negates the right stick), so the pawn flips it for selection. The former constraint-canvas labels
 were offset twice because slots default to centre alignment, so the visible labels
 were displaced from their selection directions.
 
@@ -118,7 +118,10 @@ Both wheels commit on button release only with a highlighted segment. The wheel 
 immediately, and the fading wheel never captures input. Centring the stick
 clears the highlight, so release from centre does nothing; there is no separate cancel button. Y recalls all and
 closes the wheel. A and B do nothing inside the other button's wheel. A and B retain select/confirm and back/cancel in
-the passenger menu. Triggers and LB/RB remain available for altitude and sliding while using wheels. On foot, A remains jump.
+the passenger menu. Triggers and LB/RB remain available for altitude and sliding while using wheels.
+The helicopter ignores the left stick while a wheel is open, as if it were centred. The direction the stick
+already holds when a wheel opens or closes keeps its old role until the stick centres, turns to another direction
+or is pushed clearly further: flying forward highlights nothing, and choosing a segment does not jerk the aircraft. On foot, A remains jump.
 
 Controller support is a remake-specific scheme; these changes route through the
 existing flight, tool and dispatch implementations without changing retail simulation

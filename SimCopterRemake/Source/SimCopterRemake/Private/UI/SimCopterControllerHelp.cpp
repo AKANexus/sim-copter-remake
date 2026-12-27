@@ -24,12 +24,12 @@ TArray<FPrompt> BuildPrompts(const FState& State)
 			Add(TEXT("r3"), TEXT("Release to return to tools"));
 			break;
 		case EContext::ToolWheel:
-			Add(TEXT("rs"), TEXT("Select tool"));
+			Add(TEXT("ls"), TEXT("Select tool"));
 			Add(TEXT("a"), TEXT("Release to equip"));
 			if (State.bHasPassengers) Add(TEXT("x"), TEXT("Select passenger"));
 			break;
 		case EContext::DispatchWheel:
-			Add(TEXT("rs"), TEXT("Select service"));
+			Add(TEXT("ls"), TEXT("Select service"));
 			Add(TEXT("b"), TEXT("Release to dispatch"));
 			Add(TEXT("y"), TEXT("Recall all"));
 			break;

@@ -55,6 +55,7 @@ bool FSimCopterHelpContextsTest::RunTest(const FString&)
 	State.bCanExit = false;
 	State.Context = EContext::DispatchWheel;
 	Rows = BuildPrompts(State);
+	TestEqual(TEXT("Wheel help shows the left stick selecting"), Rows[0].Icon, FString(TEXT("ls")));
 	TestFalse(TEXT("Dispatch does not show unrelated broadcast controls"), Rows.ContainsByPredicate([](const FPrompt& Row) { return Row.Icon == TEXT("x"); }));
 	State.Context = EContext::Modifier;
 	Rows = BuildPrompts(State);
@@ -100,7 +101,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSimCopterHelpPresentationTest, "SimCopter.Cont
 bool FSimCopterHelpPresentationTest::RunTest(const FString&)
 {
 	for (const TCHAR* Style : {TEXT("xbox"), TEXT("playstation")})
-		for (const TCHAR* Icon : {TEXT("a"), TEXT("b"), TEXT("x"), TEXT("y"), TEXT("lb"), TEXT("rb"), TEXT("l3"), TEXT("r3"), TEXT("rs"), TEXT("vertical"), TEXT("horizontal")})
+		for (const TCHAR* Icon : {TEXT("a"), TEXT("b"), TEXT("x"), TEXT("y"), TEXT("lb"), TEXT("rb"), TEXT("l3"), TEXT("r3"), TEXT("ls"), TEXT("rs"), TEXT("vertical"), TEXT("horizontal")})
 			TestTrue(TEXT("Runtime icon file is present"), FPaths::FileExists(FPaths::ProjectContentDir() /
 				TEXT("Slate/ControllerIcons") / (FString(Style) + TEXT("_") + Icon + TEXT(".png"))));
 	if (!FParse::Param(FCommandLine::Get(), TEXT("SimControllerHelpPreview"))) return true;
