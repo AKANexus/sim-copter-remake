@@ -30,9 +30,9 @@ you hours to rediscover.
 cmd /c "S:\Repos\sim-copter-remake\RebuildUnrealCpp.bat < nul"
 ```
 
-**Always use `RebuildUnrealCpp.bat`.** Never call `Build.bat` directly — the wrapper pins the
-engine root, the `SimCopterRemakeEditor Win64 Development` target, and `-NoLiveCoding`. A Live
-Coding session holding `UnrealEditor-SimCopterRemake.dll` otherwise makes the build fail to link
+**Always use `RebuildUnrealCpp.bat`.** Never call `Build.bat` directly — the wrapper finds the
+engine root (`UE_ROOT` overrides it) and pins the `SimCopterRemakeEditor Win64 Development` target
+and `-NoLiveCoding`. A Live Coding session holding `UnrealEditor-SimCopterRemake.dll` otherwise makes the build fail to link
 or silently hot-patch, leaving you testing stale code.
 
 The script ends in `pause`, so feed it empty stdin or it hangs. PowerShell 5.1 reserves bare `<`,
