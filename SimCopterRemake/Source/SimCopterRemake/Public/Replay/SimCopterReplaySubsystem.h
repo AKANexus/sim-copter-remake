@@ -29,10 +29,10 @@ enum class ESimCopterReplayState : uint8
 UENUM()
 enum class ESimCopterReplayCameraView : uint8
 {
-	Chase,
-	Orbit,
-	Rescue,
-	Cockpit,
+	// The first three carry the values of ESimCopterCameraMode, which skips 1.
+	Chase = 0,
+	TopDown = 2,
+	Cockpit = 3,
 	/** The detached camera. Only reachable while the panel is open. */
 	Free,
 };
@@ -185,7 +185,7 @@ public:
 
 	ESimCopterReplayCameraView GetCameraView() const { return CameraView; }
 	void SetCameraView(ESimCopterReplayCameraView View);
-	/** Chase -> Orbit -> Rescue -> Cockpit -> Free -> Chase. The panel's camera button, and C. */
+	/** Chase -> Top down -> Cockpit -> Free -> Chase. The panel's camera button, and C. */
 	void CycleCameraView();
 	bool IsFreeCameraActive() const
 	{

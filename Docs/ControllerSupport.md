@@ -16,11 +16,20 @@ the existing keyboard and mouse controls.
 | `X` | Use the equipped tool |
 | D-pad | Work the equipped tool, see below |
 | `Y` | Exit the helicopter when it is safely landed |
-| View / Back | Cycle camera view |
+| View / Back | Cycle camera view: Chase, Top down, Cockpit |
 | Menu / Start | Pause or resume |
 | `L3` | Show / hide contextual button help |
 | `R3` + left-stick X | Analog lateral slide |
 | `R3` + `X` (Square on PlayStation) | Toggle the spotlight |
+
+In Top down and Cockpit the right stick turns a gimballed camera, up looks up, and it stays where it
+is left. Changing view centres it again.
+
+| View | Right stick |
+| --- | --- |
+| Chase | Orbits the helicopter |
+| Top down | All the way round, from straight down up to the horizon. The spotlight points where the camera looks |
+| Cockpit | 45 degrees to each side, 25 degrees up and down |
 
 Camera zoom and framing height in the helicopter are keyboard and mouse only for now. The
 controller has free look and view cycling.

@@ -84,8 +84,8 @@ Files:
 `ESimCopterCameraMode` defines the three camera modes:
 
 - `Chase`: normal follow camera.
-- `Orbit`: manually orbitable camera.
-- `Rescue`: down-looking rescue/bucket camera.
+- `TopDown`: gimballed camera under the belly, for aiming the bucket and the harness.
+- `Cockpit`: gimballed camera ahead of the nose, for aiming the forward-firing tools.
 
 `FSimCopterHelicopterTypeTuning` stores per-helicopter values parsed from the matching section in `tweak/heli.twk`. Some values are direct raw values, and some are converted into Unreal-friendly units.
 

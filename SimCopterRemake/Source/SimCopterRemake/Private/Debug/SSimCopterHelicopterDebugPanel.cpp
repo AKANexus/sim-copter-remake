@@ -2092,11 +2092,8 @@ FText SSimCopterHelicopterDebugPanel::GetCameraModeText() const
 	const TCHAR* Label = TEXT("CHASE VIEW");
 	switch (HelicopterPawn->GetCameraMode())
 	{
-	case ESimCopterCameraMode::Orbit:
-		Label = TEXT("ORBIT VIEW");
-		break;
-	case ESimCopterCameraMode::Rescue:
-		Label = TEXT("RESCUE VIEW");
+	case ESimCopterCameraMode::TopDown:
+		Label = TEXT("TOP DOWN VIEW");
 		break;
 	case ESimCopterCameraMode::Cockpit:
 		Label = TEXT("COCKPIT VIEW");

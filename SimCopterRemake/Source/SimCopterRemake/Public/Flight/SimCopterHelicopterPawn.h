@@ -50,12 +50,20 @@ struct FSlateBrush;
 UENUM(BlueprintType)
 enum class ESimCopterCameraMode : uint8
 {
-	Chase,
-	Orbit,
-	Rescue,
-	// First person from the pilot's seat: no boom, and a crosshair for aiming the tools.
-	Cockpit
+	// Values are written into saves. 1 was the Orbit view, which no longer exists; see
+	// CameraModeFromSavedValue.
+	Chase = 0,
+	// Gimballed camera under the belly: straight down at rest, never above the horizon.
+	TopDown = 2,
+	// Gimballed camera just ahead of the nose, with a crosshair for aiming the tools.
+	Cockpit = 3
 };
+
+// The three views in the order the view button steps through them.
+SIMCOPTERREMAKE_API ESimCopterCameraMode GetNextCameraMode(ESimCopterCameraMode Mode);
+
+// Saves made while the Orbit view existed come back in Chase.
+SIMCOPTERREMAKE_API ESimCopterCameraMode CameraModeFromSavedValue(uint8 SavedValue);
 
 SIMCOPTERREMAKE_API bool CameraModeShowsCrosshair(ESimCopterCameraMode Mode, bool bIsApache = false);
 
@@ -866,7 +874,7 @@ public:
 	// Persistent offsets edited by the developer panel. Each normal camera view has its own
 	// values; setters update the live camera and flush that view to GameUserSettings.ini.
 	ESimCopterCameraMode GetCameraMode() const { return CameraMode; }
-	/** The replay panel's camera button, which reaches the same four views the C key cycles. */
+	/** The replay panel's camera button, which reaches the same three views the C key cycles. */
 	void SetCameraMode(ESimCopterCameraMode NewMode);
 	static bool ShouldUseRopeAutoZoom(
 		ESimCopterCameraMode Mode,
@@ -1033,8 +1041,8 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "SimCopter|UI")
 	bool bShowToolFlaps = true;
 
-	// Both aiming views position the fixed-size mark six metres from the helicopter midpoint
-	// along the view's gameplay axis.
+	// Distance along the firing line at which the forward-aiming views place the mark. Top down
+	// marks the surface directly below instead, and only uses this when there is none.
 	UPROPERTY(EditAnywhere, Category = "SimCopter|UI", meta = (ClampMin = "1.0"))
 	float CrosshairWorldOffsetCm = 600.0f;
 
@@ -1338,20 +1346,35 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "SimCopter|Camera", meta = (ClampMin = "0.0"))
 	float ChaseCameraForwardPitchLiftDeg = 4.0f;
 
-	UPROPERTY(EditAnywhere, Category = "SimCopter|Camera", meta = (ClampMin = "100.0"))
-	float OrbitCameraMaxDistance = 2200.0f;
+	// How far the Cockpit gimbal turns from the nose, in degrees to each side.
+	UPROPERTY(EditAnywhere, Category = "SimCopter|Camera", meta = (ClampMin = "0.0", ClampMax = "89.0"))
+	float CockpitGimbalYawLimitDeg = 45.0f;
 
-	UPROPERTY(EditAnywhere, Category = "SimCopter|Camera", meta = (ClampMin = "100.0"))
-	float RescueCameraMaxDistance = 2400.0f;
+	// How far the Cockpit gimbal turns up and down from the nose, in degrees each way.
+	UPROPERTY(EditAnywhere, Category = "SimCopter|Camera", meta = (ClampMin = "0.0", ClampMax = "89.0"))
+	float CockpitGimbalPitchLimitDeg = 25.0f;
+
+	// Gap between the front of the fuselage and the Cockpit camera.
+	UPROPERTY(EditAnywhere, Category = "SimCopter|Camera", meta = (ClampMin = "0.0"))
+	float CockpitCameraNoseClearanceCm = 20.0f;
+
+	// Gap between the bottom of the airframe and the Top down camera.
+	UPROPERTY(EditAnywhere, Category = "SimCopter|Camera", meta = (ClampMin = "0.0"))
+	float TopDownCameraBellyClearanceCm = 15.0f;
+
+	// Ahead of the belly point, so the bucket's cable does not run through the lens.
+	UPROPERTY(EditAnywhere, Category = "SimCopter|Camera")
+	float TopDownCameraForwardCm = 60.0f;
+
+	// The belly rests on the ground after a landing, so the Top down camera stops this far above it.
+	UPROPERTY(EditAnywhere, Category = "SimCopter|Camera", meta = (ClampMin = "0.0"))
+	float TopDownCameraMinGroundHeightCm = 40.0f;
 
 	UPROPERTY(EditAnywhere, Category = "SimCopter|Camera")
 	float ChaseCameraTargetHeightCm = -130.0f;
 
 	UPROPERTY(EditAnywhere, Category = "SimCopter|Camera")
 	float ChaseCameraSpeedTargetLiftCm = 20.0f;
-
-	UPROPERTY(EditAnywhere, Category = "SimCopter|Camera")
-	float RescueCameraPitch = -62.0f;
 
 	UPROPERTY(EditAnywhere, Category = "SimCopter|Camera", meta = (ClampMin = "1.0"))
 	float CameraYawSpeedDegPerSec = 135.0f;
@@ -1586,6 +1609,7 @@ protected:
 private:
 	friend class FSimCopterPoliceRoofBoardingTest;
 	friend class FSimCopterControllerContextsTest;
+	friend class FSimCopterCameraViewsTest;
 	// The decompiled original flight simulation; the pawn feeds it inputs and
 	// city geometry and mirrors its position/attitude onto the actor.
 	FSimCopterFlightModel FlightModel;
@@ -1614,6 +1638,8 @@ private:
 	FVector SmoothedCameraTranslationWorld = FVector::ZeroVector;
 	FRotator SmoothedCameraViewWorldRotation = FRotator::ZeroRotator;
 	bool bCameraViewSmoothingInitialized = false;
+	// One slot per ESimCopterCameraMode value. The save format writes the pan array whole, so the
+	// retired Orbit slot stays.
 	static constexpr int32 CameraModeCount = 4;
 	TStaticArray<FSimCopterCameraViewDebugOffset, CameraModeCount> CameraViewDebugOffsets;
 
@@ -2063,7 +2089,16 @@ private:
 	void UpdateVisuals(float DeltaSeconds);
 	void AdvanceCockpitStabilizedAttitude(float DeltaSeconds);
 	void UpdateCamera(float DeltaSeconds);
-	void UpdateCockpitCannonViewModel(const FRotator& MountWorldRotation);
+	// Whether the player is looking through this pawn's camera, which they are not on foot or in the
+	// replay's free camera.
+	bool IsPlayerViewTarget() const;
+	// Which parts of the airframe the current view draws.
+	void UpdateAirframeVisibilityForView();
+	// Lifts the Top down eye clear of whatever is directly beneath it.
+	FVector KeepTopDownEyeAboveGround(const FVector& EyeWorld) const;
+	// How far ahead of ModelPivot the Cockpit camera is mounted.
+	float GetCockpitCameraForwardCm() const;
+	void UpdateCockpitCannonViewModel(const FRotator& MountWorldRotation, const FRotator& CameraWorldRotation);
 	void UpdateCameraAnchorFromVisibleBody();
 	void LoadCameraViewDebugOffsets();
 	void SaveCameraViewDebugOffset(ESimCopterCameraMode Mode) const;
@@ -2093,6 +2128,10 @@ private:
 	void StopAimSpotlightYaw() { AimSpotlightYaw(0.0f); }
 	// Direction of the aim vector in world space, built the way FUN_00489730 does.
 	FVector GetSpotlightAimDirection() const;
+	// While this is true the light points at whatever the camera is looking at, and the pilot's own
+	// aim is left untouched to come back to. Anything else that needs the light to follow the camera
+	// for a while belongs in this condition.
+	bool ShouldSpotlightFollowCamera() const { return CameraMode == ESimCopterCameraMode::TopDown; }
 	float ResolveCameraGroundLift(
 		const FVector& BoomOrigin,
 		float ArmLength,
