@@ -25,6 +25,18 @@ bool UpdateAnalogActivity(const float Value, float& LastActiveValue)
 	return bActive;
 }
 
+bool IsStickStillHeld(const FVector2D& Held, const FVector2D& Stick)
+{
+	constexpr double CentredSize = 0.15;
+	constexpr double PushedFurther = 0.3;
+	constexpr double SameDirectionCosine = 0.866; // Within 30 degrees.
+	const double HeldSize = Held.Size();
+	const double StickSize = Stick.Size();
+	return HeldSize >= CentredSize && StickSize >= CentredSize &&
+		StickSize <= HeldSize + PushedFurther &&
+		FVector2D::DotProduct(Held, Stick) >= SameDirectionCosine * HeldSize * StickSize;
+}
+
 FFlightRouting ResolveFlightRouting(
 	const float LeftStickX,
 	const float LeftStickY,
@@ -86,8 +98,6 @@ int32 ResolveRadialIndex(
 		return INDEX_NONE;
 	}
 
-	// FSceneViewport::OnAnalogValueChanged already negates Gamepad_RightY.
-	// The pawn receives screen-space Y (up is negative), just like the painted wheel.
 	const FVector2D ScreenDirection = Stick;
 	int32 BestIndex = SafeCurrent;
 	double BestDot = -TNumericLimits<double>::Max();

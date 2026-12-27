@@ -815,6 +815,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "SimCopter|Dispatch")
 	void ClearAllDispatchVehicles();
 
+	// Controller menu action: recall the closest dispatched unit of any service at the spotlight.
+	void RecallDispatchAtSpotlight();
+
 	// Last dispatch outcome as a HUD/debug line ("Fire Truck dispatched", "no unit
 	// available", ...). Mirrors which of the four voice clips the original would play.
 	FString GetLastDispatchStatus() const { return LastDispatchStatus; }
@@ -1636,6 +1639,10 @@ private:
 	// joystick path while keyboard WASD retains the original ramping-key behavior.
 	float ControllerLeftXInput = 0.0f;
 	float ControllerLeftYInput = 0.0f;
+	// Whether the left stick currently selects in a wheel instead of flying, and the direction it
+	// already held when that last changed (zero once released; see IsStickStillHeld).
+	bool bControllerLeftStickSelects = false;
+	FVector2D ControllerLeftStickHeldAtRoleChange = FVector2D::ZeroVector;
 	float ControllerRightXInput = 0.0f;
 	float ControllerRightYInput = 0.0f;
 	float ControllerRightTriggerInput = 0.0f;
@@ -1823,14 +1830,15 @@ private:
 	void Interact();
 	void ToggleGamePause();
 
-	// Controller context actions. Holding A/B opens the tool/dispatch wheel, which owns the right
-	// stick and commits its highlight on release; R3 is the slide/spotlight modifier; passenger mode owns
-	// X/A/B and D-pad left/right. LB/RB slide in every context.
+	// Controller context actions. A opens the menu on its dispatch wheel; D-pad left/right moves
+	// between its pages: passengers, dispatch, tools. A selects, B closes the menu, and an open wheel
+	// owns the left stick. R3 is the slide/spotlight modifier. LB/RB slide in every context.
 	void OpenControllerDispatchWheel();
-	void ReleaseControllerDispatchWheel();
+	void CommitControllerDispatchWheel();
 	void DispatchControllerSelection();
 	void OpenControllerToolWheel();
-	void ReleaseControllerToolWheel();
+	void CommitControllerToolWheel();
+	void OpenControllerPassengers();
 	void ControllerModifierPressed();
 	void ControllerModifierReleased();
 
@@ -1839,7 +1847,7 @@ private:
 	void ControllerSlideLeftReleased();
 	void ControllerSlideRightPressed();
 	void ControllerSlideRightReleased();
-	void ControllerPassengerPressed();
+	void ControllerUsePressed();
 	void ControllerCancelPressed();
 	void ControllerEnterExitPressed();
 	void ControllerBackPressed();
@@ -1852,6 +1860,9 @@ private:
 	void ControllerDPadRightPressed();
 	void ControllerDPadRightReleased();
 	void UpdateControllerInput();
+	bool IsControllerWheelOpen() const;
+	void UpdateControllerLeftStickRole();
+	FVector2D GetControllerLeftStick(bool bForWheel) const;
 	void UpdateControllerRadialSelection();
 	void UpdateControllerToolManipulation();
 	void RebuildControllerToolWheel();

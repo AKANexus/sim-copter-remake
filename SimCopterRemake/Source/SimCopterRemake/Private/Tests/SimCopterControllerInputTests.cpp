@@ -62,6 +62,13 @@ bool FSimCopterControllerRadialSelectionTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("down selects opposite slot"), ResolveRadialIndex(FVector2D(0.0f, 1.0f), 4, 0), 2);
 	TestEqual(TEXT("left wraps to final slot"), ResolveRadialIndex(FVector2D(-1.0f, 0.0f), 4, 0), 3);
 	TestEqual(TEXT("empty radial has no selection"), ResolveRadialIndex(FVector2D(0.0f, 1.0f), 0, 0), INDEX_NONE);
+	const FVector2D Forward(0.0f, 1.0f);
+	TestTrue(TEXT("a held direction keeps its old role"), IsStickStillHeld(Forward, FVector2D(0.1f, 0.95f)));
+	TestTrue(TEXT("easing off without centring keeps the old role"), IsStickStillHeld(Forward, FVector2D(0.0f, 0.5f)));
+	TestFalse(TEXT("centring hands the stick over"), IsStickStillHeld(Forward, FVector2D::ZeroVector));
+	TestFalse(TEXT("another direction hands the stick over"), IsStickStillHeld(Forward, FVector2D(1.0f, 0.0f)));
+	TestFalse(TEXT("pushing clearly further hands the stick over"), IsStickStillHeld(FVector2D(0.0f, 0.3f), Forward));
+	TestFalse(TEXT("a centred stick is never held over"), IsStickStillHeld(FVector2D::ZeroVector, Forward));
 	const auto Police = GetDispatchSelection(1);
 	const auto Chase = GetDispatchSelection(3);
 	TestEqual(TEXT("Police chase uses the same police service"), Chase.ServiceIndex, Police.ServiceIndex);

@@ -1070,8 +1070,8 @@ void ASimCopterHelicopterPawn::SetupPlayerInputComponent(UInputComponent* Player
 	PlayerInputComponent->BindKey(EKeys::Hyphen, IE_Pressed, this, &ASimCopterHelicopterPawn::MapZoomOut);
 
 	// Controller contexts are direct key bindings rather than static action mappings: an open
-	// wheel, passenger mode and R3 deliberately change what A/B/X/Y, the right stick, LT/RT and
-	// the D-pad mean. LB/RB are always the original's dedicated slide-left/slide-right controls.
+	// wheel, passenger mode and R3 deliberately change what A/B/X/Y, the left stick and the
+	// D-pad mean. LB/RB are always the original's dedicated slide-left/slide-right controls.
 	PlayerInputComponent->BindKey(EKeys::Gamepad_RightShoulder, IE_Pressed, this, &ASimCopterHelicopterPawn::ControllerSlideRightPressed);
 	PlayerInputComponent->BindKey(EKeys::Gamepad_RightShoulder, IE_Released, this, &ASimCopterHelicopterPawn::ControllerSlideRightReleased);
 	PlayerInputComponent->BindKey(EKeys::Gamepad_LeftShoulder, IE_Pressed, this, &ASimCopterHelicopterPawn::ControllerSlideLeftPressed);
@@ -1080,11 +1080,9 @@ void ASimCopterHelicopterPawn::SetupPlayerInputComponent(UInputComponent* Player
 	PlayerInputComponent->BindKey(EKeys::Gamepad_RightThumbstick, IE_Released, this, &ASimCopterHelicopterPawn::ControllerModifierReleased);
 
 	PlayerInputComponent->BindKey(EKeys::Gamepad_FaceButton_Bottom, IE_Pressed, this, &ASimCopterHelicopterPawn::ControllerPrimaryPressed);
-	PlayerInputComponent->BindKey(EKeys::Gamepad_FaceButton_Bottom, IE_Released, this, &ASimCopterHelicopterPawn::ReleaseControllerToolWheel);
-	PlayerInputComponent->BindKey(EKeys::Gamepad_FaceButton_Left, IE_Pressed, this, &ASimCopterHelicopterPawn::ControllerPassengerPressed);
+	PlayerInputComponent->BindKey(EKeys::Gamepad_FaceButton_Left, IE_Pressed, this, &ASimCopterHelicopterPawn::ControllerUsePressed);
 	PlayerInputComponent->BindKey(EKeys::Gamepad_FaceButton_Left, IE_Released, this, &ASimCopterHelicopterPawn::StopPrimaryToolUse);
 	PlayerInputComponent->BindKey(EKeys::Gamepad_FaceButton_Right, IE_Pressed, this, &ASimCopterHelicopterPawn::ControllerCancelPressed);
-	PlayerInputComponent->BindKey(EKeys::Gamepad_FaceButton_Right, IE_Released, this, &ASimCopterHelicopterPawn::ReleaseControllerDispatchWheel);
 	PlayerInputComponent->BindKey(EKeys::Gamepad_FaceButton_Top, IE_Pressed, this, &ASimCopterHelicopterPawn::ControllerEnterExitPressed);
 	PlayerInputComponent->BindKey(EKeys::Gamepad_Special_Left, IE_Pressed, this, &ASimCopterHelicopterPawn::ControllerBackPressed);
 	// L3 is owned by the player controller: show/hide contextual help.
@@ -2710,7 +2708,7 @@ void ASimCopterHelicopterPawn::ResetTransientInputState()
 	EngineStartHoldAlpha = 0.0f;
 	EngineShutdownHoldElapsed = 0.0f;
 	EngineShutdownHoldAlpha = 0.0f;
-	// The button release that closes a wheel never arrives once the pawn is unpossessed.
+	// An open wheel does not survive a possession change.
 	ControllerMode = ESimCopterControllerMode::None;
 
 	PitchInput = 0.0f;
@@ -2726,6 +2724,8 @@ void ASimCopterHelicopterPawn::ResetTransientInputState()
 	ControllerRightXInput = 0.0f;
 	ControllerRightYInput = 0.0f;
 	ControllerRightTriggerInput = 0.0f;
+	bControllerLeftStickSelects = false;
+	ControllerLeftStickHeldAtRoleChange = FVector2D::ZeroVector;
 	LastClimbCommand = 0;
 }
 
@@ -4317,6 +4317,8 @@ void ASimCopterHelicopterPawn::OpenControllerDispatchWheel()
 	CloseControllerMode();
 	ControllerMode = ESimCopterControllerMode::DispatchWheel;
 	ControllerRadialIndex = INDEX_NONE;
+	bControllerLeftStickSelects = false; // Coming back from another wheel is a new role too.
+	UpdateControllerLeftStickRole();
 	RefreshControllerOverlayRadials();
 	RefreshDashboardSeats();
 }
@@ -4330,7 +4332,7 @@ void ASimCopterHelicopterPawn::DispatchControllerSelection()
 	}
 }
 
-void ASimCopterHelicopterPawn::ReleaseControllerDispatchWheel()
+void ASimCopterHelicopterPawn::CommitControllerDispatchWheel()
 {
 	if (ControllerMode == ESimCopterControllerMode::DispatchWheel)
 	{
@@ -4348,11 +4350,13 @@ void ASimCopterHelicopterPawn::OpenControllerToolWheel()
 	CloseControllerMode();
 	RebuildControllerToolWheel();
 	ControllerMode = ESimCopterControllerMode::ToolWheel;
+	bControllerLeftStickSelects = false; // The direction that pointed at a service picks no tool.
+	UpdateControllerLeftStickRole();
 	RefreshControllerOverlayRadials();
 	RefreshDashboardSeats();
 }
 
-void ASimCopterHelicopterPawn::ReleaseControllerToolWheel()
+void ASimCopterHelicopterPawn::CommitControllerToolWheel()
 {
 	if (ControllerMode != ESimCopterControllerMode::ToolWheel)
 	{
@@ -4360,12 +4364,15 @@ void ASimCopterHelicopterPawn::ReleaseControllerToolWheel()
 	}
 
 	UpdateControllerRadialSelection();
-	if (ControllerToolWheelTools.IsValidIndex(ControllerRadialIndex))
+	if (!ControllerToolWheelTools.IsValidIndex(ControllerRadialIndex))
 	{
-		SetSelectedTool(ControllerToolWheelTools[ControllerRadialIndex]);
+		// With no option highlighted, A is the same as B: close with the tool unchanged.
+		ControllerCancelPressed();
+		return;
 	}
+	SetSelectedTool(ControllerToolWheelTools[ControllerRadialIndex]);
 	if (ControllerOverlayPanel.IsValid())
-		ControllerOverlayPanel->ReleaseRadial(false, ControllerToolWheelTools.IsValidIndex(ControllerRadialIndex) ? ControllerRadialIndex : INDEX_NONE);
+		ControllerOverlayPanel->ReleaseRadial(false, ControllerRadialIndex);
 	ControllerMode = ESimCopterControllerMode::None;
 	RefreshDashboardSeats();
 }
@@ -4384,23 +4391,20 @@ void ASimCopterHelicopterPawn::ControllerPrimaryPressed()
 {
 	switch (ControllerMode)
 	{
-	case ESimCopterControllerMode::DispatchWheel:
-	case ESimCopterControllerMode::ToolWheel:
-		// Wheels are hold-to-open and commit on release; other face buttons never close them.
+	case ESimCopterControllerMode::None:
+		OpenControllerDispatchWheel();
 		break;
-	case ESimCopterControllerMode::PassengerSelect:
-		if (MissionPassengerSlots.IsValidIndex(ControllerPassengerSlot))
-		{
-			ControllerPassengerConfirmChoice = 0;
-			ControllerMode = ESimCopterControllerMode::PassengerConfirm;
-			RefreshDashboardSeats();
-		}
+	case ESimCopterControllerMode::DispatchWheel:
+		CommitControllerDispatchWheel();
+		break;
+	case ESimCopterControllerMode::ToolWheel:
+		CommitControllerToolWheel();
 		break;
 	case ESimCopterControllerMode::PassengerConfirm:
 		ConfirmControllerPassengerAction();
 		break;
 	default:
-		OpenControllerToolWheel();
+		// Passenger selection acts on Y, so a stray A never drops anyone.
 		break;
 	}
 }
@@ -4425,68 +4429,67 @@ void ASimCopterHelicopterPawn::ControllerSlideRightReleased()
 	bControllerSlideRightHeld = false;
 }
 
-void ASimCopterHelicopterPawn::ControllerPassengerPressed()
+void ASimCopterHelicopterPawn::ControllerUsePressed()
 {
-	if (ControllerMode == ESimCopterControllerMode::None && bControllerModifierHeld)
-	{
-		ToggleSearchLight();
-		return;
-	}
-
 	if (ControllerMode == ESimCopterControllerMode::DispatchWheel)
 	{
-		return;
-	}
-	if (ControllerMode == ESimCopterControllerMode::ToolWheel)
-	{
+		RecallDispatchAtSpotlight();
 		CloseControllerMode();
-		NormalizeControllerPassengerSelection();
-		ControllerMode = ESimCopterControllerMode::PassengerSelect;
 		RefreshDashboardSeats();
-		return;
 	}
-	if (ControllerMode == ESimCopterControllerMode::PassengerSelect ||
-		ControllerMode == ESimCopterControllerMode::PassengerConfirm)
+	else if (ControllerMode == ESimCopterControllerMode::None)
 	{
-		ControllerMode = ESimCopterControllerMode::None;
-		RefreshDashboardSeats();
-		return;
+		if (bControllerModifierHeld)
+		{
+			ToggleSearchLight();
+		}
+		else
+		{
+			StartPrimaryToolUse();
+		}
 	}
+}
 
-	StartPrimaryToolUse();
+void ASimCopterHelicopterPawn::OpenControllerPassengers()
+{
+	CloseControllerMode();
+	NormalizeControllerPassengerSelection();
+	ControllerMode = ESimCopterControllerMode::PassengerSelect;
+	RefreshDashboardSeats();
 }
 
 void ASimCopterHelicopterPawn::ControllerCancelPressed()
 {
+	// B closes the menu from any page; the D-pad moves between pages. Outside the menu it does nothing.
 	switch (ControllerMode)
 	{
 	case ESimCopterControllerMode::DispatchWheel:
 	case ESimCopterControllerMode::ToolWheel:
-		// There is no cancel button: releasing with the stick centred closes without acting.
+	case ESimCopterControllerMode::PassengerSelect:
+		CloseControllerMode();
+		RefreshDashboardSeats();
 		break;
 	case ESimCopterControllerMode::PassengerConfirm:
 		ControllerMode = ESimCopterControllerMode::PassengerSelect;
 		RefreshDashboardSeats();
 		break;
-	case ESimCopterControllerMode::PassengerSelect:
-		ControllerMode = ESimCopterControllerMode::None;
-		RefreshDashboardSeats();
-		break;
 	default:
-		OpenControllerDispatchWheel();
 		break;
 	}
 }
 
 void ASimCopterHelicopterPawn::ControllerEnterExitPressed()
 {
-	if (ControllerMode == ESimCopterControllerMode::DispatchWheel)
+	if (ControllerMode == ESimCopterControllerMode::PassengerSelect)
 	{
-		ClearAllDispatchVehicles();
-		CloseControllerMode();
-		return;
+		if (MissionPassengerSlots.IsValidIndex(ControllerPassengerSlot))
+		{
+			ControllerPassengerConfirmChoice = 0;
+			ControllerMode = ESimCopterControllerMode::PassengerConfirm;
+			RefreshDashboardSeats();
+		}
 	}
-	if (ControllerMode == ESimCopterControllerMode::None)
+	else if (ControllerMode == ESimCopterControllerMode::None)
 	{
 		Interact();
 	}
@@ -4503,7 +4506,11 @@ void ASimCopterHelicopterPawn::ControllerBackPressed()
 void ASimCopterHelicopterPawn::ControllerDPadUpPressed()
 {
 	bControllerDPadUpHeld = true;
-	if (ControllerMode == ESimCopterControllerMode::PassengerConfirm)
+	if (ControllerMode == ESimCopterControllerMode::PassengerSelect)
+	{
+		StepControllerPassengerSelection(-1);
+	}
+	else if (ControllerMode == ESimCopterControllerMode::PassengerConfirm)
 	{
 		ControllerPassengerConfirmChoice = 0;
 	}
@@ -4517,7 +4524,11 @@ void ASimCopterHelicopterPawn::ControllerDPadUpReleased()
 void ASimCopterHelicopterPawn::ControllerDPadDownPressed()
 {
 	bControllerDPadDownHeld = true;
-	if (ControllerMode == ESimCopterControllerMode::PassengerConfirm)
+	if (ControllerMode == ESimCopterControllerMode::PassengerSelect)
+	{
+		StepControllerPassengerSelection(1);
+	}
+	else if (ControllerMode == ESimCopterControllerMode::PassengerConfirm)
 	{
 		ControllerPassengerConfirmChoice = 1;
 	}
@@ -4531,9 +4542,13 @@ void ASimCopterHelicopterPawn::ControllerDPadDownReleased()
 void ASimCopterHelicopterPawn::ControllerDPadLeftPressed()
 {
 	bControllerDPadLeftHeld = true;
-	if (ControllerMode == ESimCopterControllerMode::PassengerSelect)
+	if (ControllerMode == ESimCopterControllerMode::DispatchWheel)
 	{
-		StepControllerPassengerSelection(-1);
+		OpenControllerPassengers();
+	}
+	else if (ControllerMode == ESimCopterControllerMode::ToolWheel)
+	{
+		OpenControllerDispatchWheel();
 	}
 	else if (ControllerMode == ESimCopterControllerMode::PassengerConfirm)
 	{
@@ -4556,9 +4571,13 @@ void ASimCopterHelicopterPawn::ControllerDPadLeftReleased()
 void ASimCopterHelicopterPawn::ControllerDPadRightPressed()
 {
 	bControllerDPadRightHeld = true;
-	if (ControllerMode == ESimCopterControllerMode::PassengerSelect)
+	if (ControllerMode == ESimCopterControllerMode::DispatchWheel)
 	{
-		StepControllerPassengerSelection(1);
+		OpenControllerToolWheel();
+	}
+	else if (ControllerMode == ESimCopterControllerMode::PassengerSelect)
+	{
+		OpenControllerDispatchWheel();
 	}
 	else if (ControllerMode == ESimCopterControllerMode::PassengerConfirm)
 	{
@@ -4580,27 +4599,19 @@ void ASimCopterHelicopterPawn::ControllerDPadRightReleased()
 
 void ASimCopterHelicopterPawn::UpdateControllerInput()
 {
-	// Releases are not delivered while a menu has the game paused; never let a slide or an open
-	// wheel stick. A wheel whose release was missed closes without acting.
+	// Releases are not delivered while a menu has the game paused; never let a slide stick.
 	if (const APlayerController* PlayerController = Cast<APlayerController>(GetController()))
 	{
 		bControllerSlideLeftHeld &= PlayerController->IsInputKeyDown(EKeys::Gamepad_LeftShoulder);
 		bControllerSlideRightHeld &= PlayerController->IsInputKeyDown(EKeys::Gamepad_RightShoulder);
-		if ((ControllerMode == ESimCopterControllerMode::ToolWheel &&
-				!PlayerController->IsInputKeyDown(EKeys::Gamepad_FaceButton_Bottom)) ||
-			(ControllerMode == ESimCopterControllerMode::DispatchWheel &&
-				!PlayerController->IsInputKeyDown(EKeys::Gamepad_FaceButton_Right)))
-		{
-			CloseControllerMode();
-			RefreshDashboardSeats();
-		}
 	}
 	UpdateControllerRadialSelection();
 
+	const FVector2D FlightStick = GetControllerLeftStick(/*bForWheel=*/false);
 	const SimCopterControllerInput::FFlightRouting Routing =
 		SimCopterControllerInput::ResolveFlightRouting(
-			ControllerLeftXInput,
-			ControllerLeftYInput,
+			static_cast<float>(FlightStick.X),
+			static_cast<float>(FlightStick.Y),
 			bControllerModifierHeld,
 			ControllerLeftTriggerInput,
 			ControllerRightTriggerInput,
@@ -4613,8 +4624,40 @@ void ASimCopterHelicopterPawn::UpdateControllerInput()
 	UpdateControllerToolManipulation();
 }
 
+bool ASimCopterHelicopterPawn::IsControllerWheelOpen() const
+{
+	return ControllerMode == ESimCopterControllerMode::DispatchWheel ||
+		ControllerMode == ESimCopterControllerMode::ToolWheel;
+}
+
+void ASimCopterHelicopterPawn::UpdateControllerLeftStickRole()
+{
+	// Flying forward must not highlight the top segment as a wheel opens, and the direction that
+	// chose a segment must not jerk the aircraft as it closes.
+	const FVector2D Stick(ControllerLeftXInput, ControllerLeftYInput);
+	const bool bSelects = IsControllerWheelOpen();
+	if (bSelects != bControllerLeftStickSelects)
+	{
+		bControllerLeftStickSelects = bSelects;
+		ControllerLeftStickHeldAtRoleChange = Stick;
+	}
+	if (!SimCopterControllerInput::IsStickStillHeld(ControllerLeftStickHeldAtRoleChange, Stick))
+	{
+		ControllerLeftStickHeldAtRoleChange = FVector2D::ZeroVector;
+	}
+}
+
+FVector2D ASimCopterHelicopterPawn::GetControllerLeftStick(const bool bForWheel) const
+{
+	return IsControllerWheelOpen() == bForWheel && ControllerLeftStickHeldAtRoleChange.IsZero()
+		? FVector2D(ControllerLeftXInput, ControllerLeftYInput)
+		: FVector2D::ZeroVector;
+}
+
 void ASimCopterHelicopterPawn::UpdateControllerRadialSelection()
 {
+	UpdateControllerLeftStickRole();
+
 	int32 SlotCount = 0;
 	if (ControllerMode == ESimCopterControllerMode::DispatchWheel)
 	{
@@ -4629,8 +4672,11 @@ void ASimCopterHelicopterPawn::UpdateControllerRadialSelection()
 		return;
 	}
 
+	// Gamepad_LeftY arrives with up positive. Only Gamepad_RightY is negated by
+	// FSceneViewport::OnAnalogValueChanged, so flip it here into the wheel's screen space.
+	const FVector2D Stick = GetControllerLeftStick(/*bForWheel=*/true);
 	const int32 NewIndex = SimCopterControllerInput::ResolveRadialIndex(
-		FVector2D(ControllerRightXInput, ControllerRightYInput),
+		FVector2D(Stick.X, -Stick.Y),
 		SlotCount,
 		ControllerRadialIndex);
 	if (NewIndex == ControllerRadialIndex)
@@ -5242,6 +5288,27 @@ void ASimCopterHelicopterPawn::RequestDispatch(int32 ServiceIndex, bool bChaseSp
 		break;
 	}
 
+	UE_LOG(LogSimCopterHelicopterPawn, Display, TEXT("Dispatch: %s"), *LastDispatchStatus);
+}
+
+void ASimCopterHelicopterPawn::RecallDispatchAtSpotlight()
+{
+	ASimCopterTrafficSystemActor* TrafficSystem = Cast<ASimCopterTrafficSystemActor>(
+		UGameplayStatics::GetActorOfClass(GetWorld(), ASimCopterTrafficSystemActor::StaticClass()));
+	if (TrafficSystem == nullptr)
+	{
+		LastDispatchStatus = TEXT("No traffic system in this map - dispatch unavailable.");
+	}
+	else if (!SpotlightTarget.HasTile())
+	{
+		LastDispatchStatus = TEXT("Spotlight has no ground target.");
+	}
+	else
+	{
+		LastDispatchStatus = TrafficSystem->RecallNearestEmergencyDispatch(SpotlightTarget.Tile)
+			? TEXT("Dispatch vehicle recalled.")
+			: TEXT("No dispatch vehicle at or bound for the spotlight to recall.");
+	}
 	UE_LOG(LogSimCopterHelicopterPawn, Display, TEXT("Dispatch: %s"), *LastDispatchStatus);
 }
 
@@ -7171,10 +7238,12 @@ FSimCopterFlightInputs ASimCopterHelicopterPawn::BuildFlightInputs() const
 	Inputs.bTurnLeftKey = RollInput < -KeyThreshold;
 	Inputs.bSlideRightKey = YawInput > KeyThreshold;
 	Inputs.bSlideLeftKey = YawInput < -KeyThreshold;
+	// Centred while a wheel is open: the stick is choosing a segment. The triggers and LB/RB still fly.
+	const FVector2D FlightStick = GetControllerLeftStick(/*bForWheel=*/false);
 	const SimCopterControllerInput::FFlightRouting ControllerRouting =
 		SimCopterControllerInput::ResolveFlightRouting(
-			ControllerLeftXInput,
-			ControllerLeftYInput,
+			static_cast<float>(FlightStick.X),
+			static_cast<float>(FlightStick.Y),
 			bControllerModifierHeld,
 			ControllerLeftTriggerInput,
 			ControllerRightTriggerInput,
@@ -9069,16 +9138,10 @@ void ASimCopterHelicopterPawn::UpdateCamera(float DeltaSeconds)
 	// Gamepad look drives the camera continuously; mouse look only contributes while a mouse
 	// button is held (a click-drag). Dragging, then the CameraRecenterDelaySeconds window
 	// after release, holds the offset; gamepad look recenters immediately on release.
-	// An open wheel borrows the right stick for its selection.
-	const bool bControllerRightStickLooks =
-		ControllerMode != ESimCopterControllerMode::DispatchWheel &&
-		ControllerMode != ESimCopterControllerMode::ToolWheel;
-	const float ControllerYawLookInput =
-		bControllerRightStickLooks ? ControllerRightXInput * ControllerSensitivityX : 0.0f;
+	const float ControllerYawLookInput = ControllerRightXInput * ControllerSensitivityX;
 	// Match right-mouse drag in boom views: stick-up drags the world down. The cockpit's
 	// PitchLookSign below reverses it into ordinary head-look behavior.
-	const float ControllerPitchLookInput =
-		bControllerRightStickLooks ? -ControllerRightYInput * ControllerSensitivityY : 0.0f;
+	const float ControllerPitchLookInput = -ControllerRightYInput * ControllerSensitivityY;
 	float YawLookInput =
 		bFirstPersonView ? 0.0f : CameraYawInput + ControllerYawLookInput;
 	float PitchLookInput = CameraPitchInput + ControllerPitchLookInput;

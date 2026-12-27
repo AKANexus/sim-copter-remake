@@ -2,7 +2,7 @@
 
 #include "Widgets/SLeafWidget.h"
 
-// Paint-only: gameplay keeps focus and owns input, including release-to-commit.
+// Paint-only: gameplay keeps focus and owns input, including the press that selects.
 class SSimCopterRadialWheel : public SLeafWidget
 {
 public:
