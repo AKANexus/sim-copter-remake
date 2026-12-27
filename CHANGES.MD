@@ -43,13 +43,13 @@ While the dispatch wheel is open, the searchlight temporarily follows the camera
 point at the exact place the unit should go. When the wheel closes, the searchlight returns to its
 previous position.
 
-- The dispatch wheel loses the Cancel option in its centre, so the view is clear for aiming.
+- The centre of the dispatch wheel is already empty in PR 8, so the view is clear for aiming.
 - Cancelling works the same way: closing the wheel with none of the four services selected does
   nothing.
 
 **Depends on** [PR 8](https://github.com/AKANexus/sim-copter-remake/pull/8), still open. There, the
 left stick selects the option, the right stick moves the camera while the wheel is open, and the
-centre shows Cancel.
+centre is empty.
 
 **Related.** With PR 8, `X` in the dispatch wheel recalls the unit closest to the spotlight, so it
 would recall what the camera is pointing at.
@@ -76,11 +76,14 @@ Nothing has to be held.
 | Tools | Equip | Close | | | Left: dispatch |
 | Passengers | | Close | | Drop, after a confirmation | Right: dispatch. Up/down: choose the passenger |
 
-- The left stick, instead of the right one, points at the option. The centre of each wheel is Cancel.
+- The left stick, instead of the right one, points at the option. The centre of the
+  wheel is empty, and `A` with nothing highlighted just closes the menu.
 - The helicopter does not respond to the left stick while a wheel is open. `RT` / `LT` and
   `LB` / `RB` still work, and the right stick stays free look.
 - A direction already held when a wheel opens or closes is ignored until the stick centres or
   changes direction.
+- `X` in the dispatch wheel also reaches a unit still on its way, when the spotlight is near the place
+  it was sent to.
 - The controller no longer recalls every dispatched vehicle at once. The original game has something
   close to the new `X`: Shift+F2-F5, which releases one chosen service around the spotlight.
 - Outside the menu, `B` does nothing.
