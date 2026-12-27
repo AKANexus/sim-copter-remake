@@ -37,6 +37,14 @@ The original game had three views: Chase, Top down and Cockpit.
   - From memory, and to be checked: in the original game the water cannon was visible in this view
     when the helicopter had one.
 
+### Recall only the service under the spotlight
+
+`Y` in the controller's dispatch wheel recalls every dispatched vehicle. It should recall only the
+service that is under the spotlight.
+
+The original game has something close: Shift+F2-F5, which releases one chosen service around the
+spotlight.
+
 ### Subtitles for voices
 
 Subtitles for the dispatcher, the pilot's megaphone, and the police and ambulance radios. A
