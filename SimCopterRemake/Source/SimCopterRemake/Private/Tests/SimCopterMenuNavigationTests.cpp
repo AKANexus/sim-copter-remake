@@ -15,7 +15,8 @@
 namespace
 {
 // Real Slate arrangement and paint populate geometry without opening an OS window or a city.
-TSharedRef<SVirtualWindow> ArrangeMenu(const TSharedRef<SWidget>& Menu)
+TSharedRef<SVirtualWindow> ArrangeMenu(const TSharedRef<SWidget>& Menu,
+	const FVector2D& WindowPosition = FVector2D::ZeroVector)
 {
 	TSharedRef<SVirtualWindow> Window = SNew(SVirtualWindow).Size(FVector2D(640, 480));
 	Window->SetContent(Menu);
@@ -23,7 +24,7 @@ TSharedRef<SVirtualWindow> ArrangeMenu(const TSharedRef<SWidget>& Menu)
 	FHittestGrid Grid;
 	Grid.SetHittestArea(FVector2D::ZeroVector, FVector2D(640, 480));
 	FSlateWindowElementList Elements(Window);
-	FPaintArgs Args(nullptr, Grid, FVector2D::ZeroVector, 0, 0);
+	FPaintArgs Args(nullptr, Grid, WindowPosition, 0, 0);
 	Window->Paint(Args, FGeometry::MakeRoot(FVector2D(640, 480), FSlateLayoutTransform()),
 		FSlateRect(0, 0, 640, 480), Elements, 0, FWidgetStyle(), true);
 	return Window;
@@ -47,7 +48,7 @@ public:
 		for (int32 Index = 0; Index < 4; ++Index)
 			Canvas->AddSlot().Offset(FMargin(Positions[Index].X, Positions[Index].Y, 70, 40)).Alignment(FVector2D::ZeroVector)
 			[
-				SNew(SButton).IsFocusable(false).IsEnabled(Index != 3)
+				SAssignNew(Buttons[Index], SButton).IsFocusable(false).IsEnabled(Index != 3)
 				.OnClicked_Lambda([this, Index] { Clicked = Index; ++Clicks; return FReply::Handled(); })
 			];
 		Canvas->AddSlot().Offset(FMargin(200, 180, 100, 30)).Alignment(FVector2D::ZeroVector)
@@ -59,6 +60,14 @@ public:
 	int32 Clicked = INDEX_NONE;
 	int32 Clicks = 0;
 	int32 Cancels = 0;
+	int32 BackTarget = INDEX_NONE;
+	virtual bool OnControllerBack() override
+	{
+		if (BackTarget == INDEX_NONE || IsControlSelected(Buttons[BackTarget])) return false;
+		SelectControl(Buttons[BackTarget]);
+		return true;
+	}
+	TSharedPtr<SButton> Buttons[4];
 	TSharedPtr<SSimCopterCheckupSlider> Slider;
 	virtual FReply OnKeyDown(const FGeometry&, const FKeyEvent& Event) override
 	{
@@ -90,6 +99,41 @@ bool FSimCopterMenuSpatialTest::RunTest(const FString&)
 	TestEqual(TEXT("A second B cancels the page"), Menu->Cancels, 1);
 	const TArray<FSlateRect> Rects{FSlateRect(0, 0, 50, 50), FSlateRect(100, 0, 150, 50), FSlateRect(0, 100, 50, 150)};
 	TestEqual(TEXT("At the edge focus stays put"), SSimCopterNavigableMenu::FindSpatialTarget(Rects, 0, {-1, 0}), 0);
+	return true;
+}
+
+// The hangar's upgrades page uses this for B: first to Done, then out.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSimCopterMenuBackTargetTest, "SimCopter.Controller.MenuBackTarget",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FSimCopterMenuBackTargetTest::RunTest(const FString&)
+{
+	TSharedRef<SNavigationTestMenu> Menu = SNew(SNavigationTestMenu);
+	Menu->BackTarget = 1;
+	ArrangeMenu(Menu);
+	Press(Menu, EKeys::Gamepad_FaceButton_Right);
+	TestEqual(TEXT("The first B does not leave the page"), Menu->Cancels, 0);
+	Press(Menu, EKeys::Gamepad_FaceButton_Bottom);
+	TestEqual(TEXT("The first B moves the highlight, and A activates that control"), Menu->Clicked, 1);
+	Press(Menu, EKeys::Gamepad_FaceButton_Right);
+	TestEqual(TEXT("The second B leaves the page"), Menu->Cancels, 1);
+	return true;
+}
+
+// The highlight once used desktop coordinates, so it drifted by the window's position when windowed.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSimCopterMenuWindowedHighlightTest, "SimCopter.Controller.MenuWindowedHighlight",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FSimCopterMenuWindowedHighlightTest::RunTest(const FString&)
+{
+	for (const FVector2D& WindowPosition : {FVector2D::ZeroVector, FVector2D(300, 150)})
+	{
+		TSharedRef<SNavigationTestMenu> Menu = SNew(SNavigationTestMenu);
+		ArrangeMenu(Menu, WindowPosition);
+		const FSlateRect Bounds = SSimCopterNavigableMenu::GetSelectionBounds(
+			Menu->GetPaintSpaceGeometry(), *Menu->Buttons[2]);
+		TestTrue(TEXT("Highlight stays on the selected control wherever the window is"),
+			FMath::IsNearlyEqual(Bounds.Left, 200.0f, 0.01f) && FMath::IsNearlyEqual(Bounds.Top, 20.0f, 0.01f) &&
+			FMath::IsNearlyEqual(Bounds.Right, 270.0f, 0.01f) && FMath::IsNearlyEqual(Bounds.Bottom, 60.0f, 0.01f));
+	}
 	return true;
 }
 

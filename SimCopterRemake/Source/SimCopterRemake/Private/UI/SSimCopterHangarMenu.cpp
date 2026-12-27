@@ -159,6 +159,10 @@ void SSimCopterHangarMenu::RebuildPage()
 	Backdrop->ClearChildren();
 	ButtonStyles.Reset();
 	ControllerFocusableWidgets.Reset();
+	UpgradeItemWidget.Reset();
+	UpgradeBuyWidget.Reset();
+	UpgradeSellWidget.Reset();
+	UpgradeDoneWidget.Reset();
 
 	switch (Page)
 	{
@@ -528,15 +532,19 @@ void SSimCopterHangarMenu::BuildCatalogUpgradesPage(SConstraintCanvas& Canvas)
 				MakePageText(TEXT("OWNED"), 8, SelectionTint, ETextJustify::Center, true, false));
 		}
 
-		// Both cells select the row, as the original's whole-cell hit test does.
-		AddAt(Canvas, UpgradeIconLeft[Row], UpgradeIconTop[Row], UpgradeIconWidth, UpgradeIconHeight,
-			MakeHotspot(
-				FOnClicked::CreateSP(this, &SSimCopterHangarMenu::HandleSelectUpgradeRow, Row),
-				SimCopterHelicopterRegistry::GetToolDisplayName(SimCopterHangarShop::GetToolForUpgradeRow(Row))));
-		AddAt(Canvas, UpgradeTextLeft[Row], UpgradeTextTop[Row], UpgradeTextWidth, UpgradeTextHeight,
-			MakeHotspot(
-				FOnClicked::CreateSP(this, &SSimCopterHangarMenu::HandleSelectUpgradeRow, Row),
-				SimCopterHelicopterRegistry::GetToolDisplayName(SimCopterHangarShop::GetToolForUpgradeRow(Row))));
+		// Icon and description select the row, as the original's whole-cell hit test does. They are
+		// one control, so the controller highlight surrounds the whole item and stops there once.
+		const float ItemTop = FMath::Min(UpgradeIconTop[Row], UpgradeTextTop[Row]);
+		const float ItemBottom = FMath::Max(UpgradeIconTop[Row] + UpgradeIconHeight, UpgradeTextTop[Row] + UpgradeTextHeight);
+		const TSharedRef<SWidget> Item = MakeHotspot(
+			FOnClicked::CreateSP(this, &SSimCopterHangarMenu::HandleSelectUpgradeRow, Row),
+			SimCopterHelicopterRegistry::GetToolDisplayName(SimCopterHangarShop::GetToolForUpgradeRow(Row)));
+		AddAt(Canvas, UpgradeIconLeft[Row], ItemTop,
+			UpgradeTextLeft[Row] + UpgradeTextWidth - UpgradeIconLeft[Row], ItemBottom - ItemTop, Item);
+		if (Row == UpgradeRow)
+		{
+			UpgradeItemWidget = Item;
+		}
 	}
 
 	// Readouts (strings 437 / 438) in the bottom-right cell.
@@ -550,15 +558,15 @@ void SSimCopterHangarMenu::BuildCatalogUpgradesPage(SConstraintCanvas& Canvas)
 	AddAt(Canvas, UpgradeFundsValueX, UpgradeValueRowY, UpgradeValueWidth, 18.0f,
 		MakePageText(FormatDollars(Selected.ItemValue), 12, PaperInk, ETextJustify::Left, true, false));
 
-	AddAt(Canvas, UpgradeBuyX, UpgradeBuyY, ShellButtonWidth, ShellButtonHeight,
-		MakeArtButton(ShellButtonStrip, ButtonFrameCount, TEXT("Buy"),
-			FOnClicked::CreateSP(this, &SSimCopterHangarMenu::HandleBuy), Selected.bCanBuy));
-	AddAt(Canvas, UpgradeBuyX, UpgradeSellY, ShellButtonWidth, ShellButtonHeight,
-		MakeArtButton(ShellButtonStrip, ButtonFrameCount, TEXT("Sell"),
-			FOnClicked::CreateSP(this, &SSimCopterHangarMenu::HandleSell), Selected.bCanSell));
-	AddAt(Canvas, UpgradeDoneX, UpgradeDoneY, ShellButtonWidth, ShellButtonHeight,
-		MakeArtButton(ShellButtonStrip, ButtonFrameCount, TEXT("Done"),
-			FOnClicked::CreateSP(this, &SSimCopterHangarMenu::HandleShowPage, EPage::Hangar)));
+	UpgradeBuyWidget = MakeArtButton(ShellButtonStrip, ButtonFrameCount, TEXT("Buy"),
+		FOnClicked::CreateSP(this, &SSimCopterHangarMenu::HandleBuy), Selected.bCanBuy);
+	UpgradeSellWidget = MakeArtButton(ShellButtonStrip, ButtonFrameCount, TEXT("Sell"),
+		FOnClicked::CreateSP(this, &SSimCopterHangarMenu::HandleSell), Selected.bCanSell);
+	UpgradeDoneWidget = MakeArtButton(ShellButtonStrip, ButtonFrameCount, TEXT("Done"),
+		FOnClicked::CreateSP(this, &SSimCopterHangarMenu::HandleShowPage, EPage::Hangar));
+	AddAt(Canvas, UpgradeBuyX, UpgradeBuyY, ShellButtonWidth, ShellButtonHeight, UpgradeBuyWidget.ToSharedRef());
+	AddAt(Canvas, UpgradeBuyX, UpgradeSellY, ShellButtonWidth, ShellButtonHeight, UpgradeSellWidget.ToSharedRef());
+	AddAt(Canvas, UpgradeDoneX, UpgradeDoneY, ShellButtonWidth, ShellButtonHeight, UpgradeDoneWidget.ToSharedRef());
 }
 
 // --- mission log -----------------------------------------------------------------------------
@@ -745,6 +753,11 @@ FReply SSimCopterHangarMenu::HandleSelectUpgradeRow(const int32 NewRow)
 	UpgradeRow = NewRow;
 	StatusText.Reset();
 	RebuildPage();
+
+	// Remake-only: go straight to the button that applies. With neither (not enough funds), the
+	// highlight stays on the item.
+	const SimCopterHangarShop::FRowState State = SimCopterHangarShop::GetUpgradeRowState(Shop, UpgradeRow);
+	SelectControl(State.bCanSell ? UpgradeSellWidget : State.bCanBuy ? UpgradeBuyWidget : UpgradeItemWidget);
 	return FReply::Handled();
 }
 
@@ -763,6 +776,10 @@ FReply SSimCopterHangarMenu::HandleBuy()
 
 	StatusText = Message;
 	RebuildPage();
+	if (bUpgrades)
+	{
+		SelectControl(UpgradeItemWidget);
+	}
 	return FReply::Handled();
 }
 
@@ -781,6 +798,10 @@ FReply SSimCopterHangarMenu::HandleSell()
 
 	StatusText = Message;
 	RebuildPage();
+	if (bUpgrades)
+	{
+		SelectControl(UpgradeItemWidget);
+	}
 	return FReply::Handled();
 }
 
@@ -791,14 +812,21 @@ FReply SSimCopterHangarMenu::HandleSetLogSort(const ELogSort NewSort)
 	return FReply::Handled();
 }
 
-FReply SSimCopterHangarMenu::OnKeyDown(const FGeometry& MyGeometry, const FKeyEvent& InKeyEvent)
+// Remake-only: B is Back, doing what the page's Done button does. The upgrades page takes two
+// presses: B goes to Done first, and a second B (or A) leaves.
+bool SSimCopterHangarMenu::OnControllerBack()
 {
-	if (InKeyEvent.GetKey() == EKeys::Gamepad_FaceButton_Right)
+	if (Page == EPage::Hangar)
 	{
-		return Page == EPage::Hangar
-			? HandleDone()
-			: HandleShowPage(EPage::Hangar);
+		HandleDone();
 	}
-
-	return SCompoundWidget::OnKeyDown(MyGeometry, InKeyEvent);
+	else if (UpgradeDoneWidget.IsValid() && !IsControlSelected(UpgradeDoneWidget))
+	{
+		SelectControl(UpgradeDoneWidget);
+	}
+	else
+	{
+		HandleShowPage(EPage::Hangar);
+	}
+	return true;
 }
