@@ -113,7 +113,8 @@ hangar pages and airport check-up use spatial controller navigation:
 - On the hangar's Upgrades page each item, icon and description, is one selection. `A` on it
   moves the outline to Buy, or to Sell if you own it; if you cannot afford it, the outline stays on
   the item. After a purchase or sale it returns to the item. `B` goes to Done, and with Done
-  selected `A` or `B` leaves the page.
+  selected `A` or `B` leaves the page. On the other hangar pages `B` goes straight back, and on
+  the hangar's main page it leaves the hangar.
 - Hangar catalog tabs and equipment hotspots are included. Settings scroll to reveal
   the selected control. The original main-menu lamps and city preview selection follow
   controller navigation.

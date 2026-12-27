@@ -812,32 +812,21 @@ FReply SSimCopterHangarMenu::HandleSetLogSort(const ELogSort NewSort)
 	return FReply::Handled();
 }
 
-// Remake-only: on the upgrades page B goes to Done first, and a second B (or A) leaves the page.
+// Remake-only: B is Back, doing what the page's Done button does. The upgrades page takes two
+// presses: B goes to Done first, and a second B (or A) leaves.
 bool SSimCopterHangarMenu::OnControllerBack()
 {
-	if (!UpgradeDoneWidget.IsValid())
+	if (Page == EPage::Hangar)
 	{
-		return false;
+		HandleDone();
 	}
-	if (IsControlSelected(UpgradeDoneWidget))
-	{
-		HandleShowPage(EPage::Hangar);
-	}
-	else
+	else if (UpgradeDoneWidget.IsValid() && !IsControlSelected(UpgradeDoneWidget))
 	{
 		SelectControl(UpgradeDoneWidget);
 	}
-	return true;
-}
-
-FReply SSimCopterHangarMenu::OnKeyDown(const FGeometry& MyGeometry, const FKeyEvent& InKeyEvent)
-{
-	if (InKeyEvent.GetKey() == EKeys::Gamepad_FaceButton_Right)
+	else
 	{
-		return Page == EPage::Hangar
-			? HandleDone()
-			: HandleShowPage(EPage::Hangar);
+		HandleShowPage(EPage::Hangar);
 	}
-
-	return SCompoundWidget::OnKeyDown(MyGeometry, InKeyEvent);
+	return true;
 }

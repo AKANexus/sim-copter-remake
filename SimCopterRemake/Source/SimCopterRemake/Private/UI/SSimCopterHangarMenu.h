@@ -45,8 +45,6 @@ public:
 	void Construct(const FArguments& InArgs);
 	TSharedPtr<SWidget> GetInitialFocusWidget() const { return const_cast<SSimCopterHangarMenu*>(this)->AsShared(); }
 
-	virtual FReply OnKeyDown(const FGeometry& MyGeometry, const FKeyEvent& InKeyEvent) override;
-
 protected:
 	virtual bool OnControllerBack() override;
 
