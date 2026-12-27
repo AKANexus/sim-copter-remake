@@ -14,6 +14,8 @@ public:
 	virtual int32 OnPaint(const FPaintArgs&, const FGeometry&, const FSlateRect&,
 		FSlateWindowElementList&, int32, const FWidgetStyle&, bool) const override;
 	static int32 FindSpatialTarget(const TArray<FSlateRect>& Rects, int32 Current, FVector2D Direction);
+	// Where the highlight goes, local to the menu. PaintGeometry is the geometry OnPaint receives.
+	static FSlateRect GetSelectionBounds(const FGeometry& PaintGeometry, const SWidget& Selected);
 
 protected:
 	// This full-screen input host paints its own control-level highlight. Slate's default
