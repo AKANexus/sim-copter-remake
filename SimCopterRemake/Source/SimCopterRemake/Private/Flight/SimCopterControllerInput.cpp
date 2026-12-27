@@ -28,8 +28,7 @@ bool UpdateAnalogActivity(const float Value, float& LastActiveValue)
 FFlightRouting ResolveFlightRouting(
 	const float LeftStickX,
 	const float LeftStickY,
-	const float RightStickY,
-	const bool bCameraAdjustHeld,
+	const bool bModifierHeld,
 	const float LeftTriggerValue,
 	const float RightTriggerValue,
 	const bool bSlideLeftHeld,
@@ -40,7 +39,7 @@ FFlightRouting ResolveFlightRouting(
 	const float ClampedLeftY = FMath::Clamp(LeftStickY, -1.0f, 1.0f);
 	Routing.PitchAxisPercent = FMath::RoundToInt(-ClampedLeftY * 100.0f);
 
-	if (bCameraAdjustHeld)
+	if (bModifierHeld)
 	{
 		// Analog alternative to LB/RB: R3 leaves the left stick free, so its X axis feeds the
 		// original joystick slide.
@@ -55,19 +54,9 @@ FFlightRouting ResolveFlightRouting(
 
 	const bool bRightTriggerHeld =
 		FMath::Clamp(RightTriggerValue, 0.0f, 1.0f) > TriggerPressedThreshold;
-	const int32 VerticalCommand =
+	Routing.CollectiveCommand =
 		(bRightTriggerHeld ? 1 : 0) -
 		(FMath::Clamp(LeftTriggerValue, 0.0f, 1.0f) > TriggerPressedThreshold ? 1 : 0);
-
-	if (bCameraAdjustHeld)
-	{
-		Routing.CameraVerticalCommand = VerticalCommand;
-		Routing.CameraZoomCommand = FMath::Clamp(RightStickY, -1.0f, 1.0f);
-	}
-	else
-	{
-		Routing.CollectiveCommand = VerticalCommand;
-	}
 
 	return Routing;
 }

@@ -19,8 +19,7 @@ TArray<FPrompt> BuildPrompts(const FState& State)
 	{
 		switch (State.Context)
 		{
-		case EContext::Camera:
-			Add(TEXT("rs"), TEXT("Zoom camera"));
+		case EContext::Modifier:
 			Add(TEXT("x"), TEXT("Toggle spotlight"));
 			Add(TEXT("r3"), TEXT("Release to return to tools"));
 			break;

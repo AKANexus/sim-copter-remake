@@ -994,7 +994,7 @@ void ASimCopterHelicopterPawn::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
-	UpdateControllerInput(DeltaSeconds);
+	UpdateControllerInput();
 	UpdateToolDispatch(DeltaSeconds);
 
 	float RemainingSeconds = FMath::Clamp(DeltaSeconds, 0.0f, MaxTickSeconds);
@@ -1076,8 +1076,8 @@ void ASimCopterHelicopterPawn::SetupPlayerInputComponent(UInputComponent* Player
 	PlayerInputComponent->BindKey(EKeys::Gamepad_RightShoulder, IE_Released, this, &ASimCopterHelicopterPawn::ControllerSlideRightReleased);
 	PlayerInputComponent->BindKey(EKeys::Gamepad_LeftShoulder, IE_Pressed, this, &ASimCopterHelicopterPawn::ControllerSlideLeftPressed);
 	PlayerInputComponent->BindKey(EKeys::Gamepad_LeftShoulder, IE_Released, this, &ASimCopterHelicopterPawn::ControllerSlideLeftReleased);
-	PlayerInputComponent->BindKey(EKeys::Gamepad_RightThumbstick, IE_Pressed, this, &ASimCopterHelicopterPawn::ControllerCameraAdjustPressed);
-	PlayerInputComponent->BindKey(EKeys::Gamepad_RightThumbstick, IE_Released, this, &ASimCopterHelicopterPawn::ControllerCameraAdjustReleased);
+	PlayerInputComponent->BindKey(EKeys::Gamepad_RightThumbstick, IE_Pressed, this, &ASimCopterHelicopterPawn::ControllerModifierPressed);
+	PlayerInputComponent->BindKey(EKeys::Gamepad_RightThumbstick, IE_Released, this, &ASimCopterHelicopterPawn::ControllerModifierReleased);
 
 	PlayerInputComponent->BindKey(EKeys::Gamepad_FaceButton_Bottom, IE_Pressed, this, &ASimCopterHelicopterPawn::ControllerPrimaryPressed);
 	PlayerInputComponent->BindKey(EKeys::Gamepad_FaceButton_Bottom, IE_Released, this, &ASimCopterHelicopterPawn::ReleaseControllerToolWheel);
@@ -1916,7 +1916,7 @@ void ASimCopterHelicopterPawn::ResetAircraft()
 	ControllerLeftTriggerInput = 0.0f;
 	bControllerSlideLeftHeld = false;
 	bControllerSlideRightHeld = false;
-	bControllerCameraAdjustHeld = false;
+	bControllerModifierHeld = false;
 	bControllerDPadUpHeld = false;
 	bControllerDPadDownHeld = false;
 	bControllerDPadLeftHeld = false;
@@ -2697,7 +2697,7 @@ void ASimCopterHelicopterPawn::ResetTransientInputState()
 	ControllerLeftTriggerInput = 0.0f;
 	bControllerSlideLeftHeld = false;
 	bControllerSlideRightHeld = false;
-	bControllerCameraAdjustHeld = false;
+	bControllerModifierHeld = false;
 	bControllerDPadUpHeld = false;
 	bControllerDPadDownHeld = false;
 	bControllerDPadLeftHeld = false;
@@ -4370,14 +4370,14 @@ void ASimCopterHelicopterPawn::ReleaseControllerToolWheel()
 	RefreshDashboardSeats();
 }
 
-void ASimCopterHelicopterPawn::ControllerCameraAdjustPressed()
+void ASimCopterHelicopterPawn::ControllerModifierPressed()
 {
-	bControllerCameraAdjustHeld = true;
+	bControllerModifierHeld = true;
 }
 
-void ASimCopterHelicopterPawn::ControllerCameraAdjustReleased()
+void ASimCopterHelicopterPawn::ControllerModifierReleased()
 {
-	bControllerCameraAdjustHeld = false;
+	bControllerModifierHeld = false;
 }
 
 void ASimCopterHelicopterPawn::ControllerPrimaryPressed()
@@ -4427,7 +4427,7 @@ void ASimCopterHelicopterPawn::ControllerSlideRightReleased()
 
 void ASimCopterHelicopterPawn::ControllerPassengerPressed()
 {
-	if (ControllerMode == ESimCopterControllerMode::None && bControllerCameraAdjustHeld)
+	if (ControllerMode == ESimCopterControllerMode::None && bControllerModifierHeld)
 	{
 		ToggleSearchLight();
 		return;
@@ -4541,7 +4541,7 @@ void ASimCopterHelicopterPawn::ControllerDPadLeftPressed()
 			(ControllerPassengerConfirmChoice + 1) % 2;
 	}
 	else if (ControllerMode == ESimCopterControllerMode::None &&
-		!bControllerCameraAdjustHeld &&
+		!bControllerModifierHeld &&
 		GetActiveTool() == ESimCopterHelicopterTool::Megaphone)
 	{
 		CycleMegaphoneMessage(-1);
@@ -4566,7 +4566,7 @@ void ASimCopterHelicopterPawn::ControllerDPadRightPressed()
 			(ControllerPassengerConfirmChoice + 1) % 2;
 	}
 	else if (ControllerMode == ESimCopterControllerMode::None &&
-		!bControllerCameraAdjustHeld &&
+		!bControllerModifierHeld &&
 		GetActiveTool() == ESimCopterHelicopterTool::Megaphone)
 	{
 		CycleMegaphoneMessage(1);
@@ -4578,7 +4578,7 @@ void ASimCopterHelicopterPawn::ControllerDPadRightReleased()
 	bControllerDPadRightHeld = false;
 }
 
-void ASimCopterHelicopterPawn::UpdateControllerInput(const float DeltaSeconds)
+void ASimCopterHelicopterPawn::UpdateControllerInput()
 {
 	// Releases are not delivered while a menu has the game paused; never let a slide or an open
 	// wheel stick. A wheel whose release was missed closes without acting.
@@ -4597,16 +4597,11 @@ void ASimCopterHelicopterPawn::UpdateControllerInput(const float DeltaSeconds)
 	}
 	UpdateControllerRadialSelection();
 
-	const bool bRadialOwnsRightStick =
-		ControllerMode == ESimCopterControllerMode::DispatchWheel ||
-		ControllerMode == ESimCopterControllerMode::ToolWheel;
-	const bool bCameraAdjust = bControllerCameraAdjustHeld && !bRadialOwnsRightStick;
 	const SimCopterControllerInput::FFlightRouting Routing =
 		SimCopterControllerInput::ResolveFlightRouting(
 			ControllerLeftXInput,
 			ControllerLeftYInput,
-			ControllerRightYInput,
-			bCameraAdjust,
+			bControllerModifierHeld,
 			ControllerLeftTriggerInput,
 			ControllerRightTriggerInput,
 			bControllerSlideLeftHeld,
@@ -4614,30 +4609,6 @@ void ASimCopterHelicopterPawn::UpdateControllerInput(const float DeltaSeconds)
 
 	bControllerEngineStartHeld = Routing.CollectiveCommand > 0;
 	bControllerEngineShutdownHeld = Routing.CollectiveCommand < 0;
-
-	if (bCameraAdjust)
-	{
-		if (!FMath::IsNearlyZero(Routing.CameraZoomCommand))
-		{
-			CameraZoomAlpha = FMath::Clamp(
-				CameraZoomAlpha -
-					Routing.CameraZoomCommand * ControllerCameraZoomAlphaPerSecond * DeltaSeconds,
-				0.0f,
-				1.0f);
-		}
-
-		if (!CameraModeIsFirstPerson(CameraMode) && Routing.CameraVerticalCommand != 0)
-		{
-			float& PanOffset = CameraViewPanOffsetsCm[GetCameraModeIndex(CameraMode)];
-			PanOffset = FMath::Clamp(
-				PanOffset -
-					static_cast<float>(Routing.CameraVerticalCommand) *
-						ControllerCameraPanCmPerSecond *
-						DeltaSeconds,
-				-CameraPanMaxOffsetCm,
-				CameraPanMaxOffsetCm);
-		}
-	}
 
 	UpdateControllerToolManipulation();
 }
@@ -4679,7 +4650,7 @@ void ASimCopterHelicopterPawn::UpdateControllerToolManipulation()
 	int32 WinchDirection = 0;
 	bool bHarness = false;
 	// Controller D-pad belongs only to tool manipulation and menu selection, never spotlight aim.
-	if (ControllerMode == ESimCopterControllerMode::None && !bControllerCameraAdjustHeld)
+	if (ControllerMode == ESimCopterControllerMode::None && !bControllerModifierHeld)
 	{
 		const ESimCopterHelicopterTool Tool = GetActiveTool();
 		if (Tool == ESimCopterHelicopterTool::WaterBucket || Tool == ESimCopterHelicopterTool::RescueHarness)
@@ -4784,7 +4755,7 @@ void ASimCopterHelicopterPawn::ToggleGamePause()
 		ControllerLeftTriggerInput = 0.0f;
 		bControllerSlideLeftHeld = false;
 		bControllerSlideRightHeld = false;
-		bControllerCameraAdjustHeld = false;
+		bControllerModifierHeld = false;
 		bControllerDPadUpHeld = false;
 		bControllerDPadDownHeld = false;
 		bControllerDPadLeftHeld = false;
@@ -4797,7 +4768,7 @@ void ASimCopterHelicopterPawn::ToggleGamePause()
 		// held inputs that affect flight immediately so a release during pause cannot stick.
 		ControllerLeftTriggerInput = PlayerController->GetInputAnalogKeyState(EKeys::Gamepad_LeftTriggerAxis);
 		ControllerRightTriggerInput = PlayerController->GetInputAnalogKeyState(EKeys::Gamepad_RightTriggerAxis);
-		bControllerCameraAdjustHeld =
+		bControllerModifierHeld =
 			PlayerController->IsInputKeyDown(EKeys::Gamepad_RightThumbstick);
 	}
 	PlayerController->SetPause(bShouldPause);
@@ -7200,15 +7171,11 @@ FSimCopterFlightInputs ASimCopterHelicopterPawn::BuildFlightInputs() const
 	Inputs.bTurnLeftKey = RollInput < -KeyThreshold;
 	Inputs.bSlideRightKey = YawInput > KeyThreshold;
 	Inputs.bSlideLeftKey = YawInput < -KeyThreshold;
-	const bool bRadialOwnsRightStick =
-		ControllerMode == ESimCopterControllerMode::DispatchWheel ||
-		ControllerMode == ESimCopterControllerMode::ToolWheel;
 	const SimCopterControllerInput::FFlightRouting ControllerRouting =
 		SimCopterControllerInput::ResolveFlightRouting(
 			ControllerLeftXInput,
 			ControllerLeftYInput,
-			ControllerRightYInput,
-			bControllerCameraAdjustHeld && !bRadialOwnsRightStick,
+			bControllerModifierHeld,
 			ControllerLeftTriggerInput,
 			ControllerRightTriggerInput,
 			bControllerSlideLeftHeld,
@@ -9087,8 +9054,6 @@ void ASimCopterHelicopterPawn::UpdateCamera(float DeltaSeconds)
 	const USimCopterSettings* Settings = USimCopterSettings::Get(this);
 	const float MouseSensitivityX = Settings != nullptr ? Settings->GetMouseSensitivityX() : 1.0f;
 	const float MouseSensitivityY = Settings != nullptr ? Settings->GetMouseSensitivityY() : 1.0f;
-	const float ControllerSensitivityX = Settings != nullptr ? Settings->GetControllerSensitivityX() : 1.0f;
-	const float ControllerSensitivityY = Settings != nullptr ? Settings->GetControllerSensitivityY() : 1.0f;
 	CameraComponent->SetFieldOfView(Settings != nullptr
 		? (bFirstPersonView ? Settings->GetCockpitFov() : Settings->GetHelicopterFov())
 		: (bFirstPersonView
@@ -9099,22 +9064,12 @@ void ASimCopterHelicopterPawn::UpdateCamera(float DeltaSeconds)
 	CameraBoom->bEnableCameraLag = !bFirstPersonView;
 	CameraBoom->bEnableCameraRotationLag = !bFirstPersonView;
 
-	// Gamepad look drives the camera continuously; mouse look only contributes while a mouse
-	// button is held (a click-drag). Dragging, then the CameraRecenterDelaySeconds window
-	// after release, holds the offset; gamepad look recenters immediately on release.
-	const bool bControllerRightStickLooks =
-		!bControllerCameraAdjustHeld &&
-		ControllerMode != ESimCopterControllerMode::DispatchWheel &&
-		ControllerMode != ESimCopterControllerMode::ToolWheel;
-	const float ControllerYawLookInput =
-		bControllerRightStickLooks ? ControllerRightXInput * ControllerSensitivityX : 0.0f;
-	// Match right-mouse drag in boom views: stick-up drags the world down. The cockpit's
-	// PitchLookSign below reverses it into ordinary head-look behavior.
-	const float ControllerPitchLookInput =
-		bControllerRightStickLooks ? -ControllerRightYInput * ControllerSensitivityY : 0.0f;
+	// Mouse look only contributes while a mouse button is held (a click-drag). Dragging, then
+	// the CameraRecenterDelaySeconds window after release, holds the offset. The controller
+	// deliberately has no camera movement in the helicopter; View only cycles the camera mode.
 	float YawLookInput =
-		bFirstPersonView ? 0.0f : CameraYawInput + ControllerYawLookInput;
-	float PitchLookInput = CameraPitchInput + ControllerPitchLookInput;
+		bFirstPersonView ? 0.0f : CameraYawInput;
+	float PitchLookInput = CameraPitchInput;
 	if (bCameraDragActive)
 	{
 		if (!bFirstPersonView)
@@ -9166,7 +9121,7 @@ void ASimCopterHelicopterPawn::UpdateCamera(float DeltaSeconds)
 	const bool bHoldOffset = bCameraDragActive || CameraRecenterDelayRemaining > 0.0f;
 	const bool bRecenterYaw =
 		!bHoldOffset &&
-		FMath::IsNearlyZero(CameraYawInput + ControllerYawLookInput, 0.01f);
+		FMath::IsNearlyZero(CameraYawInput, 0.01f);
 
 	const float HorizontalSpeed = FVector(VelocityCmPerSec.X, VelocityCmPerSec.Y, 0.0f).Size();
 	const float SpeedAlpha = FMath::Clamp(HorizontalSpeed / FMath::Max(1.0f, MaxForwardSpeedCmPerSec), 0.0f, 1.0f);

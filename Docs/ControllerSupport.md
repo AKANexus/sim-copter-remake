@@ -1,7 +1,7 @@
 # Controller Support
 
 The game uses Xbox-style button names below. Controller input is context-sensitive so the same
-buttons can cover flight, camera adjustment, dispatch, tools, and passengers without removing
+buttons can cover flight, dispatch, tools, and passengers without removing
 the existing keyboard and mouse controls.
 
 ## Helicopter
@@ -9,7 +9,7 @@ the existing keyboard and mouse controls.
 | Control | Action |
 | --- | --- |
 | Left stick | Analog equivalent of `WASD`: forward/back pitch and coordinated left/right turn |
-| Right stick | Pan/orbit the camera like holding the right mouse button |
+| Right stick | Select a segment while a radial is open; otherwise unused |
 | `RT` / `LT` | Climb / descend; on the ground these also hold engine start / shutdown |
 | `LB` / `RB` | Slide left / right, equivalent to `Q` / `E` |
 | `A` (hold) | Tool radial |
@@ -19,20 +19,10 @@ the existing keyboard and mouse controls.
 | Menu / Start | Pause or resume |
 | `L3` | Show / hide contextual button help |
 | `R3` + left-stick X | Analog lateral slide |
+| `R3` + `X` (Square on PlayStation) | Toggle the spotlight |
 
-### Camera adjustment
-
-Hold `R3` to enter camera-adjust mode:
-
-| Control while `R3` is held | Action |
-| --- | --- |
-| Right-stick Y | Zoom in/out |
-| `RT` / `LT` | Move the helicopter up/down in the framing of exterior camera views |
-| `X` (Square on PlayStation) | Toggle the spotlight |
-
-Flight collective is suppressed while `R3` is held so camera framing cannot accidentally change
-altitude. Left-stick forward/back remains analog flight input; left/right becomes the lateral
-slide described above.
+Moving the camera in the helicopter (orbit, zoom and framing height) is keyboard and mouse only
+for now. The controller can only cycle the view.
 
 ## Dispatch radial
 
@@ -154,14 +144,14 @@ contextual rows; the stick-click icon and Show help / Hide help row always remai
 The setting lasts across helicopter and on-foot possession for the current session.
 
 Expanded help uses imported Kenney Input Prompts icons, and only includes actions for
-the current tool, wheel, passenger selection, camera adjustment or on-foot context.
+the current tool, wheel, passenger selection, held R3 or on-foot context.
 Exit helicopter appears only while landed and safe to exit.
 The megaphone's broadcast row includes the current message; the D-pad icon explains
 how to change it without broadcasting. X / Square broadcasts. No top-of-screen tool
 help panel is shown. Wheel and passenger control hints live in this list too.
 
 L3 is no longer spotlight toggle. Hold R3 and press X / Square to toggle the spotlight.
-D-pad spotlight aiming has been removed in both flight and camera-adjust mode.
+D-pad spotlight aiming has been removed with or without R3 held.
 Keyboard spotlight aiming remains unchanged.
 
 The active input event's Unreal device descriptor selects Xbox or PlayStation glyphs,

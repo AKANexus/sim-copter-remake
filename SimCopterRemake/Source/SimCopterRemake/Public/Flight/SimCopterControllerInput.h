@@ -5,8 +5,8 @@
 #include "CoreMinimal.h"
 
 // Pure controller-routing helpers. Keeping the context switch out of the pawn makes the
-// modifier behavior independently testable: the same physical controls must never feed flight
-// and camera adjustment during the same frame.
+// modifier behavior independently testable: the left stick must never feed turn and slide
+// during the same frame.
 namespace SimCopterControllerInput
 {
 constexpr int32 DispatchSlotCount = 4;
@@ -38,23 +38,15 @@ struct SIMCOPTERREMAKE_API FFlightRouting
 	// +1 is up, -1 is down. The flight model's collective is digital in the original even when
 	// the attitude controls come from analog joystick axes.
 	int32 CollectiveCommand = 0;
-
-	// Screen-space framing adjustment while R3 is held. +1 means move the helicopter upward in
-	// the frame; the pawn moves the camera the opposite way to achieve it.
-	int32 CameraVerticalCommand = 0;
-
-	// Raw right-stick Y while R3 is held: positive (stick up) zooms in.
-	float CameraZoomCommand = 0.0f;
 };
 
 // Left stick is the analog equivalent of WASD. LB/RB slide left/right, and R3 is an analog slide
-// modifier: while held, left X feeds the original joystick slide axis instead of the coordinated turn
-// axis. RT is up and LT is down; with R3 held that same pair adjusts framing instead of lift.
+// modifier: while held, left X feeds the original joystick slide axis instead of the coordinated
+// turn axis. RT is up and LT is down.
 SIMCOPTERREMAKE_API FFlightRouting ResolveFlightRouting(
 	float LeftStickX,
 	float LeftStickY,
-	float RightStickY,
-	bool bCameraAdjustHeld,
+	bool bModifierHeld,
 	float LeftTriggerValue,
 	float RightTriggerValue,
 	bool bSlideLeftHeld = false,

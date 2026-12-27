@@ -61,6 +61,19 @@ bool FSimCopterControllerContextsTest::RunTest(const FString& Parameters)
 	Pawn->ReleaseControllerDispatchWheel();
 	TestTrue(TEXT("Unhighlighted release closes dispatch"), Pawn->ControllerMode == ESimCopterControllerMode::None);
 
+	const float ZoomBefore = Pawn->CameraZoomAlpha;
+	Pawn->bControllerModifierHeld = true;
+	Pawn->ControllerRightX(1.0f);
+	Pawn->ControllerRightY(1.0f);
+	Pawn->UpdateControllerInput();
+	Pawn->UpdateCamera(0.05f);
+	TestEqual(TEXT("R3 + right stick never zooms"), Pawn->CameraZoomAlpha, ZoomBefore);
+	Pawn->bControllerModifierHeld = false;
+	Pawn->UpdateCamera(0.05f);
+	TestEqual(TEXT("Right stick never orbits the camera"), Pawn->CameraYawOffsetDeg, 0.0f);
+	Pawn->ControllerRightX(0.0f);
+	Pawn->ControllerRightY(0.0f);
+
 	Pawn->bEngineRunning = true;
 	Pawn->ControllerSlideLeftPressed();
 	TestTrue(TEXT("LB feeds the original slide-left key"), Pawn->BuildFlightInputs().bSlideLeftKey);
@@ -79,9 +92,9 @@ bool FSimCopterControllerContextsTest::RunTest(const FString& Parameters)
 	Pawn->bSpotlightTargetFrozen = true; // Test aim accumulation without a city trace.
 	Pawn->SpotlightAimPitchInput = Pawn->SpotlightAimYawInput = 0;
 	Pawn->SpotlightAimPitch1616 = Pawn->SpotlightAimYaw1616 = 0;
-	for (bool bCamera : {false, true})
+	for (bool bModifier : {false, true})
 	{
-		Pawn->bControllerCameraAdjustHeld = bCamera;
+		Pawn->bControllerModifierHeld = bModifier;
 		Pawn->ControllerDPadUpPressed();
 		Pawn->ControllerDPadRightPressed();
 		Pawn->UpdateControllerToolManipulation();
@@ -94,7 +107,7 @@ bool FSimCopterControllerContextsTest::RunTest(const FString& Parameters)
 	Pawn->SpotlightAimPitchInput = 1;
 	Pawn->UpdateSpotlightTarget(0.05f);
 	TestTrue(TEXT("Keyboard spotlight input still adjusts aim"), Pawn->SpotlightAimPitch1616 != 0);
-	Pawn->bControllerCameraAdjustHeld = false;
+	Pawn->bControllerModifierHeld = false;
 	Pawn->SelectedTool = ESimCopterHelicopterTool::Megaphone;
 	Pawn->SelectedMegaphoneMessage = static_cast<ESimCopterMegaphoneMessage>(0);
 	Pawn->ControllerDPadUpPressed();
