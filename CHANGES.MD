@@ -6,10 +6,24 @@ this fork's `main`. Any of them could be suggested to the
 
 Bug fixes meant for the original project go in [FIXES.MD](FIXES.MD).
 
-Newest first. Each entry says what changed, why it differs from the original project, and which PR
-brought it in.
+- **Registrados**: noted, to be handled eventually.
+- **Em andamento**: being worked on now.
+- **Encerrados**: done and merged into this fork's `main`.
 
-## Xbox controller layout in the helicopter
+Newest first in each section. Each entry says what changed, why it differs from the original
+project, and which PR brought it in.
+
+## Registrados
+
+None yet.
+
+## Em andamento
+
+None yet.
+
+## Encerrados
+
+### Xbox controller layout in the helicopter
 
 [PR 3](https://github.com/AKANexus/sim-copter-remake/pull/3), 2026-12-27
 
@@ -28,7 +42,7 @@ brought it in.
 
 Full layout: [Docs/ControllerSupport.md](Docs/ControllerSupport.md).
 
-## Build script finds Unreal in other folders
+### Build script finds Unreal in other folders
 
 [PR 2](https://github.com/AKANexus/sim-copter-remake/pull/2), 2026-12-27
 

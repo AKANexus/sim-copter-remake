@@ -6,6 +6,11 @@ merged into this fork's `main`. Nothing is sent before it has been tested in the
 
 Personal changes go in [CHANGES.MD](CHANGES.MD).
 
+- **Registrados**: noted, to be handled eventually.
+- **Em andamento**: being worked on now.
+- **Encerrados**: resolved and merged. A fix stays in Em andamento until it has been tested in
+  the game and sent to the original project, even if it is already in this fork's `main`.
+
 | Fix | In this fork's `main` | Tested in game | Sent to the original project |
 | --- | --- | --- | --- |
 | [Transport passengers sent into the water](#transport-passengers-sent-into-the-water) | Yes | Not confirmed | No |
@@ -14,7 +19,27 @@ Personal changes go in [CHANGES.MD](CHANGES.MD).
 
 The first two compile in Unreal. Their automation tests have not been run.
 
-## Transport passengers sent into the water
+## Registrados
+
+### Black trees and signs
+
+- **Status:** on hold. The draft is not in this fork's `main` and has not been compiled.
+- **Original issue:** none known
+- **Fork PR:** [PR 4](https://github.com/AKANexus/sim-copter-remake/pull/4), draft
+- **Branch to send:** none yet. The draft's branch starts from this fork's `main`, so it needs a
+  clean one.
+
+**Bug.** Trees and signs draw as opaque black slabs when `Tools/Unreal/BakeCityAtlas.py` has not
+been run.
+
+**Proposed fix.** Use the material that respects transparency for those images even without the
+bake.
+
+**Workaround.** Run the bake script.
+
+## Em andamento
+
+### Transport passengers sent into the water
 
 - **Original issue:** [issue 5](https://github.com/JamesIV4/sim-copter-remake/issues/5)
 - **Fork PR:** [PR 1](https://github.com/AKANexus/sim-copter-remake/pull/1)
@@ -35,7 +60,7 @@ save keeps its old destination.
 [PR 10](https://github.com/JamesIV4/sim-copter-remake/pull/10), by someone else, ports the same rule
 inside a much larger change. If it is merged first, this fix is probably no longer needed.
 
-## UFO flies in every city
+### UFO flies in every city
 
 - **Original issue:** none known
 - **Fork PR:** [PR 5](https://github.com/AKANexus/sim-copter-remake/pull/5)
@@ -54,18 +79,6 @@ no Apache in play, the UFO should never appear.
 [PR 10](https://github.com/JamesIV4/sim-copter-remake/pull/10), which does not change when the UFO
 flies.
 
-## Black trees and signs
+## Encerrados
 
-- **Status:** on hold. The draft is not in this fork's `main` and has not been compiled.
-- **Original issue:** none known
-- **Fork PR:** [PR 4](https://github.com/AKANexus/sim-copter-remake/pull/4), draft
-- **Branch to send:** none yet. The draft's branch starts from this fork's `main`, so it needs a
-  clean one.
-
-**Bug.** Trees and signs draw as opaque black slabs when `Tools/Unreal/BakeCityAtlas.py` has not
-been run.
-
-**Proposed fix.** Use the material that respects transparency for those images even without the
-bake.
-
-**Workaround.** Run the bake script.
+None yet.
