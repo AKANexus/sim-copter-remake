@@ -4932,6 +4932,14 @@ void ASimCopterTrafficSystemActor::UpdateCriminalCars(const float DeltaSeconds)
 				Car->SetCriminalState(static_cast<uint8>(SimCopterCriminalCar::EState::Fleeing));
 				Car->SetCriminalSpotlightLostSeconds(SimCopterCriminalCar::SpotlightLostCooldownSeconds);
 				State = SimCopterCriminalCar::EState::Fleeing;
+
+				// FUN_004b8630 case 0: the car revs as it bolts, unless that shared slot is already
+				// sounding. Only this arm does; case 1 (looking for a stop) enters state 2 silently.
+				USimCopterAudioSubsystem* Audio = USimCopterAudioSubsystem::Get(this);
+				if (Audio != nullptr && !Audio->IsPlaying(SimCopterSound::SND_ACCEL2))
+				{
+					Audio->Play3D(SimCopterSound::SND_ACCEL2, Car->GetActorLocation());
+				}
 			}
 			else
 			{
