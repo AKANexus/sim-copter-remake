@@ -4,10 +4,14 @@
 
 #include "Audio/SimCopterAudioSubsystem.h"
 #include "City/SimCity2000CityActor.h"
+#include "Engine/GameInstance.h"
+#include "EngineUtils.h"
 #include "Flight/SimCopterHelicopterPawn.h"
+#include "Flight/SimCopterHelicopterRegistry.h"
 #include "Formats/MaxisMeshLibrary.h"
 #include "Formats/MaxisProceduralMeshBuilder.h"
 #include "Formats/SimCity2000Reader.h"
+#include "Game/SimCopterCareerSubsystem.h"
 #include "Game/SimCopterVehicleMaterialSubsystem.h"
 #include "Ground/SimCopterGroundAgent.h"
 #include "Ground/SimCopterInteraction.h"
@@ -92,6 +96,11 @@ constexpr float CapsizedBoatRollDegrees = 180.0f;
 // FUN_004c3eb0 spawn modes. 1 = in the water beside the capsized boat, 0x13 = trapped by the train.
 constexpr int32 WaterRescueSpawnMode = 1;
 constexpr int32 TrainRescueSpawnMode = 0x13;
+}
+
+bool SimCopterAmbientVehicles::IsUfoUnlocked(const bool bCityHasApachePad, const bool bApachePlaced)
+{
+	return bCityHasApachePad || bApachePlaced;
 }
 
 bool SimCopterAmbientVehicles::IsRailTile(const int32 XbldId, const int32 ZoneId)
@@ -738,10 +747,15 @@ void ASimCopterAmbientVehiclesActor::EnsureRailScan()
 	RailTiles.Reset();
 	RailTileSet.Reset();
 	WaterTiles.Reset();
+	bCityHasApachePad = false;
 	for (int32 Y = 0; Y < FSimCity2000City::MapSize; ++Y)
 	{
 		for (int32 X = 0; X < FSimCity2000City::MapSize; ++X)
 		{
+			if (TrafficSystem->GetXbldTileId(X, Y) == SimCopterAmbientVehicles::ApachePadXbldId)
+			{
+				bCityHasApachePad = true;
+			}
 			if (SimCopterAmbientVehicles::IsRailTile(
 					TrafficSystem->GetXbldTileId(X, Y),
 					TrafficSystem->GetZoneTileId(X, Y)))
@@ -758,7 +772,51 @@ void ASimCopterAmbientVehiclesActor::EnsureRailScan()
 
 	bRailScanned = true;
 	UE_LOG(LogSimCopterAmbientVehicles, Display,
-		TEXT("Rail network: %d tiles. Water: %d tiles."), RailTiles.Num(), WaterTiles.Num());
+		TEXT("Rail network: %d tiles. Water: %d tiles. Apache pad: %s."),
+		RailTiles.Num(), WaterTiles.Num(), bCityHasApachePad ? TEXT("yes") : TEXT("no"));
+}
+
+bool ASimCopterAmbientVehiclesActor::IsAnyApachePlaced() const
+{
+	// The owned mask covers FUN_0047a240's walk over career+0x44 at city entry; the pawns cover an
+	// Apache that is on the map without being owned (SimSwitchHeli, a loaded save).
+	const UGameInstance* GameInstance = GetGameInstance();
+	const USimCopterCareerSubsystem* Career =
+		GameInstance != nullptr ? GameInstance->GetSubsystem<USimCopterCareerSubsystem>() : nullptr;
+	if (Career != nullptr)
+	{
+		for (const FSimCopterHelicopterDefinition& Definition : SimCopterHelicopterRegistry::GetDefinitions())
+		{
+			if (Definition.bApacheArmament && Career->OwnsHelicopter(Definition.InternalTypeIndex))
+			{
+				return true;
+			}
+		}
+	}
+
+	for (TActorIterator<ASimCopterHelicopterPawn> It(GetWorld()); It; ++It)
+	{
+		if (It->IsApacheHelicopter())
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+void ASimCopterAmbientVehiclesActor::UpdateUfoUnlock()
+{
+	if (bUfoUnlocked || !bRailScanned)
+	{
+		return;
+	}
+
+	bUfoUnlocked = SimCopterAmbientVehicles::IsUfoUnlocked(bCityHasApachePad, IsAnyApachePlaced());
+	if (bUfoUnlocked)
+	{
+		UE_LOG(LogSimCopterAmbientVehicles, Display, TEXT("UFO unlocked: %s."),
+			bCityHasApachePad ? TEXT("the city has an Apache pad") : TEXT("an Apache is in play"));
+	}
 }
 
 bool ASimCopterAmbientVehiclesActor::TryGetTrainWaypoint(
@@ -1208,6 +1266,7 @@ void ASimCopterAmbientVehiclesActor::Tick(float DeltaSeconds)
 		return;
 	}
 	EnsureRailScan();
+	UpdateUfoUnlock();
 
 	// FUN_0047a760's order: boats (FUN_004b1800), planes (FUN_004b3b80), train (FUN_004b7f40).
 	if (bEnableBoats)
@@ -1312,12 +1371,20 @@ void ASimCopterAmbientVehiclesActor::UpdateAmbientVehicleAudio()
 void ASimCopterAmbientVehiclesActor::UpdatePlane(FSimCopterAmbientPlane& Plane, const float DeltaSeconds)
 {
 	const bool bIsUfo = Plane.ObjectId == SimCopterAmbientVehicles::UfoObjectId;
+	const bool bUfoAllowed = bEnableUfo && bUfoUnlocked;
+
+	// Not in the original: a save written before the unlock was ported can hold a UFO that is
+	// already flying in a city that should not have one. One that is going down is left to land.
+	if (bIsUfo && Plane.bVisible && !bUfoAllowed && !Plane.bCrashing && !Plane.bCrashRequested)
+	{
+		HidePlane(Plane);
+	}
 
 	if (!Plane.bVisible)
 	{
 		// FUN_004b2330: the UFO also needs its enable flag (DAT_00504084) and to be under its
 		// ten-hit retirement count.
-		if (bIsUfo && (!bEnableUfo || Plane.HitCount > 9))
+		if (bIsUfo && (!bUfoAllowed || Plane.HitCount > 9))
 		{
 			return;
 		}
