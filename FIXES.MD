@@ -170,6 +170,45 @@ the upgrades page.
 menus with the controller. The border should stay on the selected item, also after moving the
 window.
 
+### Police never catch the burglar on foot
+
+- **Status:** cause found, fix proposed and waiting for my go-ahead. No code has been changed.
+- **Original issue:** none known
+- **Fork PR:** none yet
+- **Branch to send:** none yet
+
+**Bug.** The burglar stops and gets out while the dispatched police car is still far away. By the
+time it arrives, the burglar is back in the car. The officer gets out, finds nobody and gives up at
+once.
+
+**Cause.** The code is the same in the original project's `main` (`11977d3`).
+
+1. *The stop order ignores distance.* In spotlight chase, `UpdateOneDispatchVehicle` measures from
+   the police car's **destination**, which was just set to the burglar's tile, so the check always
+   passes. Any lit burglar is stopped from anywhere on the map. In the original game
+   (`FUN_0049dad0`, called from `FUN_004b9e40`), the police car must be at most one tile away.
+2. *The police car arrives too late.* It must reach the burglar's exact tile. In the original it
+   stops itself once the burglar's car has stopped less than two tile steps away.
+3. *The wrong officer can be sent.* The remake picks the "talk to the speeder" officer (state 14)
+   whenever the target is moving. In the original only the ambient Speeder (flag `0x800`) gets that
+   one. A burglar always gets the officer who chases on foot (state 8).
+
+With the police far away, and the helicopter not within four tiles, the burglar follows the "nobody
+near" path of BHAV 1303: robs, returns to the car and drives off. With either one near, the burglar
+runs away on foot instead.
+
+**Not the cause.** The police cars seen in ordinary traffic are scenery and give no orders. They are
+not in the original game's traffic list (`FUN_0049b740`).
+
+**Proposed fix.** Order the stop only from a police car at most one tile away, make the police car
+stop beside the stopped burglar, and always send the foot-chase officer against a burglar.
+
+**How to test.** Start a Burglar mission, call the police in chase mode and keep the light on the
+car. It should keep driving until the police car is beside it. The burglar should then run away on
+foot with the officer behind.
+
+**Related.** Not the same cause as [Vehicle driving](#vehicle-driving).
+
 ## Encerrados
 
 None yet.
