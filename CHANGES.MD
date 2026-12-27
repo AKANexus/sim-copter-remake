@@ -21,22 +21,6 @@ A mode, entered with a key, an option or a menu, that pauses all game mechanics 
 timers, fuel use and so on) while the player adjusts the chase camera with the sticks or with
 `W` `A` `S` `D` `Q` `E` `R` `F`. Leaving the mode unpauses everything.
 
-### Rework the three views
-
-The original game had three views: Chase, Top down and Cockpit.
-
-- **Chase:** the same as in the original game, plus the camera adjustment mode above.
-- **Top down:** a camera immediately below the helicopter, like the onboard camera of a police
-  helicopter.
-  - A crosshair points straight down, to aim the bucket and the harness.
-  - The camera can turn to any angle but not above the horizon, so the helicopter is never visible.
-  - The searchlight follows the camera.
-- **Cockpit:** a camera immediately in front of the helicopter.
-  - It is also gimballed, but limited to 45 degrees left and right, and to less than that up and
-    down.
-  - From memory, and to be checked: in the original game the water cannon was visible in this view
-    when the helicopter had one.
-
 ### Aim the dispatch with the camera
 
 While the dispatch wheel is open, the searchlight temporarily follows the camera, so the player can
@@ -63,7 +47,23 @@ firefighter radio could also be created.
 
 ## Em andamento
 
-None yet.
+### Rework the three views
+
+[PR 9](https://github.com/AKANexus/sim-copter-remake/pull/9), waiting for a build and a test in the game.
+
+The view button steps through three views, as in the original game, instead of the four of the
+original project: Chase, Top down, Cockpit.
+
+- **Chase:** unchanged. The camera adjustment mode above is a separate item.
+- **Top down:** a camera immediately below the helicopter, like the onboard camera of a police
+  helicopter.
+  - A crosshair marks the point straight down, to aim the bucket and the harness.
+  - The camera turns to any angle but not above the horizon, and the helicopter is never visible.
+  - The searchlight follows the camera, and returns to its previous position on leaving the view.
+- **Cockpit:** a camera immediately in front of the helicopter, limited to 45 degrees left and right
+  and 25 degrees up and down.
+  - The water cannon is visible when fitted. The decompiled original does the same.
+- The second view of the original project, Orbit, was removed.
 
 ## Encerrados
 
