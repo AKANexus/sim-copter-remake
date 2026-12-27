@@ -139,8 +139,8 @@ flies.
 ### Yellow selection borders misaligned in windowed mode
 
 - **Original issue:** none known
-- **Fork PR:** [PR 7](https://github.com/AKANexus/sim-copter-remake/pull/7)
-- **Branch to send:** [`claude/project-thread-eb0ado`](https://github.com/AKANexus/sim-copter-remake/tree/claude/project-thread-eb0ado)
+- **Fork PR:** [PR 7](https://github.com/AKANexus/sim-copter-remake/pull/7), which also has personal changes
+- **Branch to send:** [`claude/menu-selection-border`](https://github.com/AKANexus/sim-copter-remake/tree/claude/menu-selection-border)
 
 **Bug.** With the Xbox controller, the yellow selection borders in the menus line up only in full
 screen. In windowed mode they are shifted by the window's position on the desktop. They also vanish
@@ -149,7 +149,8 @@ over light images, such as the hangar's upgrades page.
 **Fix.** The border is now placed in window coordinates instead of desktop coordinates. All menus
 share this code. The border is also slightly thicker, with a dark edge on both sides.
 
-**Tested so far.** Alignment confirmed in the game. The dark edge is not compiled yet.
+**Tested so far.** Alignment confirmed in the game. The dark edge compiles and shows up on
+the upgrades page.
 
 **How to test.** Run in a window away from the top-left corner of the screen and move through the
 menus with the controller. The border should stay on the selected item, also after moving the

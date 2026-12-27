@@ -56,20 +56,6 @@ would recall what the camera is pointing at.
 
 **Undecided.** Whether to suggest it to the original project.
 
-### Easier equipment page with the controller
-
-Three changes to the hangar's Upgrades page, which can be done together:
-
-- **One selection per item.** The yellow selection border can land on an item's icon or on its
-  description, and both do the same thing. It should surround the whole item, icon and description
-  together.
-- **Jump to the right button.** Choosing an item should move the selection straight to Buy if the
-  player does not own it, or to Sell if they do.
-- **`B` goes to Done.** `B` should move the selection to Done. With Done selected, both `A` and `B`
-  leave the page.
-
-**To decide.** Where the selection goes when the player cannot afford the item.
-
 ### Subtitles for voices
 
 Subtitles for the dispatcher, the pilot's megaphone, and the police and ambulance radios. A
@@ -77,7 +63,18 @@ firefighter radio could also be created.
 
 ## Em andamento
 
-None yet.
+### Easier equipment page with the controller
+
+[PR 7](https://github.com/AKANexus/sim-copter-remake/pull/7), not tested in the game yet
+
+Three changes to the hangar's Upgrades page:
+
+- **One selection per item.** The yellow selection border could land on an item's icon or on its
+  description, and both do the same thing. It now surrounds the whole item.
+- **Jump to the right button.** Choosing an item moves the selection to Buy if the player does not
+  own it, or to Sell if they do. If they cannot afford it, the selection stays on the item. After a
+  purchase or sale it returns to the item.
+- **`B` goes to Done.** With Done selected, both `A` and `B` leave the page.
 
 ## Encerrados
 
