@@ -15,6 +15,20 @@ Traps worth keeping:
 - **Plane slot 1 is the UFO** (`DAT_00582910[1]`, GEO 0x17c, table name literally `UFO`), not a
   second aircraft. `FUN_004b2910` posts `EVT_UfoResolved` when it starts its dive - that is where
   `[General Miss] UFO Money/Points` is paid. The scheduler has no UFO bucket.
+- **The UFO only exists where an Apache has been placed** (ported 2026-12-27; it used to fly in every
+  city because `bEnableUfo` was simply `true`). `FUN_0047bb20` clears `DAT_00504084` on city load and
+  `FUN_00484790` (place a helicopter) sets it for runtime type 2. Two ways in:
+  - **XBLD 0xe7**: `FUN_0047c0c0` turns the first one into the Apache's pad (`DAT_00504080`) and
+    `FUN_0047a240` parks an Apache there. The military *zone* (XZON 7) is not consulted. In the shipped
+    cities that is career 25-29 and `volcano.sc2`; career 2, 17, 18 and 21 have military buildings but no
+    0xe7, so no UFO.
+  - **An Apache from the hangar**, which only the cheat gives. "I'm the CEO of McDonnell Douglas"
+    (stored delta-encoded on the stack, so no string search finds it) toggles a flag, and while it is on
+    keys 1-9 in the hangar call `FUN_0048b1a0` with type 0-8. The cheat alone does not bring the UFO;
+    key 3 does. The handlers sit outside the Ghidra export: in the retail build whose `.data` starts at
+    0x500000 they are 0x438370 (cheat entry) and 0x430000 (hangar key), the flag is 0x5269f8, and
+    `DAT_00504080`/`84` are 0x50cc70/74.
+  - Not ported: the cheat entry itself, and the free Apache standing on the 0xe7 pad.
 - **Boat slot 0 is `CAPBOAT1`** (GEO 0x163 = capsized boat) and is the boat-rescue boat; slots 1-2
   are ambient `BOAT1` (0x12f). Destroying an *ambient* boat creates a 0x90 rescue; destroying
   CAPBOAT1 kills the mission's people instead.
