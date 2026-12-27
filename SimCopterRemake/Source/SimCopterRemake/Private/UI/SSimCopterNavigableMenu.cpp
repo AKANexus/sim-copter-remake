@@ -208,7 +208,7 @@ FReply SSimCopterNavigableMenu::OnPreviewKeyDown(const FGeometry& Geometry, cons
 			bEditingControl = false;
 			FSlateApplication::Get().SetUserFocus(Event.GetUserIndex(), SharedThis(this), EFocusCause::Navigation);
 		}
-		else if (GetTypeAsString() != TEXT("SSimCopterMainMenu"))
+		else if (!OnControllerBack() && GetTypeAsString() != TEXT("SSimCopterMainMenu"))
 			OnKeyDown(Geometry, KeyEvent(EKeys::Escape, Event.GetUserIndex()));
 		return FReply::Handled();
 	}
@@ -246,6 +246,20 @@ FNavigationReply SSimCopterNavigableMenu::OnNavigation(const FGeometry& Geometry
 	return FNavigationReply::Stop();
 }
 
+FSlateRect SSimCopterNavigableMenu::GetSelectionBounds(const FGeometry& PaintGeometry, const SWidget& Selected)
+{
+	// OnPaint works in window space. GetCachedGeometry is desktop space, which also includes the
+	// window's position: the two only agree when the window sits at the desktop origin (fullscreen).
+	const FGeometry& Target = Selected.GetPaintSpaceGeometry();
+	const FVector2D TargetSize = Target.GetLocalSize();
+	const auto Outline = Selected.GetMetaData<FSimCopterMenuFocusOutline>();
+	const FSlateRect Local = Outline ? Outline->GetLocalBounds(TargetSize)
+		: FSlateRect(0, 0, TargetSize.X, TargetSize.Y);
+	const FVector2D TL = PaintGeometry.AbsoluteToLocal(Target.LocalToAbsolute(FVector2D(Local.Left, Local.Top)));
+	const FVector2D BR = PaintGeometry.AbsoluteToLocal(Target.LocalToAbsolute(FVector2D(Local.Right, Local.Bottom)));
+	return FSlateRect(TL.X, TL.Y, BR.X, BR.Y);
+}
+
 int32 SSimCopterNavigableMenu::OnPaint(const FPaintArgs& Args, const FGeometry& Geometry,
 	const FSlateRect& Culling, FSlateWindowElementList& Elements, int32 Layer,
 	const FWidgetStyle& Style, bool bEnabled) const
@@ -253,20 +267,26 @@ int32 SSimCopterNavigableMenu::OnPaint(const FPaintArgs& Args, const FGeometry& 
 	Layer = SCompoundWidget::OnPaint(Args, Geometry, Culling, Elements, Layer, Style, bEnabled);
 	const TSharedPtr<SWidget> Selected = SelectedControl.Pin();
 	if (!bShowControllerSelection || !Selected || !Selected->GetVisibility().IsVisible()) return Layer;
-	const FGeometry& Target = Selected->GetCachedGeometry();
+	const FGeometry& Target = Selected->GetPaintSpaceGeometry();
 	const FVector2D TargetSize = Target.GetLocalSize();
 	const auto Outline = Selected->GetMetaData<FSimCopterMenuFocusOutline>();
-	const FSlateRect Local = Outline ? Outline->GetLocalBounds(TargetSize)
-		: FSlateRect(0, 0, TargetSize.X, TargetSize.Y);
-	const FVector2D TL = Geometry.AbsoluteToLocal(Target.LocalToAbsolute(FVector2D(Local.Left, Local.Top)));
-	const FVector2D BR = Geometry.AbsoluteToLocal(Target.LocalToAbsolute(FVector2D(Local.Right, Local.Bottom)));
+	const FSlateRect Bounds = GetSelectionBounds(Geometry, *Selected);
 	const float Radius = Outline ? Outline->RadiusPerHeight *
 		(Geometry.AbsoluteToLocal(Target.LocalToAbsolute(FVector2D(0, TargetSize.Y))) -
 		 Geometry.AbsoluteToLocal(Target.LocalToAbsolute(FVector2D::ZeroVector))).Size() : 3.0f;
-	const FSlateRoundedBoxBrush Brush(FLinearColor::Transparent, Radius,
-		bEditingControl ? FLinearColor(0.2f, 1, 0.8f) : FLinearColor(1, 0.8f, 0.15f), 2.0f);
-	FSlateDrawElement::MakeBox(Elements, ++Layer,
-		Geometry.ToPaintGeometry(FVector2f(BR - TL), FSlateLayoutTransform(FVector2f(TL))),
-		&Brush, ESlateDrawEffect::None, FLinearColor::Transparent);
+	// The original pages range from near-black to near-white, and yellow alone vanishes on the light
+	// ones, so a dark border goes underneath and shows on both sides of the coloured line.
+	const float LineWidth = 3.0f;
+	const float EdgeWidth = 1.5f;
+	const auto DrawBorder = [&](float Outset, float Width, const FLinearColor& Color)
+	{
+		const FSlateRoundedBoxBrush Brush(FLinearColor::Transparent, Radius + Outset, Color, Width);
+		FSlateDrawElement::MakeBox(Elements, ++Layer,
+			Geometry.ToPaintGeometry(FVector2f(Bounds.Right - Bounds.Left + Outset * 2, Bounds.Bottom - Bounds.Top + Outset * 2),
+				FSlateLayoutTransform(FVector2f(Bounds.Left - Outset, Bounds.Top - Outset))),
+			&Brush, ESlateDrawEffect::None, FLinearColor::Transparent);
+	};
+	DrawBorder(EdgeWidth, LineWidth + EdgeWidth * 2, FLinearColor(0.01f, 0.01f, 0.01f, 0.9f));
+	DrawBorder(0.0f, LineWidth, bEditingControl ? FLinearColor(0.2f, 1, 0.8f) : FLinearColor(1, 0.8f, 0.15f));
 	return Layer;
 }

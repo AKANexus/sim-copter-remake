@@ -17,7 +17,7 @@ Fixes that already have code:
 | --- | --- | --- | --- |
 | [Transport passengers sent into the water](#transport-passengers-sent-into-the-water) | Yes | Not confirmed | No |
 | [UFO flies in every city](#ufo-flies-in-every-city) | Yes | Not confirmed | No |
-| [Yellow selection borders misaligned in windowed mode](#yellow-selection-borders-misaligned-in-windowed-mode) | No, in review | No | No |
+| [Yellow selection borders misaligned in windowed mode](#yellow-selection-borders-misaligned-in-windowed-mode) | Yes | Alignment confirmed; dark edge seen in a screenshot | No |
 | [Black trees and signs](#black-trees-and-signs) | No, on hold | No | No |
 
 The first two compile in Unreal. Their automation tests have not been run.

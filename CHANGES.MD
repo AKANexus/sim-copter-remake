@@ -63,9 +63,13 @@ firefighter radio could also be created.
 
 ## Em andamento
 
+None yet.
+
+## Encerrados
+
 ### Easier hangar with the controller
 
-[PR 7](https://github.com/AKANexus/sim-copter-remake/pull/7), not tested in the game yet
+[PR 7](https://github.com/AKANexus/sim-copter-remake/pull/7), 2026-12-27. Merged before being compiled or tested in the game.
 
 Three changes to the hangar's Upgrades page:
 
@@ -79,8 +83,6 @@ Three changes to the hangar's Upgrades page:
 In the rest of the hangar, `B` is now Back: Catalog, Mission Log and Inventory return to the hangar's
 main page, and from there `B` leaves the hangar. Before, `B` did nothing there. The other menus
 already worked this way, except the main menu, where `B` still does nothing.
-
-## Encerrados
 
 ### One controller menu on A
 
