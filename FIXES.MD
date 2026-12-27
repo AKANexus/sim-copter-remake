@@ -31,7 +31,7 @@ The first five compile in Unreal. Their automation tests have not been run.
 
 ### Vehicle driving
 
-Four bugs that may share one solution: improving or rewriting the vehicle AI. They are listed
+Six bugs that may share one solution: improving or rewriting the vehicle AI. They are listed
 separately so each can be checked on its own.
 
 #### Vehicles skate along the streets
@@ -58,6 +58,25 @@ riot.
 
 **To confirm.** In the screenshot the vehicle is white with a red bar on the roof, so it looks like
 an emergency vehicle. Check whether ordinary traffic does the same.
+
+#### Cars do not make way for emergency vehicles
+
+**Bug.** Traffic does not clear the way for dispatched police, ambulances and fire trucks.
+
+**Original game, from the decompile.** A moving police car orders every ordinary car on its own tile
+and the eight tiles around it to stop (`FUN_0049dad0`, called from `FUN_004b9e40`). Cars that are
+stopping or stopped no longer block the vehicle behind them (`FUN_0049ee30`). Whether ambulances and
+fire trucks do the same has not been traced. In the remake, only getaway cars and speeders accept
+this order (`ASimCopterGroundAgent::TryOrderStop`).
+
+#### Stopped cars do not always pull over to the side
+
+**Bug.** When cars stop (megaphone order, emergency vehicle approaching, water jet), they do not
+always stop at the side of the road.
+
+**Original game, from the decompile.** A car that is ordered to stop slides sideways, up to 13 units
+(`0xd0000`), and slides back when it leaves (`FUN_0049ed20`). It is not allowed to stop on or just
+before an intersection (`FUN_0049df60`). No port of `FUN_0049ed20` was found in the remake.
 
 ### Right-click menu to undispatch one vehicle is missing
 
