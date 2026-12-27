@@ -9054,6 +9054,8 @@ void ASimCopterHelicopterPawn::UpdateCamera(float DeltaSeconds)
 	const USimCopterSettings* Settings = USimCopterSettings::Get(this);
 	const float MouseSensitivityX = Settings != nullptr ? Settings->GetMouseSensitivityX() : 1.0f;
 	const float MouseSensitivityY = Settings != nullptr ? Settings->GetMouseSensitivityY() : 1.0f;
+	const float ControllerSensitivityX = Settings != nullptr ? Settings->GetControllerSensitivityX() : 1.0f;
+	const float ControllerSensitivityY = Settings != nullptr ? Settings->GetControllerSensitivityY() : 1.0f;
 	CameraComponent->SetFieldOfView(Settings != nullptr
 		? (bFirstPersonView ? Settings->GetCockpitFov() : Settings->GetHelicopterFov())
 		: (bFirstPersonView
@@ -9064,12 +9066,22 @@ void ASimCopterHelicopterPawn::UpdateCamera(float DeltaSeconds)
 	CameraBoom->bEnableCameraLag = !bFirstPersonView;
 	CameraBoom->bEnableCameraRotationLag = !bFirstPersonView;
 
-	// Mouse look only contributes while a mouse button is held (a click-drag). Dragging, then
-	// the CameraRecenterDelaySeconds window after release, holds the offset. The controller
-	// deliberately has no camera movement in the helicopter; View only cycles the camera mode.
+	// Gamepad look drives the camera continuously; mouse look only contributes while a mouse
+	// button is held (a click-drag). Dragging, then the CameraRecenterDelaySeconds window
+	// after release, holds the offset; gamepad look recenters immediately on release.
+	// An open wheel borrows the right stick for its selection.
+	const bool bControllerRightStickLooks =
+		ControllerMode != ESimCopterControllerMode::DispatchWheel &&
+		ControllerMode != ESimCopterControllerMode::ToolWheel;
+	const float ControllerYawLookInput =
+		bControllerRightStickLooks ? ControllerRightXInput * ControllerSensitivityX : 0.0f;
+	// Match right-mouse drag in boom views: stick-up drags the world down. The cockpit's
+	// PitchLookSign below reverses it into ordinary head-look behavior.
+	const float ControllerPitchLookInput =
+		bControllerRightStickLooks ? -ControllerRightYInput * ControllerSensitivityY : 0.0f;
 	float YawLookInput =
-		bFirstPersonView ? 0.0f : CameraYawInput;
-	float PitchLookInput = CameraPitchInput;
+		bFirstPersonView ? 0.0f : CameraYawInput + ControllerYawLookInput;
+	float PitchLookInput = CameraPitchInput + ControllerPitchLookInput;
 	if (bCameraDragActive)
 	{
 		if (!bFirstPersonView)
@@ -9121,7 +9133,7 @@ void ASimCopterHelicopterPawn::UpdateCamera(float DeltaSeconds)
 	const bool bHoldOffset = bCameraDragActive || CameraRecenterDelayRemaining > 0.0f;
 	const bool bRecenterYaw =
 		!bHoldOffset &&
-		FMath::IsNearlyZero(CameraYawInput, 0.01f);
+		FMath::IsNearlyZero(CameraYawInput + ControllerYawLookInput, 0.01f);
 
 	const float HorizontalSpeed = FVector(VelocityCmPerSec.X, VelocityCmPerSec.Y, 0.0f).Size();
 	const float SpeedAlpha = FMath::Clamp(HorizontalSpeed / FMath::Max(1.0f, MaxForwardSpeedCmPerSec), 0.0f, 1.0f);

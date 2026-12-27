@@ -69,8 +69,14 @@ bool FSimCopterControllerContextsTest::RunTest(const FString& Parameters)
 	Pawn->UpdateCamera(0.05f);
 	TestEqual(TEXT("R3 + right stick never zooms"), Pawn->CameraZoomAlpha, ZoomBefore);
 	Pawn->bControllerModifierHeld = false;
+	Pawn->CameraYawOffsetDeg = 0.0f;
 	Pawn->UpdateCamera(0.05f);
-	TestEqual(TEXT("Right stick never orbits the camera"), Pawn->CameraYawOffsetDeg, 0.0f);
+	TestTrue(TEXT("Right stick orbits the camera in flight"), Pawn->CameraYawOffsetDeg > 0.0f);
+	Pawn->CameraYawOffsetDeg = 0.0f;
+	Pawn->ControllerMode = ESimCopterControllerMode::DispatchWheel;
+	Pawn->UpdateCamera(0.05f);
+	TestEqual(TEXT("An open wheel borrows the right stick from the camera"), Pawn->CameraYawOffsetDeg, 0.0f);
+	Pawn->ControllerMode = ESimCopterControllerMode::None;
 	Pawn->ControllerRightX(0.0f);
 	Pawn->ControllerRightY(0.0f);
 

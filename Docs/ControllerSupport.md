@@ -9,7 +9,7 @@ the existing keyboard and mouse controls.
 | Control | Action |
 | --- | --- |
 | Left stick | Analog equivalent of `WASD`: forward/back pitch and coordinated left/right turn |
-| Right stick | Select a segment while a radial is open; otherwise unused |
+| Right stick | Free look: pan/orbit the camera like holding the right mouse button. Selects a segment while a radial is open |
 | `RT` / `LT` | Climb / descend; on the ground these also hold engine start / shutdown |
 | `LB` / `RB` | Slide left / right, equivalent to `Q` / `E` |
 | `A` (hold) | Tool radial |
@@ -21,8 +21,8 @@ the existing keyboard and mouse controls.
 | `R3` + left-stick X | Analog lateral slide |
 | `R3` + `X` (Square on PlayStation) | Toggle the spotlight |
 
-Moving the camera in the helicopter (orbit, zoom and framing height) is keyboard and mouse only
-for now. The controller can only cycle the view.
+Camera zoom and framing height in the helicopter are keyboard and mouse only for now. The
+controller has free look and view cycling.
 
 ## Dispatch radial
 
