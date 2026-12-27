@@ -21,6 +21,8 @@ Fixes that already have code:
 | [Police never catch the burglar on foot](#police-never-catch-the-burglar-on-foot) | Yes | Yes | No, waiting for my review |
 | [All vehicles drive twice as fast](#all-vehicles-drive-twice-as-fast) | Yes | Yes | No, waiting for my review |
 | [Burglar car flees without its acceleration sound](#burglar-car-flees-without-its-acceleration-sound) | No, PR open | No | No |
+| [Chasing police car turns back mid-road](#chasing-police-car-turns-back-mid-road) | No, PR open | No | No |
+| [Police give up while the burglar is still driving](#police-give-up-while-the-burglar-is-still-driving) | No, PR open | No | No |
 | [Black trees and signs](#black-trees-and-signs) | No, on hold | No | No |
 
 The first five compile in Unreal. Their automation tests have not been run.
@@ -259,6 +261,45 @@ playing. As in the original, a car looking for a place to stop starts fleeing wi
 
 **How to test.** Start a Burglar mission and light the car while it is driving normally. The sound
 should play once as it speeds up, and again only if it is caught after 20 seconds out of the light.
+
+### Chasing police car turns back mid-road
+
+- **Status:** PR open in this fork. Not compiled or tested in the game yet.
+- **Original issue:** none known
+- **Fork PR:** [PR 15](https://github.com/AKANexus/sim-copter-remake/pull/15)
+- **Branch to send:** [`claude/police-chase-replan`](https://github.com/AKANexus/sim-copter-remake/tree/claude/police-chase-replan)
+
+**Bug.** In spotlight chase, the police car takes far too long to reach the burglar.
+
+**Cause.** The code is the same in the original project's `main` (`11977d3`). Each time the burglar
+reaches a new tile, `TryRetargetDispatchVehicle` plans the route again from the centre of the police
+car's own tile. If the car has already passed that centre, it turns back.
+
+**Fix.** Plan from the road node the car is already driving to, as `FUN_004be5e0` does.
+
+**How to test.** Call one police car in chase mode and watch it from above as it closes in. It
+should never turn round in the middle of a road.
+
+### Police give up while the burglar is still driving
+
+- **Status:** PR open in this fork. Not compiled or tested in the game yet.
+- **Original issue:** none known
+- **Fork PR:** [PR 16](https://github.com/AKANexus/sim-copter-remake/pull/16)
+- **Branch to send:** [`claude/police-chase-early-stop`](https://github.com/AKANexus/sim-copter-remake/tree/claude/police-chase-early-stop).
+  It sits on top of the branch from [Police never catch the burglar on
+  foot](#police-never-catch-the-burglar-on-foot), so that one goes first.
+
+**Bug.** Police cars park near the burglar, the burglar keeps driving, and the officers report "No
+suspect in area".
+
+**Cause.** A chasing police car parked as soon as it reached its destination tile. In the original
+(`FUN_004b9e40` case 2) it halts only when the burglar's car is stopping.
+
+**Fix.** Keep chasing until the burglar's car is stopping. Unlike the original, the officer also
+gets out for a wanted criminal on foot within four tiles.
+
+**How to test.** Chase the burglar with two or three police cars, moving the light off the car now
+and then. No police car should park until the burglar is stopping.
 
 ## Encerrados
 
