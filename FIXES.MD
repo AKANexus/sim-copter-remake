@@ -18,6 +18,7 @@ Fixes that already have code:
 | [Transport passengers sent into the water](#transport-passengers-sent-into-the-water) | Yes | Yes | No, waiting for my review |
 | [UFO flies in every city](#ufo-flies-in-every-city) | Yes | Yes | No, waiting for my review |
 | [Yellow selection borders misaligned in windowed mode](#yellow-selection-borders-misaligned-in-windowed-mode) | Yes | Alignment confirmed; dark edge seen in a screenshot | No, waiting for my review |
+| [Police never catch the burglar on foot](#police-never-catch-the-burglar-on-foot) | No, in PR 11 | No | No |
 | [Black trees and signs](#black-trees-and-signs) | No, on hold | No | No |
 
 The first three compile in Unreal. Their automation tests have not been run.
@@ -172,10 +173,10 @@ window.
 
 ### Police never catch the burglar on foot
 
-- **Status:** cause found, fix proposed and waiting for my go-ahead. No code has been changed.
+- **Status:** written, not compiled or tested in the game yet. Nothing has been sent.
 - **Original issue:** none known
-- **Fork PR:** none yet
-- **Branch to send:** none yet
+- **Fork PR:** [PR 11](https://github.com/AKANexus/sim-copter-remake/pull/11)
+- **Branch to send:** [`claude/project-thread-6mb3lv`](https://github.com/AKANexus/sim-copter-remake/tree/claude/project-thread-6mb3lv)
 
 **Bug.** The burglar stops and gets out while the dispatched police car is still far away. By the
 time it arrives, the burglar is back in the car. The officer gets out, finds nobody and gives up at
@@ -200,12 +201,14 @@ runs away on foot instead.
 **Not the cause.** The police cars seen in ordinary traffic are scenery and give no orders. They are
 not in the original game's traffic list (`FUN_0049b740`).
 
-**Proposed fix.** Order the stop only from a police car at most one tile away, make the police car
-stop beside the stopped burglar, and always send the foot-chase officer against a burglar.
+**Fix.** The stop order needs the police car at most one tile away, the police car stops beside the
+stopped burglar, and a burglar always gets the foot-chase officer. Two additions make that work: a
+chasing police car runs at the original's 1.8x speed (`FUN_004be6b0`), or it could never catch up,
+and the officer waits in the car until the burglar is out.
 
 **How to test.** Start a Burglar mission, call the police in chase mode and keep the light on the
 car. It should keep driving until the police car is beside it. The burglar should then run away on
-foot with the officer behind.
+foot with the officer behind. The log prints `Dispatch: police officer (state 8) got out`.
 
 **Related.** Not the same cause as [Vehicle driving](#vehicle-driving).
 
