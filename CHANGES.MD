@@ -38,6 +38,8 @@ centre is empty.
 **Related.** With PR 8, `X` in the dispatch wheel recalls the unit closest to the spotlight, so it
 would recall what the camera is pointing at.
 
+PR 9 already lets the searchlight follow the camera in the Top down view, and this can reuse that.
+
 **Undecided.** Whether to suggest it to the original project.
 
 ### Subtitles for voices
@@ -47,9 +49,11 @@ firefighter radio could also be created.
 
 ## Em andamento
 
+## Encerrados
+
 ### Rework the three views
 
-[PR 9](https://github.com/AKANexus/sim-copter-remake/pull/9), waiting for a build and a test in the game.
+[PR 9](https://github.com/AKANexus/sim-copter-remake/pull/9), 2026-12-27
 
 The view button steps through three views, as in the original game, instead of the four of the
 original project: Chase, Top down, Cockpit.
@@ -65,8 +69,6 @@ original project: Chase, Top down, Cockpit.
   - The water cannon is visible when fitted. The decompiled original does the same.
   - The water cannon turns with the camera, and the jet goes where the camera points.
 - The second view of the original project, Orbit, was removed.
-
-## Encerrados
 
 ### Easier hangar with the controller
 
