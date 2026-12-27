@@ -32,7 +32,7 @@ bool FSimCopterHelpContextsTest::RunTest(const FString&)
 	State.bHasTool = true;
 	State.bMegaphone = true;
 	State.Message = TEXT("Evacuate");
-	for (EContext Context : {EContext::Flight, EContext::Modifier, EContext::ToolWheel,
+	for (EContext Context : {EContext::Flight, EContext::ToolWheel,
 		EContext::DispatchWheel, EContext::Passengers, EContext::ConfirmPassenger, EContext::OnFoot})
 	{
 		State.Context = Context;
@@ -57,9 +57,10 @@ bool FSimCopterHelpContextsTest::RunTest(const FString&)
 	Rows = BuildPrompts(State);
 	TestEqual(TEXT("Wheel help shows the left stick selecting"), Rows[0].Icon, FString(TEXT("ls")));
 	TestFalse(TEXT("Dispatch does not show unrelated broadcast controls"), Rows.ContainsByPredicate([](const FPrompt& Row) { return Row.Label.Contains(TEXT("Broadcast")); }));
-	State.Context = EContext::Modifier;
+	State.Context = EContext::Flight;
 	Rows = BuildPrompts(State);
-	TestFalse(TEXT("Modifier help has no D-pad spotlight aim"), Rows.ContainsByPredicate([](const FPrompt& Row) { return Row.Icon.Contains(TEXT("dpad")) || Row.Icon == TEXT("vertical"); }));
+	TestTrue(TEXT("Flight help shows R3 toggling the spotlight"), Rows.ContainsByPredicate([](const FPrompt& Row) { return Row.Icon == TEXT("r3") && Row.Label == TEXT("Toggle spotlight"); }));
+	TestFalse(TEXT("Megaphone help has no D-pad spotlight aim"), Rows.ContainsByPredicate([](const FPrompt& Row) { return Row.Icon.Contains(TEXT("dpad")) || Row.Icon == TEXT("vertical"); }));
 	TestEqual(TEXT("Expanded help still ends with the same toggle"), Rows.Last().Icon, FString(TEXT("l3")));
 	return true;
 }

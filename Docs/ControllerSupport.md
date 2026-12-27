@@ -19,8 +19,7 @@ the existing keyboard and mouse controls.
 | View / Back | Cycle camera view: Chase, Top down, Cockpit |
 | Menu / Start | Pause or resume |
 | `L3` | Show / hide contextual button help |
-| `R3` + left-stick X | Analog lateral slide |
-| `R3` + `X` (Square on PlayStation) | Toggle the spotlight |
+| `R3` | Toggle the spotlight, equivalent to `L` |
 
 In Top down and Cockpit the right stick turns a gimballed camera, up looks up, and it stays where it
 is left. Changing view centres it again.
@@ -155,7 +154,7 @@ Controller support is a remake-specific scheme; these changes route through the
 existing flight, tool and dispatch implementations without changing retail simulation
 rules. The original digital collective still uses a trigger threshold of 0.25;
 opposed climb/descent commands cancel, as do LB and RB together. LB/RB are digital, so they use
-the original slide-key ramp (FUN_00485f50); R3 + left stick uses its joystick path.
+the original slide-key ramp (FUN_00485f50).
 
 The takeoff hint follows the last-used device. Keyboard/mouse activity shows every
 live keyboard binding for climb and exit; controller activity shows the controller
@@ -175,14 +174,14 @@ contextual rows; the stick-click icon and Show help / Hide help row always remai
 The setting lasts across helicopter and on-foot possession for the current session.
 
 Expanded help uses imported Kenney Input Prompts icons, and only includes actions for
-the current tool, wheel, passenger selection, held R3 or on-foot context.
+the current tool, wheel, passenger selection or on-foot context.
 Exit helicopter appears only while landed and safe to exit.
 The megaphone's broadcast row includes the current message; the D-pad icon explains
 how to change it without broadcasting. X / Square broadcasts. No top-of-screen tool
 help panel is shown. Wheel and passenger control hints live in this list too.
 
-L3 is no longer spotlight toggle. Hold R3 and press X / Square to toggle the spotlight.
-D-pad spotlight aiming has been removed with or without R3 held.
+Clicking `R3` toggles the spotlight, which starts on.
+D-pad spotlight aiming has been removed.
 Keyboard spotlight aiming remains unchanged.
 
 The active input event's Unreal device descriptor selects Xbox or PlayStation glyphs,

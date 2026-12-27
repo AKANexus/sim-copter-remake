@@ -19,10 +19,6 @@ TArray<FPrompt> BuildPrompts(const FState& State)
 	{
 		switch (State.Context)
 		{
-		case EContext::Modifier:
-			Add(TEXT("x"), TEXT("Toggle spotlight"));
-			Add(TEXT("r3"), TEXT("Release to return to tools"));
-			break;
 		case EContext::ToolWheel:
 			Add(TEXT("ls"), TEXT("Select tool"));
 			Add(TEXT("a"), TEXT("Equip"));
@@ -65,6 +61,7 @@ TArray<FPrompt> BuildPrompts(const FState& State)
 			Add(TEXT("a"), TEXT("Menu"));
 			Add(TEXT("lb"), TEXT("Slide left"));
 			Add(TEXT("rb"), TEXT("Slide right"));
+			Add(TEXT("r3"), TEXT("Toggle spotlight"));
 			if (State.bCanExit) Add(TEXT("y"), TEXT("Exit helicopter"));
 			break;
 		}

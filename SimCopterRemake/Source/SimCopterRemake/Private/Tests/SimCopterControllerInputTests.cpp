@@ -16,35 +16,23 @@ bool FSimCopterControllerFlightRoutingTest::RunTest(const FString& Parameters)
 	const FFlightRouting Flight = ResolveFlightRouting(
 		/*LeftStickX=*/0.65f,
 		/*LeftStickY=*/0.8f,
-		/*bModifierHeld=*/false,
 		/*LeftTriggerValue=*/0.0f,
 		/*RightTriggerValue=*/1.0f);
 	TestEqual(TEXT("left Y reaches original analog pitch percentage"), Flight.PitchAxisPercent, -80);
-	TestEqual(TEXT("left X is coordinated turn without R3"), Flight.TurnAxisPercent, 65);
-	TestEqual(TEXT("slide is idle without R3"), Flight.SlideAxisPercent, 0);
+	TestEqual(TEXT("left X is coordinated turn"), Flight.TurnAxisPercent, 65);
+	TestEqual(TEXT("the left stick never slides"), Flight.SlideCommand, 0);
 	TestEqual(TEXT("RT raises collective"), Flight.CollectiveCommand, 1);
 
-	const FFlightRouting Modifier = ResolveFlightRouting(
-		/*LeftStickX=*/-0.55f,
-		/*LeftStickY=*/0.25f,
-		/*bModifierHeld=*/true,
-		/*LeftTriggerValue=*/1.0f,
-		/*RightTriggerValue=*/0.0f);
-	TestEqual(TEXT("R3 keeps analog pitch available"), Modifier.PitchAxisPercent, -25);
-	TestEqual(TEXT("R3 suppresses coordinated turn"), Modifier.TurnAxisPercent, 0);
-	TestEqual(TEXT("R3 left X preserves dedicated slide"), Modifier.SlideAxisPercent, -55);
-	TestEqual(TEXT("LT still descends while R3 is held"), Modifier.CollectiveCommand, -1);
-
 	const FFlightRouting Opposed = ResolveFlightRouting(
-		0.0f, 0.0f, false, 1.0f, 1.0f);
+		0.0f, 0.0f, 1.0f, 1.0f);
+	TestEqual(TEXT("LT lowers collective"), ResolveFlightRouting(0, 0, 1, 0).CollectiveCommand, -1);
 	TestEqual(TEXT("LT and RT together cancel vertical flight"), Opposed.CollectiveCommand, 0);
 
-	const FFlightRouting Left = ResolveFlightRouting(0, 0, false, 0, 0, true, false);
+	const FFlightRouting Left = ResolveFlightRouting(0, 0, 0, 0, true, false);
 	TestEqual(TEXT("LB slides left"), Left.SlideCommand, -1);
 	TestEqual(TEXT("LB does not touch the collective"), Left.CollectiveCommand, 0);
-	TestEqual(TEXT("RB slides right"), ResolveFlightRouting(0, 0, false, 0, 0, false, true).SlideCommand, 1);
-	TestEqual(TEXT("RB still slides while R3 is held"), ResolveFlightRouting(0, 0, true, 0, 0, false, true).SlideCommand, 1);
-	TestEqual(TEXT("LB plus RB cancels"), ResolveFlightRouting(0, 0, false, 0, 0, true, true).SlideCommand, 0);
+	TestEqual(TEXT("RB slides right"), ResolveFlightRouting(0, 0, 0, 0, false, true).SlideCommand, 1);
+	TestEqual(TEXT("LB plus RB cancels"), ResolveFlightRouting(0, 0, 0, 0, true, true).SlideCommand, 0);
 	return true;
 }
 

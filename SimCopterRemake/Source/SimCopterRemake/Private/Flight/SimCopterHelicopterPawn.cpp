@@ -1086,14 +1086,14 @@ void ASimCopterHelicopterPawn::SetupPlayerInputComponent(UInputComponent* Player
 	PlayerInputComponent->BindKey(EKeys::Hyphen, IE_Pressed, this, &ASimCopterHelicopterPawn::MapZoomOut);
 
 	// Controller contexts are direct key bindings rather than static action mappings: an open
-	// wheel, passenger mode and R3 deliberately change what A/B/X/Y, the left stick and the
+	// wheel and passenger mode deliberately change what A/B/X/Y, the left stick and the
 	// D-pad mean. LB/RB are always the original's dedicated slide-left/slide-right controls.
 	PlayerInputComponent->BindKey(EKeys::Gamepad_RightShoulder, IE_Pressed, this, &ASimCopterHelicopterPawn::ControllerSlideRightPressed);
 	PlayerInputComponent->BindKey(EKeys::Gamepad_RightShoulder, IE_Released, this, &ASimCopterHelicopterPawn::ControllerSlideRightReleased);
 	PlayerInputComponent->BindKey(EKeys::Gamepad_LeftShoulder, IE_Pressed, this, &ASimCopterHelicopterPawn::ControllerSlideLeftPressed);
 	PlayerInputComponent->BindKey(EKeys::Gamepad_LeftShoulder, IE_Released, this, &ASimCopterHelicopterPawn::ControllerSlideLeftReleased);
-	PlayerInputComponent->BindKey(EKeys::Gamepad_RightThumbstick, IE_Pressed, this, &ASimCopterHelicopterPawn::ControllerModifierPressed);
-	PlayerInputComponent->BindKey(EKeys::Gamepad_RightThumbstick, IE_Released, this, &ASimCopterHelicopterPawn::ControllerModifierReleased);
+	// Like L on the keyboard, R3 works in every context.
+	PlayerInputComponent->BindKey(EKeys::Gamepad_RightThumbstick, IE_Pressed, this, &ASimCopterHelicopterPawn::ToggleSearchLight);
 
 	PlayerInputComponent->BindKey(EKeys::Gamepad_FaceButton_Bottom, IE_Pressed, this, &ASimCopterHelicopterPawn::ControllerPrimaryPressed);
 	PlayerInputComponent->BindKey(EKeys::Gamepad_FaceButton_Left, IE_Pressed, this, &ASimCopterHelicopterPawn::ControllerUsePressed);
@@ -1930,7 +1930,6 @@ void ASimCopterHelicopterPawn::ResetAircraft()
 	ControllerLeftTriggerInput = 0.0f;
 	bControllerSlideLeftHeld = false;
 	bControllerSlideRightHeld = false;
-	bControllerModifierHeld = false;
 	bControllerDPadUpHeld = false;
 	bControllerDPadDownHeld = false;
 	bControllerDPadLeftHeld = false;
@@ -2711,7 +2710,6 @@ void ASimCopterHelicopterPawn::ResetTransientInputState()
 	ControllerLeftTriggerInput = 0.0f;
 	bControllerSlideLeftHeld = false;
 	bControllerSlideRightHeld = false;
-	bControllerModifierHeld = false;
 	bControllerDPadUpHeld = false;
 	bControllerDPadDownHeld = false;
 	bControllerDPadLeftHeld = false;
@@ -4413,16 +4411,6 @@ void ASimCopterHelicopterPawn::CommitControllerToolWheel()
 	RefreshDashboardSeats();
 }
 
-void ASimCopterHelicopterPawn::ControllerModifierPressed()
-{
-	bControllerModifierHeld = true;
-}
-
-void ASimCopterHelicopterPawn::ControllerModifierReleased()
-{
-	bControllerModifierHeld = false;
-}
-
 void ASimCopterHelicopterPawn::ControllerPrimaryPressed()
 {
 	switch (ControllerMode)
@@ -4475,14 +4463,7 @@ void ASimCopterHelicopterPawn::ControllerUsePressed()
 	}
 	else if (ControllerMode == ESimCopterControllerMode::None)
 	{
-		if (bControllerModifierHeld)
-		{
-			ToggleSearchLight();
-		}
-		else
-		{
-			StartPrimaryToolUse();
-		}
+		StartPrimaryToolUse();
 	}
 }
 
@@ -4592,7 +4573,6 @@ void ASimCopterHelicopterPawn::ControllerDPadLeftPressed()
 			(ControllerPassengerConfirmChoice + 1) % 2;
 	}
 	else if (ControllerMode == ESimCopterControllerMode::None &&
-		!bControllerModifierHeld &&
 		GetActiveTool() == ESimCopterHelicopterTool::Megaphone)
 	{
 		CycleMegaphoneMessage(-1);
@@ -4621,7 +4601,6 @@ void ASimCopterHelicopterPawn::ControllerDPadRightPressed()
 			(ControllerPassengerConfirmChoice + 1) % 2;
 	}
 	else if (ControllerMode == ESimCopterControllerMode::None &&
-		!bControllerModifierHeld &&
 		GetActiveTool() == ESimCopterHelicopterTool::Megaphone)
 	{
 		CycleMegaphoneMessage(1);
@@ -4648,7 +4627,6 @@ void ASimCopterHelicopterPawn::UpdateControllerInput()
 		SimCopterControllerInput::ResolveFlightRouting(
 			static_cast<float>(FlightStick.X),
 			static_cast<float>(FlightStick.Y),
-			bControllerModifierHeld,
 			ControllerLeftTriggerInput,
 			ControllerRightTriggerInput,
 			bControllerSlideLeftHeld,
@@ -4732,7 +4710,7 @@ void ASimCopterHelicopterPawn::UpdateControllerToolManipulation()
 	int32 WinchDirection = 0;
 	bool bHarness = false;
 	// Controller D-pad belongs only to tool manipulation and menu selection, never spotlight aim.
-	if (ControllerMode == ESimCopterControllerMode::None && !bControllerModifierHeld)
+	if (ControllerMode == ESimCopterControllerMode::None)
 	{
 		const ESimCopterHelicopterTool Tool = GetActiveTool();
 		if (Tool == ESimCopterHelicopterTool::WaterBucket || Tool == ESimCopterHelicopterTool::RescueHarness)
@@ -4837,7 +4815,6 @@ void ASimCopterHelicopterPawn::ToggleGamePause()
 		ControllerLeftTriggerInput = 0.0f;
 		bControllerSlideLeftHeld = false;
 		bControllerSlideRightHeld = false;
-		bControllerModifierHeld = false;
 		bControllerDPadUpHeld = false;
 		bControllerDPadDownHeld = false;
 		bControllerDPadLeftHeld = false;
@@ -4850,8 +4827,6 @@ void ASimCopterHelicopterPawn::ToggleGamePause()
 		// held inputs that affect flight immediately so a release during pause cannot stick.
 		ControllerLeftTriggerInput = PlayerController->GetInputAnalogKeyState(EKeys::Gamepad_LeftTriggerAxis);
 		ControllerRightTriggerInput = PlayerController->GetInputAnalogKeyState(EKeys::Gamepad_RightTriggerAxis);
-		bControllerModifierHeld =
-			PlayerController->IsInputKeyDown(EKeys::Gamepad_RightThumbstick);
 	}
 	PlayerController->SetPause(bShouldPause);
 }
@@ -7305,14 +7280,12 @@ FSimCopterFlightInputs ASimCopterHelicopterPawn::BuildFlightInputs() const
 		SimCopterControllerInput::ResolveFlightRouting(
 			static_cast<float>(FlightStick.X),
 			static_cast<float>(FlightStick.Y),
-			bControllerModifierHeld,
 			ControllerLeftTriggerInput,
 			ControllerRightTriggerInput,
 			bControllerSlideLeftHeld,
 			bControllerSlideRightHeld);
 	Inputs.PitchAxis = ControllerRouting.PitchAxisPercent;
 	Inputs.TurnAxis = ControllerRouting.TurnAxisPercent;
-	Inputs.SlideAxis = ControllerRouting.SlideAxisPercent;
 	// LB/RB are digital, so they take the original's slide-key ramp rather than its joystick seek.
 	Inputs.bSlideRightKey |= ControllerRouting.SlideCommand > 0;
 	Inputs.bSlideLeftKey |= ControllerRouting.SlideCommand < 0;

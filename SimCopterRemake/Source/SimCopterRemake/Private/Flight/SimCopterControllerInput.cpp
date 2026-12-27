@@ -40,7 +40,6 @@ bool IsStickStillHeld(const FVector2D& Held, const FVector2D& Stick)
 FFlightRouting ResolveFlightRouting(
 	const float LeftStickX,
 	const float LeftStickY,
-	const bool bModifierHeld,
 	const float LeftTriggerValue,
 	const float RightTriggerValue,
 	const bool bSlideLeftHeld,
@@ -51,17 +50,7 @@ FFlightRouting ResolveFlightRouting(
 	const float ClampedLeftY = FMath::Clamp(LeftStickY, -1.0f, 1.0f);
 	Routing.PitchAxisPercent = FMath::RoundToInt(-ClampedLeftY * 100.0f);
 
-	if (bModifierHeld)
-	{
-		// Analog alternative to LB/RB: R3 leaves the left stick free, so its X axis feeds the
-		// original joystick slide.
-		Routing.SlideAxisPercent = FMath::RoundToInt(ClampedLeftX * 100.0f);
-	}
-	else
-	{
-		Routing.TurnAxisPercent = FMath::RoundToInt(ClampedLeftX * 100.0f);
-	}
-
+	Routing.TurnAxisPercent = FMath::RoundToInt(ClampedLeftX * 100.0f);
 	Routing.SlideCommand = (bSlideRightHeld ? 1 : 0) - (bSlideLeftHeld ? 1 : 0);
 
 	const bool bRightTriggerHeld =
