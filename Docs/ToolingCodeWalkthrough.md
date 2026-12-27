@@ -124,10 +124,11 @@ See `Docs/DecompilationWorkflow.md` for command examples and the current output 
 `RebuildUnrealCpp.bat` is the local Windows build helper:
 
 1. Sets repo root from the batch file location.
-2. Assumes Unreal lives at `C:\GameDev\UE_5.8`.
+2. Finds Unreal 5.8: the `UE_ROOT` environment variable, then `C:\GameDev\UE_5.8`, then the
+   Epic Games Launcher's registry entry.
 3. Points to `SimCopterRemake.uproject`.
 4. Verifies `Build.bat` and the project file exist.
 5. Builds `SimCopterRemakeEditor Win64 Development` with `-WaitMutex -NoLiveCoding`.
 6. Reports success or failure and exits with the Unreal build exit code.
 
-The path is local-machine-specific. If Unreal is installed elsewhere, update `UE_ROOT` before using the batch file.
+If Unreal is installed somewhere the script does not find, set `UE_ROOT` before running it; the batch file itself does not need editing.

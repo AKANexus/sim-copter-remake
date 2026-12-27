@@ -1,78 +1,85 @@
 # Controller Support
 
 The game uses Xbox-style button names below. Controller input is context-sensitive so the same
-buttons can cover flight, camera adjustment, dispatch, tools, and passengers without removing
+buttons can cover flight, dispatch, tools, and passengers without removing
 the existing keyboard and mouse controls.
 
 ## Helicopter
 
 | Control | Action |
 | --- | --- |
-| Left stick | Analog equivalent of `WASD`: forward/back pitch and coordinated left/right turn |
-| Right stick | Pan/orbit the camera like holding the right mouse button |
-| `RT` or `A` / `LT` or `B` | Climb / descend; on the ground these also hold engine start / shutdown |
+| Left stick | Analog equivalent of `WASD`: forward/back pitch and coordinated left/right turn. Selects a segment while a radial is open |
+| Right stick | Free look: pan/orbit the camera like holding the right mouse button, also while a radial is open |
+| `RT` / `LT` | Climb / descend; on the ground these also hold engine start / shutdown |
+| `LB` / `RB` | Slide left / right, equivalent to `Q` / `E` |
+| `A` | Open the menu, starting on the dispatch radial |
+| `X` | Use the equipped tool |
+| D-pad | Work the equipped tool, see below |
 | `Y` | Exit the helicopter when it is safely landed |
 | View / Back | Cycle camera view |
 | Menu / Start | Pause or resume |
 | `L3` | Show / hide contextual button help |
-| `R3` + left-stick X | Dedicated lateral slide, equivalent to `Q` / `E` |
+| `R3` + left-stick X | Analog lateral slide |
+| `R3` + `X` (Square on PlayStation) | Toggle the spotlight |
 
-### Camera adjustment
+Camera zoom and framing height in the helicopter are keyboard and mouse only for now. The
+controller has free look and view cycling.
 
-Hold `R3` to enter camera-adjust mode:
+## Menu: dispatch
 
-| Control while `R3` is held | Action |
-| --- | --- |
-| Right-stick Y | Zoom in/out |
-| `RT` / `LT` (or `A` / `B`) | Move the helicopter up/down in the framing of exterior camera views |
-| `X` (Square on PlayStation) | Toggle the spotlight |
-
-Flight collective is suppressed while `R3` is held so camera framing cannot accidentally change
-altitude. Left-stick forward/back remains analog flight input; left/right becomes the lateral
-slide described above.
-
-## Dispatch radial
-
-Hold `RB` to open the dispatch radial and select Fire Truck, Police, Ambulance, or Police (Chase) with the right
-stick.
-
-| Control while `RB` is held | Action |
-| --- | --- |
-| `B` | Cancel and close without dispatching |
-| `Y` | Recall every active dispatch and chase vehicle, then close |
-| Release `RB` | Dispatch only if a segment is highlighted; otherwise just close |
-
-The spotlight determines the dispatch and chase tile. Recall All is immediate and does not require
-a valid spotlight target; the original Shift+F2-F5 bindings retain their selected-service,
-spotlight-local release behavior.
-
-## Tool radial and use
-
-Hold `LB` to open the tool radial, navigate with the right stick, and release `LB` to equip the
-highlighted installed tool. Press `B` before releasing `LB` to cancel without changing tools.
+The menu has three pages side by side: passengers, dispatch and tools. D-pad left/right moves between
+them, and `B` closes the menu from any page. `A` opens it on the dispatch radial. Point at Fire Truck, Police, Ambulance, or Police (Chase) with
+the left stick.
 
 | Control | Action |
 | --- | --- |
-| `X` | Activate the equipped tool; held tools remain active until `X` is released |
-| `LB` + `X` | Open passenger selection |
-| D-pad up/down with bucket selected | Raise/lower the bucket |
-| D-pad up/down with rescue harness selected | Raise/lower the harness |
-| D-pad up/down with megaphone selected | Select the previous/next message |
+| `A` | Dispatch the highlighted service and close. With the stick centred, it just closes |
+| `X` | Recall the dispatched vehicle closest to the spotlight or sent there, of any service, and close |
+| D-pad left | Go to passengers |
+| D-pad right | Go to tools |
+| `B` | Close the menu |
 
-The radial only contains tools installed on and available to the current helicopter.
+The spotlight determines the dispatch and chase tile, and `X` reaches vehicles
+within two tiles of it or sent to within four, so a vehicle still on its way can be recalled. The recalled
+vehicle drives back to its station; vehicles already returning are skipped. The controller has no recall-all;
+the button on the dispatch card still does it. The original Shift+F2-F5 bindings retain their
+selected-service, spotlight-local release behavior.
 
-## Passengers
+## Menu: tools
 
-Hold `LB` and press `X` to enter passenger-selection mode; you can then release `LB`. The selected seat is highlighted on the dashboard.
+Point with the left stick. The radial only contains tools installed on and available to the current helicopter.
 
-| Control in passenger-selection mode | Action |
+| Control | Action |
 | --- | --- |
-| D-pad left/right | Select a passenger |
-| `A` | Open the Drop / Cancel confirmation |
-| D-pad left/up or right/down | Select Drop or Cancel |
-| `A` | Confirm the highlighted choice |
-| `B` | Back out one level; press again to leave passenger mode |
-| `X` | Leave passenger mode immediately |
+| `A` | Equip the highlighted tool and close. With the stick centred, it just closes |
+| D-pad left | Go to dispatch |
+| `B` | Close the menu, keeping the current tool |
+
+## Menu: passengers
+
+The selected seat is highlighted on the dashboard.
+
+| Control | Action |
+| --- | --- |
+| D-pad up/down | Select a passenger |
+| `Y` | Open the Drop / Cancel confirmation for the selected passenger |
+| D-pad right | Go to dispatch |
+| `B` | Close the menu |
+
+In the confirmation, D-pad left/right switches between Drop and Cancel (up is Drop, down is Cancel), `A`
+confirms and `B` goes back to the passengers.
+
+## Using the equipped tool
+
+| Tool | `X` | D-pad |
+| --- | --- | --- |
+| Water bucket | Hold to dump water | Up/down raises/lowers the bucket |
+| Water cannon | Hold to spray | |
+| Megaphone | Broadcast the message | Left/right selects the previous/next message |
+| Tear gas | Fire a canister | |
+| Rescue harness | Lower or stow it fully | Up/down raises/lowers the harness |
+| Apache machine gun | Hold to fire | |
+| Apache missile | Fire a missile | |
 
 ## On foot
 
@@ -113,31 +120,32 @@ to flight when closed.
 
 ## Wheel layout and input contexts
 
-The wheels use a compact segmented ring with a clear selected rim and a central title.
+The wheels use a compact segmented ring with a clear selected rim. The hub is empty so the
+view behind it stays visible, and the title sits under the ring.
 They scale down to fit small viewports. Slot zero is above the hub and slots proceed
-clockwise. Painting and selection share `GetRadialSlotDirection`; Unreal's viewport converts physical right-stick Y
-to downward Y before the pawn receives it, so selection uses that value directly. The former constraint-canvas labels
+clockwise. Painting and selection share `GetRadialSlotDirection`; the left stick
+reports up as positive Y (Unreal's viewport only negates the right stick), so the pawn flips it for selection. The former constraint-canvas labels
 were offset twice because slots default to centre alignment, so the visible labels
 were displaced from their selection directions.
 
 Police (Chase) is a separate fourth segment, using the police service in spotlight-chase mode.
-Both wheels commit on shoulder release only with a highlighted segment. The wheel fades out over
+With the stick centred nothing is highlighted, and `A` closes the menu without selecting. The wheel fades out over
 0.25 seconds; the activated segment turns gold and fades over 0.75 seconds. Actions take effect
-immediately, and the fading wheel never captures input. Centring the stick
-clears the highlight, so release from centre cancels. Y recalls all and closes the wheel so release cannot send a second
-request. A is ignored while either wheel is open. B always cancels a wheel. A and B retain select/confirm and back/cancel in
-the passenger menu and never become altitude commands when closing it. A/B flight
-holds are cleared when entering a wheel and require a fresh press after leaving it.
-Triggers remain available for altitude while using wheels. On foot, A remains jump.
+immediately, and the fading wheel never captures input. `B` closes the menu
+and does nothing outside it. Triggers and LB/RB remain available for altitude and sliding while using wheels.
+The helicopter ignores the left stick while a wheel is open, as if it were centred. The direction the stick
+already holds when a wheel opens or closes keeps its old role until the stick centres, turns to another direction
+or is pushed clearly further: flying forward highlights nothing, and choosing a segment does not jerk the aircraft. On foot, A remains jump.
 
 Controller support is a remake-specific scheme; these changes route through the
 existing flight, tool and dispatch implementations without changing retail simulation
 rules. The original digital collective still uses a trigger threshold of 0.25;
-opposed climb/descent commands cancel, and duplicate climb inputs do not add up.
+opposed climb/descent commands cancel, as do LB and RB together. LB/RB are digital, so they use
+the original slide-key ramp (FUN_00485f50); R3 + left stick uses its joystick path.
 
 The takeoff hint follows the last-used device. Keyboard/mouse activity shows every
 live keyboard binding for climb and exit; controller activity shows the controller
-alternatives (RT / A for takeoff, Y for exit by default). It updates while visible,
+alternatives (RT for takeoff, Y for exit by default). It updates while visible,
 filters out the other device, and is hidden while a wheel or passenger menu is open.
 Neutral stick noise, repeated held-axis reports and releases do not change device.
 
@@ -153,14 +161,14 @@ contextual rows; the stick-click icon and Show help / Hide help row always remai
 The setting lasts across helicopter and on-foot possession for the current session.
 
 Expanded help uses imported Kenney Input Prompts icons, and only includes actions for
-the current tool, wheel, passenger selection, camera adjustment or on-foot context.
+the current tool, wheel, passenger selection, held R3 or on-foot context.
 Exit helicopter appears only while landed and safe to exit.
 The megaphone's broadcast row includes the current message; the D-pad icon explains
 how to change it without broadcasting. X / Square broadcasts. No top-of-screen tool
 help panel is shown. Wheel and passenger control hints live in this list too.
 
 L3 is no longer spotlight toggle. Hold R3 and press X / Square to toggle the spotlight.
-D-pad spotlight aiming has been removed in both flight and camera-adjust mode.
+D-pad spotlight aiming has been removed with or without R3 held.
 Keyboard spotlight aiming remains unchanged.
 
 The active input event's Unreal device descriptor selects Xbox or PlayStation glyphs,

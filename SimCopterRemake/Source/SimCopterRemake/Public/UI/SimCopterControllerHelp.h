@@ -4,7 +4,7 @@
 namespace SimCopterControllerHelp
 {
 enum class EStyle : uint8 { Xbox, PlayStation };
-enum class EContext : uint8 { Flight, Camera, ToolWheel, DispatchWheel, Passengers, ConfirmPassenger, OnFoot };
+enum class EContext : uint8 { Flight, Modifier, ToolWheel, DispatchWheel, Passengers, ConfirmPassenger, OnFoot };
 struct FState
 {
 	EContext Context = EContext::Flight;

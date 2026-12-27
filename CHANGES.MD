@@ -1,0 +1,137 @@
+# Changes
+
+Personal changes in this fork: how I prefer the game or the tooling to work. They live only on
+this fork's `main`. Any of them could be suggested to the
+[original project](https://github.com/JamesIV4/sim-copter-remake) later, but none has been.
+
+Bug fixes meant for the original project go in [FIXES.MD](FIXES.MD).
+
+- **Registrados**: noted, to be handled eventually.
+- **Em andamento**: being worked on now.
+- **Encerrados**: done and merged into this fork's `main`.
+
+Newest first in each section. Each entry says what changed, why it differs from the original
+project, and which PR brought it in.
+
+## Registrados
+
+### Camera adjustment mode
+
+A mode, entered with a key, an option or a menu, that pauses all game mechanics (vehicles, mission
+timers, fuel use and so on) while the player adjusts the chase camera with the sticks or with
+`W` `A` `S` `D` `Q` `E` `R` `F`. Leaving the mode unpauses everything.
+
+### Rework the three views
+
+The original game had three views: Chase, Top down and Cockpit.
+
+- **Chase:** the same as in the original game, plus the camera adjustment mode above.
+- **Top down:** a camera immediately below the helicopter, like the onboard camera of a police
+  helicopter.
+  - A crosshair points straight down, to aim the bucket and the harness.
+  - The camera can turn to any angle but not above the horizon, so the helicopter is never visible.
+  - The searchlight follows the camera.
+- **Cockpit:** a camera immediately in front of the helicopter.
+  - It is also gimballed, but limited to 45 degrees left and right, and to less than that up and
+    down.
+  - From memory, and to be checked: in the original game the water cannon was visible in this view
+    when the helicopter had one.
+
+### Aim the dispatch with the camera
+
+While the dispatch wheel is open, the searchlight temporarily follows the camera, so the player can
+point at the exact place the unit should go. When the wheel closes, the searchlight returns to its
+previous position.
+
+- The centre of the dispatch wheel is already empty in PR 8, so the view is clear for aiming.
+- Cancelling works the same way: closing the wheel with none of the four services selected does
+  nothing.
+
+**Builds on** [PR 8](https://github.com/AKANexus/sim-copter-remake/pull/8), already merged. There, the
+left stick selects the option, the right stick moves the camera while the wheel is open, and the
+centre is empty.
+
+**Related.** With PR 8, `X` in the dispatch wheel recalls the unit closest to the spotlight, so it
+would recall what the camera is pointing at.
+
+**Undecided.** Whether to suggest it to the original project.
+
+### Easier equipment page with the controller
+
+Three changes to the hangar's Upgrades page, which can be done together:
+
+- **One selection per item.** The yellow selection border can land on an item's icon or on its
+  description, and both do the same thing. It should surround the whole item, icon and description
+  together.
+- **Jump to the right button.** Choosing an item should move the selection straight to Buy if the
+  player does not own it, or to Sell if they do.
+- **`B` goes to Done.** `B` should move the selection to Done. With Done selected, both `A` and `B`
+  leave the page.
+
+**To decide.** Where the selection goes when the player cannot afford the item.
+
+### Subtitles for voices
+
+Subtitles for the dispatcher, the pilot's megaphone, and the police and ambulance radios. A
+firefighter radio could also be created.
+
+## Em andamento
+
+None yet.
+
+## Encerrados
+
+### One controller menu on A
+
+[PR 8](https://github.com/AKANexus/sim-copter-remake/pull/8), 2026-12-27
+
+`A` opens a menu with dispatch, tools and passengers, instead of one wheel on `A` and another on `B`.
+Nothing has to be held.
+
+| Where | `A` | `B` | `X` | `Y` | D-pad |
+| --- | --- | --- | --- | --- | --- |
+| Dispatch (opens first) | Dispatch | Close | Recall the unit closest to the spotlight | | Left: passengers. Right: tools |
+| Tools | Equip | Close | | | Left: dispatch |
+| Passengers | | Close | | Drop, after a confirmation | Right: dispatch. Up/down: choose the passenger |
+
+- The left stick, instead of the right one, points at the option. The centre of the
+  wheel is empty, and `A` with nothing highlighted just closes the menu.
+- The helicopter does not respond to the left stick while a wheel is open. `RT` / `LT` and
+  `LB` / `RB` still work, and the right stick stays free look.
+- A direction already held when a wheel opens or closes is ignored until the stick centres or
+  changes direction.
+- `X` in the dispatch wheel also reaches a unit still on its way, when the spotlight is near the place
+  it was sent to.
+- The controller no longer recalls every dispatched vehicle at once. The original game has something
+  close to the new `X`: Shift+F2-F5, which releases one chosen service around the spotlight.
+- Outside the menu, `B` does nothing.
+
+### Xbox controller layout in the helicopter
+
+[PR 3](https://github.com/AKANexus/sim-copter-remake/pull/3), 2026-12-27. PR 8 above later replaced the wheels described here.
+
+| Control | Original project | This fork |
+| --- | --- | --- |
+| Hold `A` | Climb | Tool wheel |
+| Hold `B` | Descend | Dispatch wheel |
+| `LB` / `RB` | Tool wheel / dispatch wheel | Slide left / right |
+| `RT` / `LT` | Climb / descend, shared with `A` / `B` | The only climb / descend controls |
+| `R3` + right stick, `R3` + triggers | Camera zoom and framing | Removed from the controller |
+
+- The wheels have no cancel button. Releasing `A` or `B` with the right stick centred closes the
+  wheel without doing anything.
+- The right stick selects the option while a wheel is open, as in the original project. The rest of
+  the time it is still free look.
+- Keyboard, mouse, on-foot and menu controls are unchanged.
+
+Full layout: [Docs/ControllerSupport.md](Docs/ControllerSupport.md).
+
+### Build script finds Unreal in other folders
+
+[PR 2](https://github.com/AKANexus/sim-copter-remake/pull/2), 2026-12-27
+
+`RebuildUnrealCpp.bat` only worked with Unreal at `C:\GameDev\UE_5.8`. It now tries the `UE_ROOT`
+environment variable, then that folder, then the Epic Games Launcher's registry entry for 5.8.
+
+Building through `UE_ROOT` is confirmed. The registry lookup is not: on the one machine tried, the
+launcher had not registered 5.8.

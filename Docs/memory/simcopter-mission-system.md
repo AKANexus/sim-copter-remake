@@ -22,6 +22,12 @@
   `FUN_0049a4d0`); lifecycle walker `FUN_004a73e0` (30 recs × 0xd4 at `DAT_0057f9dc`); scoring
   binder `FUN_004ab170` (all [.* Miss] globals 0x505fa4..0x50604c); fire array `DAT_005ce0a0`
   0x8c×0xa0; fire twk binder `FUN_004a64d0`; car crash → MedEvac chance `FUN_0049fd00`.
+- **Transport's two tiles are the reverse of what you would guess.** In `FUN_004a7a10`'s `0x40` arm
+  the placer's tile is the DESTINATION (record `+0x28`, copied to `+0x30`); the pickup is a second
+  building rolled around it with `FUN_004abb30` (ten tries, `0x6f < id < 0xdc`) and stored at
+  `+0x38`. The remake once used the placer's tile as the pickup and invented a destination, which
+  could land in the sea. It now rolls like retail but still stores the pickup in `TileX/TileY` and
+  the destination in `Secondary`, because the markers, map and location voice read them there.
 - This layer uses MSVC `_rand()` (LCG), NOT the people LFSR [[simcopter-people-logic-next]].
 - **Incremental text ids are not zero-based from the event number.** `FUN_004aa150`
   maps rescue/transport/medevac/pickup to `0x3a7/0x3a8/0x3a9/0x3aa`, whose retail

@@ -1,0 +1,160 @@
+# Fixes
+
+Bug fixes meant for the [original project](https://github.com/JamesIV4/sim-copter-remake). Each one
+has its own branch, cut from the original project's `main` and holding only that fix, and is also
+merged into this fork's `main`. Nothing is sent before it has been tested in the game.
+
+Personal changes go in [CHANGES.MD](CHANGES.MD).
+
+- **Registrados**: noted, to be handled eventually.
+- **Em andamento**: being worked on now.
+- **Encerrados**: resolved and merged. A fix stays in Em andamento until it has been tested in
+  the game and sent to the original project, even if it is already in this fork's `main`.
+
+Fixes that already have code:
+
+| Fix | In this fork's `main` | Tested in game | Sent to the original project |
+| --- | --- | --- | --- |
+| [Transport passengers sent into the water](#transport-passengers-sent-into-the-water) | Yes | Not confirmed | No |
+| [UFO flies in every city](#ufo-flies-in-every-city) | Yes | Not confirmed | No |
+| [Yellow selection borders misaligned in windowed mode](#yellow-selection-borders-misaligned-in-windowed-mode) | No, in review | No | No |
+| [Black trees and signs](#black-trees-and-signs) | No, on hold | No | No |
+
+The first two compile in Unreal. Their automation tests have not been run.
+
+## Registrados
+
+### Vehicle driving
+
+Four bugs that may share one solution: improving or rewriting the vehicle AI. They are listed
+separately so each can be checked on its own.
+
+#### Vehicles skate along the streets
+
+**Bug.** Vehicles slide too much while driving.
+
+**Original game, from memory.** Vehicles did not steer through curves: their 0,0,0 point was always
+aligned with the road they were on.
+
+**Wanted.** Keep the original project's idea of more natural driving, but without the skating.
+
+#### Vehicles ignore the vehicles in front of them
+
+**Bug.** Vehicles do not respect other vehicles ahead. Intersections are always chaotic.
+
+#### Vehicles get too close to burning vehicles
+
+**Bug.** Vehicles drive up far too close to a vehicle that is on fire.
+
+#### Vehicle drives between houses to avoid a riot
+
+**Bug.** A vehicle left the road and drove between the houses to get around a crowd marked as a
+riot.
+
+**To confirm.** In the screenshot the vehicle is white with a red bar on the roof, so it looks like
+an emergency vehicle. Check whether ordinary traffic does the same.
+
+### Right-click menu to undispatch one vehicle is missing
+
+**Bug.** The remake has no way to cancel one specific vehicle by clicking on it.
+
+**Original game, from memory.** Right-clicking a dispatched vehicle opened a menu with an option to
+cancel its dispatch.
+
+**Checked so far.** The original executable has the text "Undispatch" (string 96) right after the
+vehicle names "Police Car", "Ambulance" and "Fire Truck" (strings 93-95), which fits such a menu. The
+function that opens it has not been found yet. In the remake, the right mouse button moves the
+camera, so the two uses have to be reconciled.
+
+**Related.** "Recall only the service under the spotlight" in [CHANGES.MD](CHANGES.MD).
+
+### Voice lines missing when calling a unit
+
+**Bug.** The voice lines that should play when the player calls a unit are missing.
+
+### Sun leaks through the hangar roof
+
+**Bug.** On entering the hangar on foot, sunlight leaks through the roof. Seen from the entrance, one
+slope of the ceiling is lit bright yellow all over, as if the roof cast no shadow on its own inside,
+while the walls and floor stay dark. The other slope is much dimmer, with a blurred black patch.
+
+### Black trees and signs
+
+- **Status:** on hold. The draft is not in this fork's `main` and has not been compiled.
+- **Original issue:** none known
+- **Fork PR:** [PR 4](https://github.com/AKANexus/sim-copter-remake/pull/4), draft
+- **Branch to send:** none yet. The draft's branch starts from this fork's `main`, so it needs a
+  clean one.
+
+**Bug.** Trees and signs draw as opaque black slabs when `Tools/Unreal/BakeCityAtlas.py` has not
+been run.
+
+**Proposed fix.** Use the material that respects transparency for those images even without the
+bake.
+
+**Workaround.** Run the bake script.
+
+## Em andamento
+
+### Transport passengers sent into the water
+
+- **Original issue:** [issue 5](https://github.com/JamesIV4/sim-copter-remake/issues/5)
+- **Fork PR:** [PR 1](https://github.com/AKANexus/sim-copter-remake/pull/1)
+- **Branch to send:** [`claude/project-thread-908p61`](https://github.com/AKANexus/sim-copter-remake/tree/claude/project-thread-908p61)
+
+**Bug.** When no suitable building was found, the destination was the pickup point mirrored across
+the map, without checking the tile. On a coastal city that can be open sea.
+
+**Fix.** As in the original game (`FUN_004a7a10`), the destination is the building the mission
+placer chose, and the pickup is a second building rolled around it.
+
+**How to test.** Start a new transport mission in a coastal city. One already active in an older
+save keeps its old destination.
+
+**Known limit.** MedEvac still uses the old fallback in a city with no hospital.
+
+**Overlap.** The original project's
+[PR 10](https://github.com/JamesIV4/sim-copter-remake/pull/10), by someone else, ports the same rule
+inside a much larger change. If it is merged first, this fix is probably no longer needed.
+
+### UFO flies in every city
+
+- **Original issue:** none known
+- **Fork PR:** [PR 5](https://github.com/AKANexus/sim-copter-remake/pull/5)
+- **Branch to send:** [`claude/project-thread-fti3nt`](https://github.com/AKANexus/sim-copter-remake/tree/claude/project-thread-fti3nt)
+
+**Bug.** The UFO was always enabled. In the original game it appears only once an Apache has been
+placed (`FUN_00484790` sets `DAT_00504084`).
+
+**Fix.** The UFO flies only if the city has the Apache's military parking tile (XBLD `0xe7`) or an
+Apache is in play. In the shipped cities, the tile is in career cities 25-29 and `volcano.sc2`.
+
+**How to test.** On city load, the log prints `Apache pad: yes` or `Apache pad: no`. With `no` and
+no Apache in play, the UFO should never appear.
+
+**Overlap.** The branch conflicts with the original project's
+[PR 10](https://github.com/JamesIV4/sim-copter-remake/pull/10), which does not change when the UFO
+flies.
+
+### Yellow selection borders misaligned in windowed mode
+
+- **Original issue:** none known
+- **Fork PR:** [PR 7](https://github.com/AKANexus/sim-copter-remake/pull/7)
+- **Branch to send:** [`claude/project-thread-eb0ado`](https://github.com/AKANexus/sim-copter-remake/tree/claude/project-thread-eb0ado)
+
+**Bug.** With the Xbox controller, the yellow selection borders in the menus line up only in full
+screen. In windowed mode they are shifted by the window's position on the desktop. They also vanish
+over light images, such as the hangar's upgrades page.
+
+**Fix.** The border is now placed in window coordinates instead of desktop coordinates. All menus
+share this code. The border is also slightly thicker, with a dark edge on both sides.
+
+**Tested so far.** Alignment confirmed in the game. The dark edge is not compiled yet.
+
+**How to test.** Run in a window away from the top-left corner of the screen and move through the
+menus with the controller. The border should stay on the selected item, also after moving the
+window.
+
+## Encerrados
+
+None yet.

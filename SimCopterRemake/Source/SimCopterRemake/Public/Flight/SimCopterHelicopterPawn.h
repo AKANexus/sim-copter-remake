@@ -559,7 +559,7 @@ public:
 
 	// Read-only controller presentation state consumed by the radial/passenger Slate layer.
 	ESimCopterControllerMode GetControllerMode() const { return ControllerMode; }
-	bool IsControllerCameraAdjustHeld() const { return bControllerCameraAdjustHeld; }
+	bool IsControllerModifierHeld() const { return bControllerModifierHeld; }
 	int32 GetControllerRadialIndex() const { return ControllerRadialIndex; }
 	const TArray<ESimCopterHelicopterTool>& GetControllerToolWheelTools() const { return ControllerToolWheelTools; }
 	int32 GetControllerPassengerSlot() const { return ControllerPassengerSlot; }
@@ -814,6 +814,9 @@ public:
 	// target and immediately removes every active response and chase vehicle.
 	UFUNCTION(BlueprintCallable, Category = "SimCopter|Dispatch")
 	void ClearAllDispatchVehicles();
+
+	// Controller menu action: recall the closest dispatched unit of any service at the spotlight.
+	void RecallDispatchAtSpotlight();
 
 	// Last dispatch outcome as a HUD/debug line ("Fire Truck dispatched", "no unit
 	// available", ...). Mirrors which of the four voice clips the original would play.
@@ -1403,11 +1406,6 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "SimCopter|Camera", meta = (ClampMin = "0.0"))
 	float CameraPanMaxOffsetCm = 900.0f;
 
-	// R3 + right-stick Y reaches either end of the current view's zoom range in roughly this
-	// many seconds at full deflection.
-	UPROPERTY(EditAnywhere, Category = "SimCopter|Controller", meta = (ClampMin = "0.05"))
-	float ControllerCameraZoomAlphaPerSecond = 0.65f;
-
 	// View 1 only: at the player's closest zoom, a fully paid-out bucket/harness would fall below
 	// the frame. This is layered on top of (never written into) CameraZoomAlpha so pulling in even
 	// one node returns to exactly the zoom the player chose.
@@ -1416,11 +1414,6 @@ protected:
 
 	UPROPERTY(EditAnywhere, Category = "SimCopter|Camera", meta = (ClampMin = "0.1"))
 	float RopeAutoZoomLerpSpeed = 3.0f;
-
-	// R3 + RB/RT moves the helicopter up/down in the frame through the same per-view offset as
-	// middle-mouse drag.
-	UPROPERTY(EditAnywhere, Category = "SimCopter|Controller", meta = (ClampMin = "1.0"))
-	float ControllerCameraPanCmPerSecond = 520.0f;
 
 	// Boarding and exiting transfer control immediately, but blend between the two pawn cameras.
 	UPROPERTY(EditAnywhere, Category = "SimCopter|Camera", meta = (ClampMin = "0.0"))
@@ -1646,13 +1639,17 @@ private:
 	// joystick path while keyboard WASD retains the original ramping-key behavior.
 	float ControllerLeftXInput = 0.0f;
 	float ControllerLeftYInput = 0.0f;
+	// Whether the left stick currently selects in a wheel instead of flying, and the direction it
+	// already held when that last changed (zero once released; see IsStickStillHeld).
+	bool bControllerLeftStickSelects = false;
+	FVector2D ControllerLeftStickHeldAtRoleChange = FVector2D::ZeroVector;
 	float ControllerRightXInput = 0.0f;
 	float ControllerRightYInput = 0.0f;
 	float ControllerRightTriggerInput = 0.0f;
-	bool bControllerCameraAdjustHeld = false;
+	bool bControllerModifierHeld = false;
 	float ControllerLeftTriggerInput = 0.0f;
-	bool bControllerClimbHeld = false;
-	bool bControllerDescendHeld = false;
+	bool bControllerSlideLeftHeld = false;
+	bool bControllerSlideRightHeld = false;
 	bool bControllerDPadUpHeld = false;
 	bool bControllerDPadDownHeld = false;
 	bool bControllerDPadLeftHeld = false;
@@ -1833,21 +1830,25 @@ private:
 	void Interact();
 	void ToggleGamePause();
 
-	// Controller context actions. LB/LT own the right stick while their wheel is open; R3 owns
-	// right-stick Y and RB/RT; passenger mode owns X/A/B and D-pad left/right.
-	void ControllerDispatchWheelPressed();
-	void ControllerDispatchWheelReleased();
+	// Controller context actions. A opens the menu on its dispatch wheel; D-pad left/right moves
+	// between its pages: passengers, dispatch, tools. A selects, B closes the menu, and an open wheel
+	// owns the left stick. R3 is the slide/spotlight modifier. LB/RB slide in every context.
+	void OpenControllerDispatchWheel();
+	void CommitControllerDispatchWheel();
 	void DispatchControllerSelection();
-	void ControllerToolWheelPressed();
-	void ControllerToolWheelReleased();
-	void ControllerCameraAdjustPressed();
-	void ControllerCameraAdjustReleased();
+	void OpenControllerToolWheel();
+	void CommitControllerToolWheel();
+	void OpenControllerPassengers();
+	void ControllerModifierPressed();
+	void ControllerModifierReleased();
 
 	void ControllerPrimaryPressed();
-	void ControllerPrimaryReleased();
-	void ControllerPassengerPressed();
+	void ControllerSlideLeftPressed();
+	void ControllerSlideLeftReleased();
+	void ControllerSlideRightPressed();
+	void ControllerSlideRightReleased();
+	void ControllerUsePressed();
 	void ControllerCancelPressed();
-	void ControllerCancelReleased();
 	void ControllerEnterExitPressed();
 	void ControllerBackPressed();
 	void ControllerDPadUpPressed();
@@ -1858,7 +1859,10 @@ private:
 	void ControllerDPadLeftReleased();
 	void ControllerDPadRightPressed();
 	void ControllerDPadRightReleased();
-	void UpdateControllerInput(float DeltaSeconds);
+	void UpdateControllerInput();
+	bool IsControllerWheelOpen() const;
+	void UpdateControllerLeftStickRole();
+	FVector2D GetControllerLeftStick(bool bForWheel) const;
 	void UpdateControllerRadialSelection();
 	void UpdateControllerToolManipulation();
 	void RebuildControllerToolWheel();

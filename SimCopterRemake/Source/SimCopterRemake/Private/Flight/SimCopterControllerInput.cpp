@@ -25,26 +25,36 @@ bool UpdateAnalogActivity(const float Value, float& LastActiveValue)
 	return bActive;
 }
 
+bool IsStickStillHeld(const FVector2D& Held, const FVector2D& Stick)
+{
+	constexpr double CentredSize = 0.15;
+	constexpr double PushedFurther = 0.3;
+	constexpr double SameDirectionCosine = 0.866; // Within 30 degrees.
+	const double HeldSize = Held.Size();
+	const double StickSize = Stick.Size();
+	return HeldSize >= CentredSize && StickSize >= CentredSize &&
+		StickSize <= HeldSize + PushedFurther &&
+		FVector2D::DotProduct(Held, Stick) >= SameDirectionCosine * HeldSize * StickSize;
+}
+
 FFlightRouting ResolveFlightRouting(
 	const float LeftStickX,
 	const float LeftStickY,
-	const float RightStickY,
-	const bool bCameraAdjustHeld,
+	const bool bModifierHeld,
 	const float LeftTriggerValue,
 	const float RightTriggerValue,
-	const bool bClimbHeld,
-	const bool bDescendHeld)
+	const bool bSlideLeftHeld,
+	const bool bSlideRightHeld)
 {
 	FFlightRouting Routing;
 	const float ClampedLeftX = FMath::Clamp(LeftStickX, -1.0f, 1.0f);
 	const float ClampedLeftY = FMath::Clamp(LeftStickY, -1.0f, 1.0f);
 	Routing.PitchAxisPercent = FMath::RoundToInt(-ClampedLeftY * 100.0f);
 
-	if (bCameraAdjustHeld)
+	if (bModifierHeld)
 	{
-		// The controller had no binding for the original's dedicated Q/E slide controls. R3 is
-		// already the camera-adjust modifier and leaves the left stick free, so its X axis is the
-		// least surprising place to retain that flight capability.
+		// Analog alternative to LB/RB: R3 leaves the left stick free, so its X axis feeds the
+		// original joystick slide.
 		Routing.SlideAxisPercent = FMath::RoundToInt(ClampedLeftX * 100.0f);
 	}
 	else
@@ -52,21 +62,13 @@ FFlightRouting ResolveFlightRouting(
 		Routing.TurnAxisPercent = FMath::RoundToInt(ClampedLeftX * 100.0f);
 	}
 
+	Routing.SlideCommand = (bSlideRightHeld ? 1 : 0) - (bSlideLeftHeld ? 1 : 0);
+
 	const bool bRightTriggerHeld =
 		FMath::Clamp(RightTriggerValue, 0.0f, 1.0f) > TriggerPressedThreshold;
-	const int32 VerticalCommand =
-		((bRightTriggerHeld || bClimbHeld) ? 1 : 0) -
-		((FMath::Clamp(LeftTriggerValue, 0.0f, 1.0f) > TriggerPressedThreshold || bDescendHeld) ? 1 : 0);
-
-	if (bCameraAdjustHeld)
-	{
-		Routing.CameraVerticalCommand = VerticalCommand;
-		Routing.CameraZoomCommand = FMath::Clamp(RightStickY, -1.0f, 1.0f);
-	}
-	else
-	{
-		Routing.CollectiveCommand = VerticalCommand;
-	}
+	Routing.CollectiveCommand =
+		(bRightTriggerHeld ? 1 : 0) -
+		(FMath::Clamp(LeftTriggerValue, 0.0f, 1.0f) > TriggerPressedThreshold ? 1 : 0);
 
 	return Routing;
 }
@@ -96,8 +98,6 @@ int32 ResolveRadialIndex(
 		return INDEX_NONE;
 	}
 
-	// FSceneViewport::OnAnalogValueChanged already negates Gamepad_RightY.
-	// The pawn receives screen-space Y (up is negative), just like the painted wheel.
 	const FVector2D ScreenDirection = Stick;
 	int32 BestIndex = SafeCurrent;
 	double BestDot = -TNumericLimits<double>::Max();
