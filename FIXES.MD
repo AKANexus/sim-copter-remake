@@ -54,6 +54,20 @@ riot.
 **To confirm.** In the screenshot the vehicle is white with a red bar on the roof, so it looks like
 an emergency vehicle. Check whether ordinary traffic does the same.
 
+### Right-click menu to undispatch one vehicle is missing
+
+**Bug.** The remake has no way to cancel one specific vehicle by clicking on it.
+
+**Original game, from memory.** Right-clicking a dispatched vehicle opened a menu with an option to
+cancel its dispatch.
+
+**Checked so far.** The original executable has the text "Undispatch" (string 96) right after the
+vehicle names "Police Car", "Ambulance" and "Fire Truck" (strings 93-95), which fits such a menu. The
+function that opens it has not been found yet. In the remake, the right mouse button moves the
+camera, so the two uses have to be reconciled.
+
+**Related.** "Recall only the service under the spotlight" in [CHANGES.MD](CHANGES.MD).
+
 ### Voice lines missing when calling a unit
 
 **Bug.** The voice lines that should play when the player calls a unit are missing.
