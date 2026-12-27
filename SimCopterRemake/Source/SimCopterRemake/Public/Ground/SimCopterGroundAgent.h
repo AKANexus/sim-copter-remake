@@ -200,6 +200,9 @@ public:
 
 	void SetTrafficSpeedScale(float NewSpeedScale);
 	void LimitTrafficSpeedScale(float MaxSpeedScale);
+	// A factor of its own on top of TrafficSpeedScale, so a car the traffic stopped stays stopped.
+	// Set, never accumulated: nothing resets a dispatched car's TrafficSpeedScale between frames.
+	void SetChaseSpeedMultiplier(float NewMultiplier);
 	void ApplyTrafficBrake(float MaxSpeedScale, float DeltaSeconds, float BrakeRate);
 	void AddTrafficVelocityImpulse(const FVector& ImpulseCmPerSec);
 	void MoveByTrafficSeparation(const FVector& WorldDelta);
@@ -1157,6 +1160,7 @@ private:
 	friend class FSimCopterSafePassengerLandingTest;
 	friend class FSimCopterParamedicCabinHandoffTest;
 	friend class FSimCopterPoliceRoofBoardingTest;
+	friend class FSimCopterPoliceChaseSpeedTest;
 	FVector MoveTargetLocation = FVector::ZeroVector;
 	FVector CurrentVelocityCmPerSec = FVector::ZeroVector;
 	FVector ExternalVelocityCmPerSec = FVector::ZeroVector;
@@ -1169,6 +1173,8 @@ private:
 	float GuidanceMoveSpeedCmPerSec = 0.0f;
 	bool bHasMoveTarget = false;
 	float TrafficSpeedScale = 1.0f;
+	// Not serialised: the dispatch update sets it again every frame.
+	float ChaseSpeedMultiplier = 1.0f;
 	float AvoidanceMoveTimeRemainingSeconds = 0.0f;
 	float AvoidancePathOffsetTimeRemainingSeconds = 0.0f;
 	float GuidanceMoveTargetTimeRemainingSeconds = 0.0f;

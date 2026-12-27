@@ -6423,6 +6423,11 @@ void ASimCopterGroundAgent::LimitTrafficSpeedScale(float MaxSpeedScale)
 	TrafficSpeedScale = FMath::Min(TrafficSpeedScale, FMath::Clamp(MaxSpeedScale, 0.0f, 1.75f));
 }
 
+void ASimCopterGroundAgent::SetChaseSpeedMultiplier(const float NewMultiplier)
+{
+	ChaseSpeedMultiplier = FMath::Max(0.0f, NewMultiplier);
+}
+
 void ASimCopterGroundAgent::MakeCriminalCar(const int32 InEventId, const int32 CruiseDelay1616)
 {
 	// FUN_004b8540: the pool slot is claimed, the mission event id recorded at +0x113, and the
@@ -7132,7 +7137,7 @@ void ASimCopterGroundAgent::UpdateMovement(float DeltaSeconds)
 	}
 
 	const FVector DesiredDirection = FlatToTarget / DistanceToTarget;
-	const float EffectiveSpeedScale = TrafficSpeedScale * (bUsingAvoidanceTarget
+	const float EffectiveSpeedScale = TrafficSpeedScale * ChaseSpeedMultiplier * (bUsingAvoidanceTarget
 		? AvoidanceSpeedMultiplier
 		: (bUsingAvoidancePathOffset ? AvoidancePathOffsetSpeedMultiplier : 1.0f));
 	// A guided walk moves at the speed its caller asked for, which for a boarding passenger is the
