@@ -73,8 +73,8 @@ Nothing has to be held.
 | Where | `A` | `B` | `X` | `Y` | D-pad |
 | --- | --- | --- | --- | --- | --- |
 | Dispatch (opens first) | Dispatch | Close | Recall the unit closest to the spotlight | | Left: passengers. Right: tools |
-| Tools | Equip | Back to dispatch | | | |
-| Passengers | | Back to dispatch | | Drop, after a confirmation | Choose the passenger |
+| Tools | Equip | Close | | | Left: dispatch |
+| Passengers | | Close | | Drop, after a confirmation | Right: dispatch. Up/down: choose the passenger |
 
 - The left stick, instead of the right one, points at the option. The centre of each wheel is Cancel.
 - The helicopter does not respond to the left stick while a wheel is open. `RT` / `LT` and
