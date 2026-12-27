@@ -69,7 +69,9 @@ failed.
 
 ### Sun leaks through the hangar roof
 
-**Bug.** On entering the hangar, sunlight leaks through the roof.
+**Bug.** On entering the hangar on foot, sunlight leaks through the roof. Seen from the entrance, one
+slope of the ceiling is lit bright yellow all over, as if the roof cast no shadow on its own inside,
+while the walls and floor stay dark. The other slope is much dimmer, with a blurred black patch.
 
 ### Black trees and signs
 
