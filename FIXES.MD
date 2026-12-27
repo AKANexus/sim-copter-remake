@@ -11,6 +11,8 @@ Personal changes go in [CHANGES.MD](CHANGES.MD).
 - **Encerrados**: resolved and merged. A fix stays in Em andamento until it has been tested in
   the game and sent to the original project, even if it is already in this fork's `main`.
 
+Fixes that already have code:
+
 | Fix | In this fork's `main` | Tested in game | Sent to the original project |
 | --- | --- | --- | --- |
 | [Transport passengers sent into the water](#transport-passengers-sent-into-the-water) | Yes | Not confirmed | No |
@@ -20,6 +22,37 @@ Personal changes go in [CHANGES.MD](CHANGES.MD).
 The first two compile in Unreal. Their automation tests have not been run.
 
 ## Registrados
+
+### Vehicle driving
+
+Three bugs that may share one solution: improving or rewriting the vehicle AI. They are listed
+separately so each can be checked on its own.
+
+#### Vehicles skate along the streets
+
+**Bug.** Vehicles slide too much while driving.
+
+**Original game, from memory.** Vehicles did not steer through curves: their 0,0,0 point was always
+aligned with the road they were on.
+
+**Wanted.** Keep the original project's idea of more natural driving, but without the skating.
+
+#### Vehicles ignore the vehicles in front of them
+
+**Bug.** Vehicles do not respect other vehicles ahead. Intersections are always chaotic.
+
+#### Vehicles get too close to burning vehicles
+
+**Bug.** Vehicles drive up far too close to a vehicle that is on fire.
+
+### Sun leaks through the hangar roof
+
+**Bug.** On entering the hangar, sunlight leaks through the roof.
+
+### Yellow selection borders misaligned in windowed mode
+
+**Bug.** With the Xbox controller, the yellow selection borders in the interface line up only in full
+screen. In windowed mode they are misaligned.
 
 ### Black trees and signs
 

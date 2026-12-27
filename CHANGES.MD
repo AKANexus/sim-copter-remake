@@ -15,7 +15,32 @@ project, and which PR brought it in.
 
 ## Registrados
 
-None yet.
+### Camera adjustment mode
+
+A mode, entered with a key, an option or a menu, that pauses all game mechanics (vehicles, mission
+timers, fuel use and so on) while the player adjusts the chase camera with the sticks or with
+`W` `A` `S` `D` `Q` `E` `R` `F`. Leaving the mode unpauses everything.
+
+### Rework the three views
+
+The original game had three views: Chase, Top down and Cockpit.
+
+- **Chase:** the same as in the original game, plus the camera adjustment mode above.
+- **Top down:** a camera immediately below the helicopter, like the onboard camera of a police
+  helicopter.
+  - A crosshair points straight down, to aim the bucket and the harness.
+  - The camera can turn to any angle but not above the horizon, so the helicopter is never visible.
+  - The searchlight follows the camera.
+- **Cockpit:** a camera immediately in front of the helicopter.
+  - It is also gimballed, but limited to 45 degrees left and right, and to less than that up and
+    down.
+  - From memory, and to be checked: in the original game the water cannon was visible in this view
+    when the helicopter had one.
+
+### Subtitles for voices
+
+Subtitles for the dispatcher, the pilot's megaphone, and the police and ambulance radios. A
+firefighter radio could also be created.
 
 ## Em andamento
 
@@ -37,7 +62,8 @@ None yet.
 
 - The wheels have no cancel button. Releasing `A` or `B` with the right stick centred closes the
   wheel without doing anything.
-- The right stick is still free look, except while a wheel is open.
+- The right stick selects the option while a wheel is open, as in the original project. The rest of
+  the time it is still free look.
 - Keyboard, mouse, on-foot and menu controls are unchanged.
 
 Full layout: [Docs/ControllerSupport.md](Docs/ControllerSupport.md).
