@@ -115,10 +115,13 @@ flies.
 - **Branch to send:** [`claude/project-thread-eb0ado`](https://github.com/AKANexus/sim-copter-remake/tree/claude/project-thread-eb0ado)
 
 **Bug.** With the Xbox controller, the yellow selection borders in the menus line up only in full
-screen. In windowed mode they are shifted by the window's position on the desktop.
+screen. In windowed mode they are shifted by the window's position on the desktop. They also vanish
+over light images, such as the hangar's upgrades page.
 
 **Fix.** The border is now placed in window coordinates instead of desktop coordinates. All menus
-share this code. Not compiled yet.
+share this code. The border is also slightly thicker, with a dark edge on both sides.
+
+**Tested so far.** Alignment confirmed in the game. The dark edge is not compiled yet.
 
 **How to test.** Run in a window away from the top-left corner of the screen and move through the
 menus with the controller. The border should stay on the selected item, also after moving the
