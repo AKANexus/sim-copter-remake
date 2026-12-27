@@ -26,7 +26,7 @@ The first two compile in Unreal. Their automation tests have not been run.
 
 ### Vehicle driving
 
-Three bugs that may share one solution: improving or rewriting the vehicle AI. They are listed
+Four bugs that may share one solution: improving or rewriting the vehicle AI. They are listed
 separately so each can be checked on its own.
 
 #### Vehicles skate along the streets
@@ -45,6 +45,14 @@ aligned with the road they were on.
 #### Vehicles get too close to burning vehicles
 
 **Bug.** Vehicles drive up far too close to a vehicle that is on fire.
+
+#### Vehicle drives between houses to avoid a riot
+
+**Bug.** A vehicle left the road and drove between the houses to get around a crowd marked as a
+riot.
+
+**To confirm.** In the screenshot the vehicle is white with a red bar on the roof, so it looks like
+an emergency vehicle. Check whether ordinary traffic does the same.
 
 ### Sun leaks through the hangar roof
 
