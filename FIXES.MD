@@ -78,6 +78,17 @@ camera, so the two uses have to be reconciled.
 slope of the ceiling is lit bright yellow all over, as if the roof cast no shadow on its own inside,
 while the walls and floor stay dark. The other slope is much dimmer, with a blurred black patch.
 
+### Car headlights stay on during the day
+
+**Bug.** Cars drive with their headlights on even in daylight, and the beam is visible in front of
+them. The headlights should come on only at night.
+
+**Severity:** low.
+
+**Checked so far.** `ASimCopterGroundAgent::RefreshHeadlightVisibility` never looks at the time of
+day. The lights are on whenever the vehicle has them and low-power mode is off. What the original
+game did in daylight has not been checked.
+
 ### Black trees and signs
 
 - **Status:** on hold. The draft is not in this fork's `main` and has not been compiled.
