@@ -1085,8 +1085,8 @@ TSharedRef<SWidget> SSimCopterHelicopterDebugPanel::BuildGeneralTabContent()
 						"CockpitStabilizationTip",
 						"Cockpit view only. AMT is how much of the airframe's pitch/roll the eye "
 						"adopts (1 rides the model rigidly, 0 keeps the horizon level); SPD is how "
-						"quickly it catches up. Camera filter only - flight handling and tool aim "
-						"are unaffected."))
+						"quickly it catches up. Camera filter only - flight handling is unaffected, "
+						"and of the tools only the water cannon follows this camera."))
 					+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 					[
 						SNew(SBox).WidthOverride(86.0f)

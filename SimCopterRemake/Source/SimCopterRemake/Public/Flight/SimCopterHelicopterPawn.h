@@ -1395,8 +1395,9 @@ protected:
 	// Cockpit view only. How much of the airframe's pitch/roll the eye adopts: 1 rides the
 	// model rigidly, lower keeps the horizon steadier than the aircraft actually is. Together
 	// with the lerp speed below this is the whole of the "artificial stabilization" - it is a
-	// camera filter, and the flight model, ModelPivot and every tool's aiming frame go on
-	// using the true attitude, so handling and aim never change with it.
+	// camera filter, and the flight model, ModelPivot and the tools' aiming frame go on
+	// using the true attitude, so handling and aim never change with it. The water
+	// cannon is the exception: in Cockpit it is aimed with this camera.
 	UPROPERTY(EditAnywhere, Category = "SimCopter|Camera", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float CockpitAttitudeFollowStrength = 0.75f;
 
@@ -2098,7 +2099,7 @@ private:
 	FVector KeepTopDownEyeAboveGround(const FVector& EyeWorld) const;
 	// How far ahead of ModelPivot the Cockpit camera is mounted.
 	float GetCockpitCameraForwardCm() const;
-	void UpdateCockpitCannonViewModel(const FRotator& MountWorldRotation, const FRotator& CameraWorldRotation);
+	void UpdateCockpitCannonViewModel();
 	void UpdateCameraAnchorFromVisibleBody();
 	void LoadCameraViewDebugOffsets();
 	void SaveCameraViewDebugOffset(ESimCopterCameraMode Mode) const;
@@ -2251,6 +2252,12 @@ private:
 	// Shared launch point for the forward-firing tools. True when it came off the cannon barrel
 	// or the fuselage nose, false when it fell back to the original's pivot-relative point.
 	bool ResolveToolMuzzle(FVector& OutWorld, FVector& OutDirection) const;
+
+	// REMAKE-ONLY. In Cockpit the water cannon turns with the camera; the other tools stay fixed to
+	// the airframe.
+	bool ShouldWaterCannonFollowCamera() const { return CameraMode == ESimCopterCameraMode::Cockpit; }
+	// Where the water jet starts and points in the current view.
+	void ResolveWaterCannonMuzzle(FVector& OutWorld, FVector& OutDirection) const;
 
 	// The fuselage nose in ModelPivot's frame, taken off the built body mesh.
 	FVector NoseMuzzleLocalCm = FVector::ZeroVector;

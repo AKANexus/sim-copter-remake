@@ -71,7 +71,20 @@ bool FSimCopterCameraViewsTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Cockpit stops at the left limit"), Pawn->CameraYawOffsetDeg, -Pawn->CockpitGimbalYawLimitDeg);
 	TestEqual(TEXT("Cockpit stops at the lower limit"), Pawn->CameraPitchOffsetDeg, -Pawn->CockpitGimbalPitchLimitDeg);
 
+	// The gimbal is still turned to its lower left limit here.
+	FVector Muzzle, CannonDirection, ToolDirection;
+	Pawn->ResolveWaterCannonMuzzle(Muzzle, CannonDirection);
+	Pawn->ResolveToolMuzzle(Muzzle, ToolDirection);
+	TestTrue(TEXT("The water cannon points where the Cockpit camera looks"),
+		CannonDirection.Equals(Pawn->CameraBoom->GetForwardVector(), 0.001));
+	TestTrue(TEXT("The other tools stay on the airframe"),
+		ToolDirection.Equals(Pawn->ModelPivot->GetForwardVector(), 0.001));
+
 	Pawn->CycleCameraMode();
+	Pawn->UpdateCamera(0.05f);
+	Pawn->ResolveWaterCannonMuzzle(Muzzle, CannonDirection);
+	TestTrue(TEXT("Outside Cockpit the cannon is back on the airframe"),
+		CannonDirection.Equals(Pawn->ModelPivot->GetForwardVector(), 0.001));
 	TestTrue(TEXT("The fourth press is back in Chase"), Pawn->GetCameraMode() == EView::Chase);
 
 	World->DestroyWorld(false);

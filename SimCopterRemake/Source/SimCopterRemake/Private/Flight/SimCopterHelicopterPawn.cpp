@@ -659,11 +659,9 @@ ASimCopterHelicopterPawn::ASimCopterHelicopterPawn()
 	HeliCannonMeshComponent->SetCanEverAffectNavigation(false);
 	HeliCannonMeshComponent->SetVisibility(false);
 
-	// Cockpit view model: the same CANNON geometry, camera-parented for an exact positional
-	// lock. Its rotation is absolute because user look pitch must sweep past the cannon rather
-	// than tilt the aircraft-mounted barrel.
+	// Cockpit view model: the same CANNON geometry, camera-parented for an exact lock, because
+	// the cannon turns with the Cockpit camera.
 	CockpitCannonMeshComponent = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("CockpitCannon"));
-	CockpitCannonMeshComponent->SetUsingAbsoluteRotation(true);
 	CockpitCannonMeshComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	CockpitCannonMeshComponent->SetCanEverAffectNavigation(false);
 	CockpitCannonMeshComponent->SetCastShadow(false);
@@ -3821,7 +3819,14 @@ void ASimCopterHelicopterPawn::UpdateCrosshairWorldLocation()
 		// Used for the cockpit view on all helicopters, and also for Chase on the Apache.
 		FVector Muzzle = FVector::ZeroVector;
 		FVector Direction = FVector::ForwardVector;
-		ResolveToolMuzzle(Muzzle, Direction);
+		if (GetActiveTool() == ESimCopterHelicopterTool::WaterCannon)
+		{
+			ResolveWaterCannonMuzzle(Muzzle, Direction);
+		}
+		else
+		{
+			ResolveToolMuzzle(Muzzle, Direction);
+		}
 		AimPoint = Muzzle + Direction * OffsetCm;
 	}
 
@@ -5750,6 +5755,27 @@ bool ASimCopterHelicopterPawn::ResolveToolMuzzle(FVector& OutWorld, FVector& Out
 	OutWorld = (ModelPivot != nullptr ? ModelPivot->GetComponentLocation() : GetActorLocation()) +
 		GetActorUpVector() * (3.0f * OriginalUnitToCm);
 	return false;
+}
+
+void ASimCopterHelicopterPawn::ResolveWaterCannonMuzzle(FVector& OutWorld, FVector& OutDirection) const
+{
+	if (!ShouldWaterCannonFollowCamera() || CameraBoom == nullptr)
+	{
+		ResolveToolMuzzle(OutWorld, OutDirection);
+		return;
+	}
+
+	// Read the eye from the boom: the camera component only catches up when the boom itself ticks,
+	// so taking it from there would make the crosshair trail the view by a frame.
+	const FQuat ViewRotation = CameraBoom->GetComponentQuat();
+	const FVector EyeWorld = CameraBoom->GetComponentLocation() +
+		ViewRotation.RotateVector(
+			CameraBoom->SocketOffset - FVector(CameraBoom->TargetArmLength, 0.0f, 0.0f));
+	const FVector MuzzleInViewCm = bUsingOriginalCannonMesh && bHasCannonBarrelTip
+		? CockpitCannonViewModelOffsetCm + CannonBarrelTipLocalCm
+		: FVector(CockpitMuzzleLeadCm, 0.0f, 0.0f);
+	OutWorld = EyeWorld + ViewRotation.RotateVector(MuzzleInViewCm);
+	OutDirection = ViewRotation.GetForwardVector();
 }
 
 // SCHOOK: TearGasLaunch 0x00484d20
@@ -8402,11 +8428,15 @@ void ASimCopterHelicopterPawn::EmitWaterCannonFrame()
 	// SCHOOK: WaterCannonEmitter 0x00484d20
 	FVector SpawnWorld = FVector::ZeroVector;
 	FVector Direction = FVector::ForwardVector;
-	ResolveToolMuzzle(SpawnWorld, Direction);
-	const float ForwardSpeedOriginal =
-		SimCopterFixed::ToFloat(FlightModel.ForwardSpeed);
-	const float EmissionSpeedCmPerSec =
-		(ForwardSpeedOriginal + RopeTuning.CannonForce) * OriginalUnitToCm;
+	ResolveWaterCannonMuzzle(SpawnWorld, Direction);
+	// The original has one axis for both: (heli[0x4e] + CannonForce) along the body's forward. They
+	// are separate here because the cannon can point away from the way the helicopter is flying.
+	FVector AirframeMuzzle = FVector::ZeroVector;
+	FVector AirframeForward = FVector::ForwardVector;
+	ResolveToolMuzzle(AirframeMuzzle, AirframeForward);
+	const FVector EmissionVelocityCmPerSec =
+		(AirframeForward * SimCopterFixed::ToFloat(FlightModel.ForwardSpeed) +
+			Direction * RopeTuning.CannonForce) * OriginalUnitToCm;
 
 	BucketWaterPounds = SimCopterWaterGameplay::DumpBucketFrame(
 		BucketWaterPounds,
@@ -8414,7 +8444,7 @@ void ASimCopterHelicopterPawn::EmitWaterCannonFrame()
 	WaterFXComponent->SpawnEffect(
 		ESimCopterEffectType::Spray,
 		SpawnWorld,
-		Direction * EmissionSpeedCmPerSec);
+		EmissionVelocityCmPerSec);
 }
 
 // SCHOOK: ApacheMachineGunEmitter 0x00485f50 action 0x10
@@ -9618,15 +9648,10 @@ void ASimCopterHelicopterPawn::UpdateCamera(float DeltaSeconds)
 		CameraWorldRotation.UnrotateVector(PulledInTranslation);
 	CameraBoom->SetWorldRotation(CameraWorldRotation);
 
-	// BaselineCameraWorldRotation contains the same damped cockpit attitude as the camera but
-	// precedes the gimbal's own yaw and pitch. The cannon therefore follows aircraft stabilization
-	// while the player's look sweeps the view past it.
-	UpdateCockpitCannonViewModel(BaselineCameraWorldRotation, CameraWorldRotation);
+	UpdateCockpitCannonViewModel();
 }
 
-void ASimCopterHelicopterPawn::UpdateCockpitCannonViewModel(
-	const FRotator& MountWorldRotation,
-	const FRotator& CameraWorldRotation)
+void ASimCopterHelicopterPawn::UpdateCockpitCannonViewModel()
 {
 	if (CockpitCannonMeshComponent == nullptr)
 	{
@@ -9645,16 +9670,9 @@ void ASimCopterHelicopterPawn::UpdateCockpitCannonViewModel(
 		return;
 	}
 
-	// The offset is fixed to the airframe, so turning the gimbal leaves the cannon where it is.
-	// It is still applied in camera space, so spring-arm/component tick order cannot create drift.
-	CockpitCannonMeshComponent->SetRelativeLocation(
-		CameraWorldRotation.UnrotateVector(
-			MountWorldRotation.RotateVector(CockpitCannonViewModelOffsetCm)));
-
-	// Absolute rotation follows the stabilized cockpit mount rather than reconstructing a
-	// pitchless rotator from final camera Euler angles. That removes only the gimbal's look,
-	// retaining the camera's damped airframe pitch and roll without cross-axis coupling.
-	CockpitCannonMeshComponent->SetWorldRotation(MountWorldRotation);
+	// A child of the camera, so a fixed offset keeps it in the same place on screen.
+	// ResolveWaterCannonMuzzle uses the same offset to start the jet at this barrel's tip.
+	CockpitCannonMeshComponent->SetRelativeLocation(CockpitCannonViewModelOffsetCm);
 }
 
 float ASimCopterHelicopterPawn::ResolveCameraGroundLift(

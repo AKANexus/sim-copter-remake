@@ -32,6 +32,10 @@ Chase, Top down, Cockpit. The order and both gimbals are remake choices.
   camera sits ahead of the cable, so any other depth marks a different spot.
 - **Cockpit** is ahead of the nose, in front of the real muzzle. `ResolveToolMuzzle` moves the start
   of a shot forward along the firing line in that view, or spray and tracers cross the lens.
+- **The water cannon turns with the Cockpit camera**, barrel, jet and crosshair
+  (`ResolveWaterCannonMuzzle`). The original fires it along the body's forward axis. Tear gas and the
+  Apache weapons still do that, so the crosshair moves with the camera only when the cannon is the
+  selected tool. The helicopter's own speed is added along the airframe, not along the barrel.
 - Limits are `CockpitGimbalYawLimitDeg` and `CockpitGimbalPitchLimitDeg` on the pawn.
 - **The spotlight follows the camera through `ShouldSpotlightFollowCamera`.** The aim is the point in
   the middle of the screen, traced from the camera, so it is right from a boom view too. The pilot's
