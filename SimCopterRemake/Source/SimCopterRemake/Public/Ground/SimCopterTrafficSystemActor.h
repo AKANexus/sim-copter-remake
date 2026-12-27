@@ -858,6 +858,11 @@ public:
 	// the original.
 	bool ClearEmergencyDispatch(SimCopterDispatch::EService Service, const FIntPoint& SpotlightTile);
 
+	// Remake controller action: send the unit closest to the spotlight back to its station, whatever
+	// its service. Same reach as ClearEmergencyDispatch, but another service never blocks it, and
+	// units already on their way back are skipped so repeating it reaches the next one.
+	bool RecallNearestEmergencyDispatch(const FIntPoint& SpotlightTile);
+
 	// Remake dispatch-panel action: immediately despawn every active response/chase unit and
 	// return every claimed station slot. The original Shift+F spotlight-local path above remains
 	// available to the keyboard commands.

@@ -1080,7 +1080,7 @@ void ASimCopterHelicopterPawn::SetupPlayerInputComponent(UInputComponent* Player
 	PlayerInputComponent->BindKey(EKeys::Gamepad_RightThumbstick, IE_Released, this, &ASimCopterHelicopterPawn::ControllerModifierReleased);
 
 	PlayerInputComponent->BindKey(EKeys::Gamepad_FaceButton_Bottom, IE_Pressed, this, &ASimCopterHelicopterPawn::ControllerPrimaryPressed);
-	PlayerInputComponent->BindKey(EKeys::Gamepad_FaceButton_Left, IE_Pressed, this, &ASimCopterHelicopterPawn::ControllerPassengerPressed);
+	PlayerInputComponent->BindKey(EKeys::Gamepad_FaceButton_Left, IE_Pressed, this, &ASimCopterHelicopterPawn::ControllerUsePressed);
 	PlayerInputComponent->BindKey(EKeys::Gamepad_FaceButton_Left, IE_Released, this, &ASimCopterHelicopterPawn::StopPrimaryToolUse);
 	PlayerInputComponent->BindKey(EKeys::Gamepad_FaceButton_Right, IE_Pressed, this, &ASimCopterHelicopterPawn::ControllerCancelPressed);
 	PlayerInputComponent->BindKey(EKeys::Gamepad_FaceButton_Top, IE_Pressed, this, &ASimCopterHelicopterPawn::ControllerEnterExitPressed);
@@ -4317,6 +4317,7 @@ void ASimCopterHelicopterPawn::OpenControllerDispatchWheel()
 	CloseControllerMode();
 	ControllerMode = ESimCopterControllerMode::DispatchWheel;
 	ControllerRadialIndex = INDEX_NONE;
+	bControllerLeftStickSelects = false; // Coming back from another wheel is a new role too.
 	UpdateControllerLeftStickRole();
 	RefreshControllerOverlayRadials();
 	RefreshDashboardSeats();
@@ -4349,6 +4350,7 @@ void ASimCopterHelicopterPawn::OpenControllerToolWheel()
 	CloseControllerMode();
 	RebuildControllerToolWheel();
 	ControllerMode = ESimCopterControllerMode::ToolWheel;
+	bControllerLeftStickSelects = false; // The direction that pointed at a service picks no tool.
 	UpdateControllerLeftStickRole();
 	RefreshControllerOverlayRadials();
 	RefreshDashboardSeats();
@@ -4362,12 +4364,15 @@ void ASimCopterHelicopterPawn::CommitControllerToolWheel()
 	}
 
 	UpdateControllerRadialSelection();
-	if (ControllerToolWheelTools.IsValidIndex(ControllerRadialIndex))
+	if (!ControllerToolWheelTools.IsValidIndex(ControllerRadialIndex))
 	{
-		SetSelectedTool(ControllerToolWheelTools[ControllerRadialIndex]);
+		// The central Cancel is the same as B: back to dispatch with the tool unchanged.
+		OpenControllerDispatchWheel();
+		return;
 	}
+	SetSelectedTool(ControllerToolWheelTools[ControllerRadialIndex]);
 	if (ControllerOverlayPanel.IsValid())
-		ControllerOverlayPanel->ReleaseRadial(false, ControllerToolWheelTools.IsValidIndex(ControllerRadialIndex) ? ControllerRadialIndex : INDEX_NONE);
+		ControllerOverlayPanel->ReleaseRadial(false, ControllerRadialIndex);
 	ControllerMode = ESimCopterControllerMode::None;
 	RefreshDashboardSeats();
 }
@@ -4386,26 +4391,20 @@ void ASimCopterHelicopterPawn::ControllerPrimaryPressed()
 {
 	switch (ControllerMode)
 	{
-	case ESimCopterControllerMode::ToolWheel:
-		// One press opens the wheel and the next one selects.
-		CommitControllerToolWheel();
+	case ESimCopterControllerMode::None:
+		OpenControllerDispatchWheel();
 		break;
 	case ESimCopterControllerMode::DispatchWheel:
-		// Only the button that opened a wheel selects in it.
+		CommitControllerDispatchWheel();
 		break;
-	case ESimCopterControllerMode::PassengerSelect:
-		if (MissionPassengerSlots.IsValidIndex(ControllerPassengerSlot))
-		{
-			ControllerPassengerConfirmChoice = 0;
-			ControllerMode = ESimCopterControllerMode::PassengerConfirm;
-			RefreshDashboardSeats();
-		}
+	case ESimCopterControllerMode::ToolWheel:
+		CommitControllerToolWheel();
 		break;
 	case ESimCopterControllerMode::PassengerConfirm:
 		ConfirmControllerPassengerAction();
 		break;
 	default:
-		OpenControllerToolWheel();
+		// Passenger selection acts on Y, so a stray A never drops anyone.
 		break;
 	}
 }
@@ -4430,70 +4429,69 @@ void ASimCopterHelicopterPawn::ControllerSlideRightReleased()
 	bControllerSlideRightHeld = false;
 }
 
-void ASimCopterHelicopterPawn::ControllerPassengerPressed()
+void ASimCopterHelicopterPawn::ControllerUsePressed()
 {
-	if (ControllerMode == ESimCopterControllerMode::None && bControllerModifierHeld)
-	{
-		ToggleSearchLight();
-		return;
-	}
-
 	if (ControllerMode == ESimCopterControllerMode::DispatchWheel)
 	{
-		return;
-	}
-	if (ControllerMode == ESimCopterControllerMode::ToolWheel)
-	{
+		RecallDispatchAtSpotlight();
 		CloseControllerMode();
-		NormalizeControllerPassengerSelection();
-		ControllerMode = ESimCopterControllerMode::PassengerSelect;
 		RefreshDashboardSeats();
-		return;
 	}
-	if (ControllerMode == ESimCopterControllerMode::PassengerSelect ||
-		ControllerMode == ESimCopterControllerMode::PassengerConfirm)
+	else if (ControllerMode == ESimCopterControllerMode::None)
 	{
-		ControllerMode = ESimCopterControllerMode::None;
-		RefreshDashboardSeats();
-		return;
+		if (bControllerModifierHeld)
+		{
+			ToggleSearchLight();
+		}
+		else
+		{
+			StartPrimaryToolUse();
+		}
 	}
+}
 
-	StartPrimaryToolUse();
+void ASimCopterHelicopterPawn::OpenControllerPassengers()
+{
+	CloseControllerMode();
+	NormalizeControllerPassengerSelection();
+	ControllerMode = ESimCopterControllerMode::PassengerSelect;
+	RefreshDashboardSeats();
 }
 
 void ASimCopterHelicopterPawn::ControllerCancelPressed()
 {
+	// B always backs out one level; outside the menu it does nothing.
 	switch (ControllerMode)
 	{
 	case ESimCopterControllerMode::DispatchWheel:
-		CommitControllerDispatchWheel();
+		CloseControllerMode();
+		RefreshDashboardSeats();
 		break;
 	case ESimCopterControllerMode::ToolWheel:
-		// Cancel is the centre of the wheel, not another button.
+	case ESimCopterControllerMode::PassengerSelect:
+		OpenControllerDispatchWheel();
 		break;
 	case ESimCopterControllerMode::PassengerConfirm:
 		ControllerMode = ESimCopterControllerMode::PassengerSelect;
 		RefreshDashboardSeats();
 		break;
-	case ESimCopterControllerMode::PassengerSelect:
-		ControllerMode = ESimCopterControllerMode::None;
-		RefreshDashboardSeats();
-		break;
 	default:
-		OpenControllerDispatchWheel();
 		break;
 	}
 }
 
 void ASimCopterHelicopterPawn::ControllerEnterExitPressed()
 {
-	if (ControllerMode == ESimCopterControllerMode::DispatchWheel)
+	if (ControllerMode == ESimCopterControllerMode::PassengerSelect)
 	{
-		ClearAllDispatchVehicles();
-		CloseControllerMode();
-		return;
+		if (MissionPassengerSlots.IsValidIndex(ControllerPassengerSlot))
+		{
+			ControllerPassengerConfirmChoice = 0;
+			ControllerMode = ESimCopterControllerMode::PassengerConfirm;
+			RefreshDashboardSeats();
+		}
 	}
-	if (ControllerMode == ESimCopterControllerMode::None)
+	else if (ControllerMode == ESimCopterControllerMode::None)
 	{
 		Interact();
 	}
@@ -4538,7 +4536,11 @@ void ASimCopterHelicopterPawn::ControllerDPadDownReleased()
 void ASimCopterHelicopterPawn::ControllerDPadLeftPressed()
 {
 	bControllerDPadLeftHeld = true;
-	if (ControllerMode == ESimCopterControllerMode::PassengerSelect)
+	if (ControllerMode == ESimCopterControllerMode::DispatchWheel)
+	{
+		OpenControllerPassengers();
+	}
+	else if (ControllerMode == ESimCopterControllerMode::PassengerSelect)
 	{
 		StepControllerPassengerSelection(-1);
 	}
@@ -4563,7 +4565,11 @@ void ASimCopterHelicopterPawn::ControllerDPadLeftReleased()
 void ASimCopterHelicopterPawn::ControllerDPadRightPressed()
 {
 	bControllerDPadRightHeld = true;
-	if (ControllerMode == ESimCopterControllerMode::PassengerSelect)
+	if (ControllerMode == ESimCopterControllerMode::DispatchWheel)
+	{
+		OpenControllerToolWheel();
+	}
+	else if (ControllerMode == ESimCopterControllerMode::PassengerSelect)
 	{
 		StepControllerPassengerSelection(1);
 	}
@@ -5276,6 +5282,27 @@ void ASimCopterHelicopterPawn::RequestDispatch(int32 ServiceIndex, bool bChaseSp
 		break;
 	}
 
+	UE_LOG(LogSimCopterHelicopterPawn, Display, TEXT("Dispatch: %s"), *LastDispatchStatus);
+}
+
+void ASimCopterHelicopterPawn::RecallDispatchAtSpotlight()
+{
+	ASimCopterTrafficSystemActor* TrafficSystem = Cast<ASimCopterTrafficSystemActor>(
+		UGameplayStatics::GetActorOfClass(GetWorld(), ASimCopterTrafficSystemActor::StaticClass()));
+	if (TrafficSystem == nullptr)
+	{
+		LastDispatchStatus = TEXT("No traffic system in this map - dispatch unavailable.");
+	}
+	else if (!SpotlightTarget.HasTile())
+	{
+		LastDispatchStatus = TEXT("Spotlight has no ground target.");
+	}
+	else
+	{
+		LastDispatchStatus = TrafficSystem->RecallNearestEmergencyDispatch(SpotlightTarget.Tile)
+			? TEXT("Dispatch vehicle at the spotlight recalled.")
+			: TEXT("No dispatch vehicle at the spotlight to recall.");
+	}
 	UE_LOG(LogSimCopterHelicopterPawn, Display, TEXT("Dispatch: %s"), *LastDispatchStatus);
 }
 

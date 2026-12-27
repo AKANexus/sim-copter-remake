@@ -3947,6 +3947,40 @@ bool ASimCopterTrafficSystemActor::ClearEmergencyDispatch(SimCopterDispatch::ESe
 	return false;
 }
 
+bool ASimCopterTrafficSystemActor::RecallNearestEmergencyDispatch(const FIntPoint& SpotlightTile)
+{
+	FSimCopterDispatchVehicle* Nearest = nullptr;
+	int32 NearestDistanceSquared = MAX_int32;
+	for (int32 ServiceIndex = 0; ServiceIndex < DispatchServiceCount; ++ServiceIndex)
+	{
+		for (FSimCopterDispatchVehicle& Vehicle : DispatchVehicles[ServiceIndex])
+		{
+			FIntPoint VehicleTile;
+			if (Vehicle.State == ESimCopterDispatchVehicleState::Empty ||
+				Vehicle.State == ESimCopterDispatchVehicleState::Idle ||
+				Vehicle.State == ESimCopterDispatchVehicleState::Returning ||
+				!TryGetDispatchVehicleTile(Vehicle, VehicleTile))
+			{
+				continue;
+			}
+			const FIntPoint Offset = VehicleTile - SpotlightTile;
+			const int32 DistanceSquared = Offset.X * Offset.X + Offset.Y * Offset.Y;
+			if (FMath::Max(FMath::Abs(Offset.X), FMath::Abs(Offset.Y)) <= SimCopterDispatch::ClearDispatchRadius &&
+				DistanceSquared < NearestDistanceSquared)
+			{
+				Nearest = &Vehicle;
+				NearestDistanceSquared = DistanceSquared;
+			}
+		}
+	}
+	if (Nearest == nullptr)
+	{
+		return false;
+	}
+	RecallDispatchVehicle(*Nearest);
+	return true;
+}
+
 int32 ASimCopterTrafficSystemActor::ClearAllEmergencyDispatches()
 {
 	int32 Cleared = 0;

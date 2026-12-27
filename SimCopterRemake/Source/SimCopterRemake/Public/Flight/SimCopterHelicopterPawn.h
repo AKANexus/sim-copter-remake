@@ -815,6 +815,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "SimCopter|Dispatch")
 	void ClearAllDispatchVehicles();
 
+	// Controller menu action: recall the closest dispatched unit of any service at the spotlight.
+	void RecallDispatchAtSpotlight();
+
 	// Last dispatch outcome as a HUD/debug line ("Fire Truck dispatched", "no unit
 	// available", ...). Mirrors which of the four voice clips the original would play.
 	FString GetLastDispatchStatus() const { return LastDispatchStatus; }
@@ -1827,14 +1830,15 @@ private:
 	void Interact();
 	void ToggleGamePause();
 
-	// Controller context actions. Holding A/B opens the tool/dispatch wheel, which owns the right
-	// stick and commits its highlight on release; R3 is the slide/spotlight modifier; passenger mode owns
-	// X/A/B and D-pad left/right. LB/RB slide in every context.
+	// Controller context actions. A opens the menu on its dispatch wheel; D-pad left/right goes from
+	// there to passengers or tools. A selects, B backs out one level, and an open wheel owns the
+	// left stick. R3 is the slide/spotlight modifier. LB/RB slide in every context.
 	void OpenControllerDispatchWheel();
 	void CommitControllerDispatchWheel();
 	void DispatchControllerSelection();
 	void OpenControllerToolWheel();
 	void CommitControllerToolWheel();
+	void OpenControllerPassengers();
 	void ControllerModifierPressed();
 	void ControllerModifierReleased();
 
@@ -1843,7 +1847,7 @@ private:
 	void ControllerSlideLeftReleased();
 	void ControllerSlideRightPressed();
 	void ControllerSlideRightReleased();
-	void ControllerPassengerPressed();
+	void ControllerUsePressed();
 	void ControllerCancelPressed();
 	void ControllerEnterExitPressed();
 	void ControllerBackPressed();

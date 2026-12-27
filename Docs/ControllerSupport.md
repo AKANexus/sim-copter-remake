@@ -12,8 +12,9 @@ the existing keyboard and mouse controls.
 | Right stick | Free look: pan/orbit the camera like holding the right mouse button, also while a radial is open |
 | `RT` / `LT` | Climb / descend; on the ground these also hold engine start / shutdown |
 | `LB` / `RB` | Slide left / right, equivalent to `Q` / `E` |
-| `A` | Open the tool radial; press again to select |
-| `B` | Open the dispatch radial; press again to select |
+| `A` | Open the menu, starting on the dispatch radial |
+| `X` | Use the equipped tool |
+| D-pad | Work the equipped tool, see below |
 | `Y` | Exit the helicopter when it is safely landed |
 | View / Back | Cycle camera view |
 | Menu / Start | Pause or resume |
@@ -24,47 +25,57 @@ the existing keyboard and mouse controls.
 Camera zoom and framing height in the helicopter are keyboard and mouse only for now. The
 controller has free look and view cycling.
 
-## Dispatch radial
+## Menu: dispatch
 
-Press `B` to open the dispatch radial, point at Fire Truck, Police, Ambulance, or Police (Chase) with the left
-stick, and press `B` again to send it.
-
-| Control while the radial is open | Action |
-| --- | --- |
-| `Y` | Recall every active dispatch and chase vehicle, then close |
-| `B` | Dispatch the highlighted service; with the stick centred, Cancel closes without dispatching |
-
-The spotlight determines the dispatch and chase tile. Recall All is immediate and does not require
-a valid spotlight target; the original Shift+F2-F5 bindings retain their selected-service,
-spotlight-local release behavior.
-
-## Tool radial and use
-
-Press `A` to open the tool radial, point with the left stick, and press `A` again to equip the
-highlighted installed tool. With the stick centred, Cancel closes the radial and keeps the current tool.
+`A` opens the menu on the dispatch radial. Point at Fire Truck, Police, Ambulance, or Police (Chase) with
+the left stick.
 
 | Control | Action |
 | --- | --- |
-| `X` | Activate the equipped tool; held tools remain active until `X` is released |
-| `A`, then `X` | Open passenger selection |
-| D-pad up/down with bucket selected | Raise/lower the bucket |
-| D-pad up/down with rescue harness selected | Raise/lower the harness |
-| D-pad left/right with megaphone selected | Select the previous/next message |
+| `A` | Dispatch the highlighted service and close. With the stick centred, Cancel just closes |
+| `X` | Recall the dispatched vehicle closest to the spotlight, of any service, and close |
+| D-pad left | Go to passengers |
+| D-pad right | Go to tools |
+| `B` | Close the menu |
 
-The radial only contains tools installed on and available to the current helicopter.
+The spotlight determines the dispatch and chase tile, and `X` reaches two tiles around it. The recalled
+vehicle drives back to its station; vehicles already returning are skipped. The controller has no recall-all;
+the button on the dispatch card still does it. The original Shift+F2-F5 bindings retain their
+selected-service, spotlight-local release behavior.
 
-## Passengers
+## Menu: tools
 
-Press `A` to open the tool radial, then `X` to enter passenger-selection mode. The selected seat is highlighted on the dashboard.
+Point with the left stick. The radial only contains tools installed on and available to the current helicopter.
 
-| Control in passenger-selection mode | Action |
+| Control | Action |
+| --- | --- |
+| `A` | Equip the highlighted tool and close. With the stick centred, Cancel goes back to dispatch |
+| `B` | Back to dispatch, keeping the current tool |
+
+## Menu: passengers
+
+The selected seat is highlighted on the dashboard.
+
+| Control | Action |
 | --- | --- |
 | D-pad left/right | Select a passenger |
-| `A` | Open the Drop / Cancel confirmation |
-| D-pad left/up or right/down | Select Drop or Cancel |
-| `A` | Confirm the highlighted choice |
-| `B` | Back out one level; press again to leave passenger mode |
-| `X` | Leave passenger mode immediately |
+| `Y` | Open the Drop / Cancel confirmation for the selected passenger |
+| `B` | Back to dispatch |
+
+In the confirmation, D-pad left/right switches between Drop and Cancel (up is Drop, down is Cancel), `A`
+confirms and `B` goes back to the passengers.
+
+## Using the equipped tool
+
+| Tool | `X` | D-pad |
+| --- | --- | --- |
+| Water bucket | Hold to dump water | Up/down raises/lowers the bucket |
+| Water cannon | Hold to spray | |
+| Megaphone | Broadcast the message | Left/right selects the previous/next message |
+| Tear gas | Fire a canister | |
+| Rescue harness | Lower or stow it fully | Up/down raises/lowers the harness |
+| Apache machine gun | Hold to fire | |
+| Apache missile | Fire a missile | |
 
 ## On foot
 
@@ -113,12 +124,10 @@ were offset twice because slots default to centre alignment, so the visible labe
 were displaced from their selection directions.
 
 Police (Chase) is a separate fourth segment, using the police service in spotlight-chase mode.
-One press opens a wheel and a second press of the same button selects. The centre of the wheel is Cancel,
-highlighted whenever the stick is centred, and selecting it does nothing. The wheel fades out over
+The centre of each wheel is Cancel, highlighted whenever the stick is centred. The wheel fades out over
 0.25 seconds; the activated segment turns gold and fades over 0.75 seconds. Actions take effect
-immediately, and the fading wheel never captures input. Y recalls all and
-closes the wheel. A and B do nothing inside the other button's wheel. A and B retain select/confirm and back/cancel in
-the passenger menu. Triggers and LB/RB remain available for altitude and sliding while using wheels.
+immediately, and the fading wheel never captures input. `B` backs out one level at a
+time and does nothing outside the menu. Triggers and LB/RB remain available for altitude and sliding while using wheels.
 The helicopter ignores the left stick while a wheel is open, as if it were centred. The direction the stick
 already holds when a wheel opens or closes keeps its old role until the stick centres, turns to another direction
 or is pushed clearly further: flying forward highlights nothing, and choosing a segment does not jerk the aircraft. On foot, A remains jump.

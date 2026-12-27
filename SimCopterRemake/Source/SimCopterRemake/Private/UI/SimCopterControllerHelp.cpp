@@ -25,17 +25,19 @@ TArray<FPrompt> BuildPrompts(const FState& State)
 			break;
 		case EContext::ToolWheel:
 			Add(TEXT("ls"), TEXT("Select tool"));
-			Add(TEXT("a"), TEXT("Equip (centre: cancel)"));
-			if (State.bHasPassengers) Add(TEXT("x"), TEXT("Select passenger"));
+			Add(TEXT("a"), TEXT("Equip"));
+			Add(TEXT("b"), TEXT("Back"));
 			break;
 		case EContext::DispatchWheel:
 			Add(TEXT("ls"), TEXT("Select service"));
-			Add(TEXT("b"), TEXT("Dispatch (centre: cancel)"));
-			Add(TEXT("y"), TEXT("Recall all"));
+			Add(TEXT("a"), TEXT("Dispatch"));
+			Add(TEXT("x"), TEXT("Recall unit at spotlight"));
+			Add(TEXT("horizontal"), TEXT("Passengers / tools"));
+			Add(TEXT("b"), TEXT("Close"));
 			break;
 		case EContext::Passengers:
 			Add(TEXT("horizontal"), TEXT("Select passenger"));
-			if (State.bHasPassengers) Add(TEXT("a"), TEXT("Choose drop action"));
+			if (State.bHasPassengers) Add(TEXT("y"), TEXT("Drop passenger"));
 			Add(TEXT("b"), TEXT("Back"));
 			break;
 		case EContext::ConfirmPassenger:
@@ -54,9 +56,8 @@ TArray<FPrompt> BuildPrompts(const FState& State)
 				Add(TEXT("x"), State.bMegaphone ? FString(TEXT("Broadcast: ")) + State.Message : State.ToolAction);
 				if (State.bMegaphone) Add(TEXT("horizontal"), TEXT("Change message"));
 				else if (State.bRope) Add(TEXT("vertical"), TEXT("Raise / lower"));
-				Add(TEXT("a"), TEXT("Change tool"));
 			}
-			Add(TEXT("b"), TEXT("Dispatch"));
+			Add(TEXT("a"), TEXT("Menu"));
 			Add(TEXT("lb"), TEXT("Slide left"));
 			Add(TEXT("rb"), TEXT("Slide right"));
 			if (State.bCanExit) Add(TEXT("y"), TEXT("Exit helicopter"));

@@ -46,8 +46,8 @@ bool FSimCopterHelpContextsTest::RunTest(const FString&)
 	auto Rows = BuildPrompts(State);
 	TestEqual(TEXT("Megaphone broadcast displays the actual message"), Rows[0].Label, FString(TEXT("Broadcast: Evacuate")));
 	TestEqual(TEXT("Message changes use the horizontal D-pad icon"), Rows[1].Icon, FString(TEXT("horizontal")));
-	for (const TCHAR* Icon : {TEXT("a"), TEXT("b"), TEXT("lb"), TEXT("rb")})
-		TestTrue(TEXT("Flight help shows both wheels and both slides"), Rows.ContainsByPredicate([Icon](const FPrompt& Row) { return Row.Icon == Icon; }));
+	for (const TCHAR* Icon : {TEXT("a"), TEXT("lb"), TEXT("rb")})
+		TestTrue(TEXT("Flight help shows the menu and both slides"), Rows.ContainsByPredicate([Icon](const FPrompt& Row) { return Row.Icon == Icon; }));
 	TestFalse(TEXT("Airborne help omits exit"), Rows.ContainsByPredicate([](const FPrompt& Row) { return Row.Icon == TEXT("y"); }));
 	State.bCanExit = true;
 	Rows = BuildPrompts(State);
@@ -56,7 +56,7 @@ bool FSimCopterHelpContextsTest::RunTest(const FString&)
 	State.Context = EContext::DispatchWheel;
 	Rows = BuildPrompts(State);
 	TestEqual(TEXT("Wheel help shows the left stick selecting"), Rows[0].Icon, FString(TEXT("ls")));
-	TestFalse(TEXT("Dispatch does not show unrelated broadcast controls"), Rows.ContainsByPredicate([](const FPrompt& Row) { return Row.Icon == TEXT("x"); }));
+	TestFalse(TEXT("Dispatch does not show unrelated broadcast controls"), Rows.ContainsByPredicate([](const FPrompt& Row) { return Row.Label.Contains(TEXT("Broadcast")); }));
 	State.Context = EContext::Modifier;
 	Rows = BuildPrompts(State);
 	TestFalse(TEXT("Modifier help has no D-pad spotlight aim"), Rows.ContainsByPredicate([](const FPrompt& Row) { return Row.Icon.Contains(TEXT("dpad")) || Row.Icon == TEXT("vertical"); }));
