@@ -46,6 +46,8 @@ bool FSimCopterHelpContextsTest::RunTest(const FString&)
 	auto Rows = BuildPrompts(State);
 	TestEqual(TEXT("Megaphone broadcast displays the actual message"), Rows[0].Label, FString(TEXT("Broadcast: Evacuate")));
 	TestEqual(TEXT("Message changes use the horizontal D-pad icon"), Rows[1].Icon, FString(TEXT("horizontal")));
+	for (const TCHAR* Icon : {TEXT("a"), TEXT("b"), TEXT("lb"), TEXT("rb")})
+		TestTrue(TEXT("Flight help shows both wheels and both slides"), Rows.ContainsByPredicate([Icon](const FPrompt& Row) { return Row.Icon == Icon; }));
 	TestFalse(TEXT("Airborne help omits exit"), Rows.ContainsByPredicate([](const FPrompt& Row) { return Row.Icon == TEXT("y"); }));
 	State.bCanExit = true;
 	Rows = BuildPrompts(State);

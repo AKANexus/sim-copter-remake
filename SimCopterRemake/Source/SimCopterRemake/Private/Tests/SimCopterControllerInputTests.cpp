@@ -44,11 +44,12 @@ bool FSimCopterControllerFlightRoutingTest::RunTest(const FString& Parameters)
 		0.0f, 0.0f, 0.0f, false, 1.0f, 1.0f);
 	TestEqual(TEXT("LT and RT together cancel vertical flight"), Opposed.CollectiveCommand, 0);
 
-	TestEqual(TEXT("A climbs without a trigger"), ResolveFlightRouting(0, 0, 0, false, 0, 0, true, false).CollectiveCommand, 1);
-	TestEqual(TEXT("B descends without a trigger"), ResolveFlightRouting(0, 0, 0, false, 0, 0, false, true).CollectiveCommand, -1);
-	TestEqual(TEXT("A plus LT cancels"), ResolveFlightRouting(0, 0, 0, false, 1, 0, true, false).CollectiveCommand, 0);
-	TestEqual(TEXT("RT plus B cancels"), ResolveFlightRouting(0, 0, 0, false, 0, 1, false, true).CollectiveCommand, 0);
-	TestEqual(TEXT("A and RT do not double collective"), ResolveFlightRouting(0, 0, 0, false, 0, 1, true, false).CollectiveCommand, 1);
+	const FFlightRouting Left = ResolveFlightRouting(0, 0, 0, false, 0, 0, true, false);
+	TestEqual(TEXT("LB slides left"), Left.SlideCommand, -1);
+	TestEqual(TEXT("LB does not touch the collective"), Left.CollectiveCommand, 0);
+	TestEqual(TEXT("RB slides right"), ResolveFlightRouting(0, 0, 0, false, 0, 0, false, true).SlideCommand, 1);
+	TestEqual(TEXT("RB still slides while R3 is held"), ResolveFlightRouting(0, 0, 0, true, 0, 0, false, true).SlideCommand, 1);
+	TestEqual(TEXT("LB plus RB cancels"), ResolveFlightRouting(0, 0, 0, false, 0, 0, true, true).SlideCommand, 0);
 	return true;
 }
 
@@ -60,7 +61,7 @@ bool FSimCopterControllerRadialSelectionTest::RunTest(const FString& Parameters)
 {
 	using namespace SimCopterControllerInput;
 
-	TestEqual(TEXT("centring the stick clears the highlight"), ResolveRadialIndex(FVector2D(0.1f, 0.1f), 4, 2), INDEX_NONE);
+	TestEqual(TEXT("a centred stick makes no new choice"), ResolveRadialIndex(FVector2D(0.1f, 0.1f), 4, 2), INDEX_NONE);
 	TestEqual(TEXT("up selects slot zero"), ResolveRadialIndex(FVector2D(0.0f, -1.0f), 4, 2), 0);
 	TestEqual(TEXT("right proceeds clockwise"), ResolveRadialIndex(FVector2D(1.0f, 0.0f), 4, 0), 1);
 	TestEqual(TEXT("down selects opposite slot"), ResolveRadialIndex(FVector2D(0.0f, 1.0f), 4, 0), 2);

@@ -26,8 +26,8 @@ bool FSimCopterControllerWheelPresentationTest::RunTest(const FString& Parameter
 			: TArray<FString>{TEXT("Fire Truck"), TEXT("Police"), TEXT("Ambulance"), TEXT("Police (Chase)")};
 		TSharedRef<SSimCopterRadialWheel> Widget = SNew(SSimCopterRadialWheel)
 			.Labels(Labels).Title(FText::FromString(bTools ? TEXT("SELECT TOOL") : TEXT("DISPATCH")))
-			.Instructions(FText::FromString(bTools ? TEXT("RELEASE LB  EQUIP     B  CANCEL\nX  PASSENGERS")
-				: TEXT("RELEASE RB  DISPATCH\nB  CANCEL     Y  RECALL ALL")))
+			.Instructions(FText::FromString(bTools ? TEXT("A  EQUIP     B  CANCEL\nX  PASSENGERS")
+				: TEXT("A  DISPATCH\nB  CANCEL     Y  RECALL ALL")))
 			.SelectedIndex(1);
 		Widget->SlatePrepass();
 		TestTrue(TEXT("Wheel cannot steal flight focus"), !Widget->SupportsKeyboardFocus());

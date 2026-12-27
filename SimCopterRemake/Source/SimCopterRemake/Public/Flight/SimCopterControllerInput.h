@@ -32,6 +32,9 @@ struct SIMCOPTERREMAKE_API FFlightRouting
 	int32 TurnAxisPercent = 0;
 	int32 SlideAxisPercent = 0;
 
+	// +1 is right, -1 is left. LB/RB are buttons, so they map to the original's slide keys.
+	int32 SlideCommand = 0;
+
 	// +1 is up, -1 is down. The flight model's collective is digital in the original even when
 	// the attitude controls come from analog joystick axes.
 	int32 CollectiveCommand = 0;
@@ -44,8 +47,8 @@ struct SIMCOPTERREMAKE_API FFlightRouting
 	float CameraZoomCommand = 0.0f;
 };
 
-// Left stick is the analog equivalent of WASD. R3 is also the missing lateral-slide modifier:
-// while held, left X feeds the original joystick slide axis instead of the coordinated turn
+// Left stick is the analog equivalent of WASD. LB/RB slide left/right, and R3 is an analog slide
+// modifier: while held, left X feeds the original joystick slide axis instead of the coordinated turn
 // axis. RT is up and LT is down; with R3 held that same pair adjusts framing instead of lift.
 SIMCOPTERREMAKE_API FFlightRouting ResolveFlightRouting(
 	float LeftStickX,
@@ -54,13 +57,13 @@ SIMCOPTERREMAKE_API FFlightRouting ResolveFlightRouting(
 	bool bCameraAdjustHeld,
 	float LeftTriggerValue,
 	float RightTriggerValue,
-	bool bClimbHeld = false,
-	bool bDescendHeld = false);
+	bool bSlideLeftHeld = false,
+	bool bSlideRightHeld = false);
 
 SIMCOPTERREMAKE_API FVector2D GetRadialSlotDirection(int32 Index, int32 SlotCount);
 
 // Radial slot zero is at twelve o'clock and the remaining slots proceed clockwise. Returning
-// INDEX_NONE inside the dead zone removes the highlight: release from centre cancels.
+// INDEX_NONE inside the dead zone means "no new choice"; the pawn keeps its last highlight.
 SIMCOPTERREMAKE_API int32 ResolveRadialIndex(
 	const FVector2D& Stick,
 	int32 SlotCount,

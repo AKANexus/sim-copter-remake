@@ -1417,7 +1417,7 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "SimCopter|Camera", meta = (ClampMin = "0.1"))
 	float RopeAutoZoomLerpSpeed = 3.0f;
 
-	// R3 + RB/RT moves the helicopter up/down in the frame through the same per-view offset as
+	// R3 + LT/RT moves the helicopter up/down in the frame through the same per-view offset as
 	// middle-mouse drag.
 	UPROPERTY(EditAnywhere, Category = "SimCopter|Controller", meta = (ClampMin = "1.0"))
 	float ControllerCameraPanCmPerSecond = 520.0f;
@@ -1651,8 +1651,8 @@ private:
 	float ControllerRightTriggerInput = 0.0f;
 	bool bControllerCameraAdjustHeld = false;
 	float ControllerLeftTriggerInput = 0.0f;
-	bool bControllerClimbHeld = false;
-	bool bControllerDescendHeld = false;
+	bool bControllerSlideLeftHeld = false;
+	bool bControllerSlideRightHeld = false;
 	bool bControllerDPadUpHeld = false;
 	bool bControllerDPadDownHeld = false;
 	bool bControllerDPadLeftHeld = false;
@@ -1833,21 +1833,24 @@ private:
 	void Interact();
 	void ToggleGamePause();
 
-	// Controller context actions. LB/LT own the right stick while their wheel is open; R3 owns
-	// right-stick Y and RB/RT; passenger mode owns X/A/B and D-pad left/right.
-	void ControllerDispatchWheelPressed();
-	void ControllerDispatchWheelReleased();
+	// Controller context actions. A/B open the tool/dispatch wheel, which then owns the right
+	// stick and A (confirm) / B (cancel); R3 owns right-stick Y and LT/RT; passenger mode owns
+	// X/A/B and D-pad left/right. LB/RB slide in every context.
+	void OpenControllerDispatchWheel();
+	void ConfirmControllerDispatchWheel();
 	void DispatchControllerSelection();
-	void ControllerToolWheelPressed();
-	void ControllerToolWheelReleased();
+	void OpenControllerToolWheel();
+	void ConfirmControllerToolWheel();
 	void ControllerCameraAdjustPressed();
 	void ControllerCameraAdjustReleased();
 
 	void ControllerPrimaryPressed();
-	void ControllerPrimaryReleased();
+	void ControllerSlideLeftPressed();
+	void ControllerSlideLeftReleased();
+	void ControllerSlideRightPressed();
+	void ControllerSlideRightReleased();
 	void ControllerPassengerPressed();
 	void ControllerCancelPressed();
-	void ControllerCancelReleased();
 	void ControllerEnterExitPressed();
 	void ControllerBackPressed();
 	void ControllerDPadUpPressed();

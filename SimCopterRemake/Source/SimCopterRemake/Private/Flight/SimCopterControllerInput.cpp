@@ -32,8 +32,8 @@ FFlightRouting ResolveFlightRouting(
 	const bool bCameraAdjustHeld,
 	const float LeftTriggerValue,
 	const float RightTriggerValue,
-	const bool bClimbHeld,
-	const bool bDescendHeld)
+	const bool bSlideLeftHeld,
+	const bool bSlideRightHeld)
 {
 	FFlightRouting Routing;
 	const float ClampedLeftX = FMath::Clamp(LeftStickX, -1.0f, 1.0f);
@@ -42,9 +42,8 @@ FFlightRouting ResolveFlightRouting(
 
 	if (bCameraAdjustHeld)
 	{
-		// The controller had no binding for the original's dedicated Q/E slide controls. R3 is
-		// already the camera-adjust modifier and leaves the left stick free, so its X axis is the
-		// least surprising place to retain that flight capability.
+		// Analog alternative to LB/RB: R3 leaves the left stick free, so its X axis feeds the
+		// original joystick slide.
 		Routing.SlideAxisPercent = FMath::RoundToInt(ClampedLeftX * 100.0f);
 	}
 	else
@@ -52,11 +51,13 @@ FFlightRouting ResolveFlightRouting(
 		Routing.TurnAxisPercent = FMath::RoundToInt(ClampedLeftX * 100.0f);
 	}
 
+	Routing.SlideCommand = (bSlideRightHeld ? 1 : 0) - (bSlideLeftHeld ? 1 : 0);
+
 	const bool bRightTriggerHeld =
 		FMath::Clamp(RightTriggerValue, 0.0f, 1.0f) > TriggerPressedThreshold;
 	const int32 VerticalCommand =
-		((bRightTriggerHeld || bClimbHeld) ? 1 : 0) -
-		((FMath::Clamp(LeftTriggerValue, 0.0f, 1.0f) > TriggerPressedThreshold || bDescendHeld) ? 1 : 0);
+		(bRightTriggerHeld ? 1 : 0) -
+		(FMath::Clamp(LeftTriggerValue, 0.0f, 1.0f) > TriggerPressedThreshold ? 1 : 0);
 
 	if (bCameraAdjustHeld)
 	{
