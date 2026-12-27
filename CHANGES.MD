@@ -63,6 +63,7 @@ original project: Chase, Top down, Cockpit.
 - **Cockpit:** a camera immediately in front of the helicopter, limited to 45 degrees left and right
   and 25 degrees up and down.
   - The water cannon is visible when fitted. The decompiled original does the same.
+  - The water cannon turns with the camera, and the jet goes where the camera points.
 - The second view of the original project, Orbit, was removed.
 
 ## Encerrados
