@@ -42,12 +42,17 @@ PR 9 already lets the searchlight follow the camera in the Top down view, and th
 
 **Undecided.** Whether to suggest it to the original project.
 
+## Em andamento
+
 ### Subtitles for voices
 
-Subtitles for the dispatcher, the pilot's megaphone, and the police and ambulance radios. A
-firefighter radio could also be created.
+[PR 17](https://github.com/AKANexus/sim-copter-remake/pull/17), open. Not compiled or tested in the game.
 
-## Em andamento
+English subtitles for the dispatcher, the pilot's megaphone, and the police and paramedic voices,
+with a switch in Settings > Options > Interface. The original game has none. The text is an
+automatic draft that still has to be checked by ear against the transcription spreadsheet.
+
+A firefighter radio could also be created. It is not part of this PR.
 
 ## Encerrados
 
