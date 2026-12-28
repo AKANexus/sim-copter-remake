@@ -3826,6 +3826,11 @@ SimCopterDispatch::EDispatchResult ASimCopterTrafficSystemActor::RequestEmergenc
 				Outcome.bNoRoadNearTarget
 					? TEXT("no road within 4 tiles of the target")
 					: TEXT("no unit could route to the snapped road tile"));
+			QueueDispatchReply(Service, SimCopterDispatch::EDispatchReply::CannotReach);
+		}
+		else if (Outcome.Result == SimCopterDispatch::EDispatchResult::NoUnitAvailable)
+		{
+			QueueDispatchReply(Service, SimCopterDispatch::EDispatchReply::NoUnitAvailable);
 		}
 		return Outcome.Result;
 	}
@@ -3841,6 +3846,7 @@ SimCopterDispatch::EDispatchResult ASimCopterTrafficSystemActor::RequestEmergenc
 			// The station's slot was already claimed by SimCopterDispatch::Dispatch; give it
 			// back so a later request can use it (FUN_004bc660's role on failure).
 			Stations[Outcome.StationIndex].Outstanding = FMath::Max(0, Stations[Outcome.StationIndex].Outstanding - 1);
+			QueueDispatchReply(Service, SimCopterDispatch::EDispatchReply::NoUnitAvailable);
 			return SimCopterDispatch::EDispatchResult::NoUnitAvailable;
 		}
 
@@ -3875,7 +3881,20 @@ SimCopterDispatch::EDispatchResult ASimCopterTrafficSystemActor::RequestEmergenc
 		Outcome.DestinationTile.Y,
 		bChaseSpotlight ? TEXT(" [chase]") : TEXT(""));
 
+	QueueDispatchReply(Service, SimCopterDispatch::EDispatchReply::Dispatched);
 	return SimCopterDispatch::EDispatchResult::Dispatched;
+}
+
+void ASimCopterTrafficSystemActor::QueueDispatchReply(
+	SimCopterDispatch::EService Service,
+	SimCopterDispatch::EDispatchReply Reply) const
+{
+	const TCHAR* Clip = SimCopterDispatch::GetDispatchReplyClip(Service, Reply);
+	USimCopterAudioSubsystem* Audio = USimCopterAudioSubsystem::Get(this);
+	if (Clip != nullptr && Audio != nullptr)
+	{
+		Audio->QueueRadioVoiceFile(Clip, SimCopterSound::ESoundDir::Language);
+	}
 }
 
 bool ASimCopterTrafficSystemActor::ClearEmergencyDispatch(SimCopterDispatch::EService Service, const FIntPoint& SpotlightTile)
@@ -3923,6 +3942,7 @@ bool ASimCopterTrafficSystemActor::ClearEmergencyDispatch(SimCopterDispatch::ESe
 	bool bAbort = false;
 	if (FSimCopterDispatchVehicle* Found = TestTile(Tile, bAbort))
 	{
+		QueueDispatchReply(Service, SimCopterDispatch::EDispatchReply::Cleared);
 		RecallDispatchVehicle(*Found);
 		return true;
 	}
@@ -3936,6 +3956,7 @@ bool ASimCopterTrafficSystemActor::ClearEmergencyDispatch(SimCopterDispatch::ESe
 	{
 		if (FSimCopterDispatchVehicle* Found = TestTile(Tile, bAbort))
 		{
+			QueueDispatchReply(Service, SimCopterDispatch::EDispatchReply::Cleared);
 			RecallDispatchVehicle(*Found);
 			return true;
 		}
@@ -5444,6 +5465,11 @@ void ASimCopterTrafficSystemActor::UpdateOneDispatchVehicle(SimCopterDispatch::E
 			// Route exhausted without arriving (the destination sits mid-tile): re-plan.
 			if (!TryRetargetDispatchVehicle(Vehicle, Vehicle.DestinationTile))
 			{
+				// FUN_004ba930 announces a chase it can no longer route, and only a chase.
+				if (Vehicle.State == ESimCopterDispatchVehicleState::Chasing)
+				{
+					QueueDispatchReply(Service, SimCopterDispatch::EDispatchReply::CannotReach);
+				}
 				RecallDispatchVehicle(Vehicle);
 			}
 		}

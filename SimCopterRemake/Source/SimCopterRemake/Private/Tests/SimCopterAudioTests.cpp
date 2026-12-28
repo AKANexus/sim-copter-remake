@@ -96,6 +96,22 @@ bool FSimCopterAudioOverlapTest::RunTest(const FString& Parameters)
 	for (auto& Entry : Audio->LooseEndTimes) Entry.Value = 0.0;
 	Audio->Tick(0.0f);
 	TestEqual(TEXT("Finished standalone source is retired"), Audio->LooseComponents.Num(), 0);
+	// The dispatcher's replies share the radio voice queue: one at a time, in order.
+	for (int32 Index = 0; Index < USimCopterAudioSubsystem::MaxQueuedRadioVoices + 2; ++Index)
+	{
+		Audio->QueueRadioVoiceFile(TEXT("button"), SimCopterSound::ESoundDir::Root);
+	}
+	TestEqual(TEXT("Radio voice queue is bounded"), Audio->DispatchVoiceQueue.Num(),
+		USimCopterAudioSubsystem::MaxQueuedRadioVoices);
+	Audio->Tick(0.0f);
+	Audio->Tick(0.0f);
+	TestEqual(TEXT("Only one queued voice speaks at a time"), Audio->LooseComponents.Num(), 1);
+	for (auto& Entry : Audio->LooseEndTimes) Entry.Value = 0.0;
+	Audio->Tick(0.0f);
+	TestEqual(TEXT("The next voice starts when the first ends"), Audio->DispatchVoiceQueue.Num(),
+		USimCopterAudioSubsystem::MaxQueuedRadioVoices - 2);
+	Audio->ClearRadioVoiceQueue();
+	TestFalse(TEXT("Clearing the queue silences it"), Audio->IsRadioVoicePlayingOrQueued());
 	Audio->PlayIndependentVoice(Clip, FVector::ZeroVector, 0, true);
 	Audio->SilenceForReplayReview();
 	TestEqual(TEXT("Replay silence stops independent voices too"), Audio->OneShots.Num(), 0);

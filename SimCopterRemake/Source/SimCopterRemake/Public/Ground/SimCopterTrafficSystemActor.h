@@ -1274,6 +1274,8 @@ public:
 	// The on-scene action: FUN_004bd980's service call. Returns true when the vehicle
 	// found something to do this attempt.
 	bool RunDispatchOnSceneAction(SimCopterDispatch::EService Service, FSimCopterDispatchVehicle& Vehicle);
+	// Queue the dispatcher's spoken answer (the manager clips FUN_004bc680 and FUN_0049b3f0 play).
+	void QueueDispatchReply(SimCopterDispatch::EService Service, SimCopterDispatch::EDispatchReply Reply) const;
 	// FUN_004bdc70: recall a vehicle to its station.
 	void RecallDispatchVehicle(FSimCopterDispatchVehicle& Vehicle);
 	// FUN_004bc660 + FUN_0049d5a0 + FUN_004a4340: free the station slot and despawn.

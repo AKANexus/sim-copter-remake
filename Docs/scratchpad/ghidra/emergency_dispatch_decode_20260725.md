@@ -215,13 +215,13 @@ Voice clips (`FUN_004bcc80`):
 | Service | no unit | dispatched | no route | cleared |
 | --- | --- | --- | --- | --- |
 | Fire `0xd3` | `dis095.wav` | `dis101.wav` | `dis104.wav` | `dis098.wav` |
-| Police `0xd2` | `dis100.wav` | `dis094.wav` | `dis103.wav` | `dis097.wav` |
+| Police `0xd2` | `dis094.wav` | `dis100.wav` | `dis103.wav` | `dis097.wav` |
 | Hospital `0xd1` | `dis096.wav` | `dis102.wav` | `dis105.wav` | `dis099.wav` |
 
-The two police names are built inline from `DAT_00506410` / `DAT_00506404`; the
-string table shows their tails `"0.wav"` at `0x00506409` and `"4.wav"` at
-`0x00506415`, i.e. `dis100.wav` and `dis094.wav`. `Hypothesis` on the leading
-digits only - the tails and the owning function are `Confirmed`.
+The two police names are built inline from `DAT_00506410` (no unit) and
+`DAT_00506404` (dispatched). `Confirmed` against the executable's bytes: they are
+`dis094.wav` and `dis100.wav`, in that order. An earlier version of this note had them
+swapped.
 
 ### Adjacent-road search `FUN_004bc110` - Confirmed
 
