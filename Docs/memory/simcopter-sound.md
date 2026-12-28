@@ -56,7 +56,9 @@ deliberate divergence, see below.
 **Sirens have no direction at all.** `FUN_004a1d50` plays each of the four emergency loops at
 `listener + (0, 0, distance)` — a synthetic point whose only job is to be the right distance away —
 then overrides the volume with that same distance anyway. There is one voice per *service*, driven
-by the nearest vehicle of that kind and nothing else. Ported as Play2D + the same volume law.
+by the nearest vehicle of that kind that is driving to a call (state 4, or 3 for a police chase).
+Vehicles parked at the scene or going home never call `FUN_004bdc20`, so they are silent. Ported as
+Play2D + the same volume law.
 
 **CESSLP1 is the plane's engine; DIVE1 is the dive.** `FUN_004b23e0` plays 0x1c whenever the plane
 is in range and layers 0x1b on top *only* while +0x07 (the crashing flag) is set. DIVE1 is not "the

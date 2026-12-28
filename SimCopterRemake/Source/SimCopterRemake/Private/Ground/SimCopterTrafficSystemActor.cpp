@@ -3066,6 +3066,31 @@ ASimCopterGroundAgent* ASimCopterTrafficSystemActor::FindNearestServiceVehicleAg
 	return Best;
 }
 
+bool ASimCopterTrafficSystemActor::TryGetNearestSirenDistance(
+	const FVector& FromWorldLocation,
+	const int32 Service,
+	double& OutDistanceCm) const
+{
+	OutDistanceCm = TNumericLimits<double>::Max();
+	if (Service < 0 || Service >= static_cast<int32>(SimCopterDispatch::EService::Count))
+	{
+		return false;
+	}
+
+	bool bFound = false;
+	for (const FSimCopterDispatchVehicle& Vehicle : DispatchVehicles[Service])
+	{
+		const ASimCopterGroundAgent* Agent = Vehicle.Agent.Get();
+		if (Agent == nullptr || Agent->IsActorBeingDestroyed() || !DoesDispatchStateSoundSiren(Vehicle.State))
+		{
+			continue;
+		}
+		OutDistanceCm = FMath::Min(OutDistanceCm, FVector::Dist(FromWorldLocation, Agent->GetActorLocation()));
+		bFound = true;
+	}
+	return bFound;
+}
+
 int32 ASimCopterTrafficSystemActor::RemoveMissionPeople(int32 EventId)
 {
 	if (EventId == INDEX_NONE)

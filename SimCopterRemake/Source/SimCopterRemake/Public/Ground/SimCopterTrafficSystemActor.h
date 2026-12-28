@@ -175,6 +175,14 @@ struct FSimCopterDispatchVehicle
 	FIntPoint MarkerTile = FIntPoint(INDEX_NONE, INDEX_NONE);
 };
 
+// Only a vehicle driving to a call sounds its siren: the three service updates (FUN_004b9e40,
+// FUN_004b8f60, 0x4b94b0) report to the siren mixer in state 4, plus the police chase in state 3.
+constexpr bool DoesDispatchStateSoundSiren(const ESimCopterDispatchVehicleState State)
+{
+	return State == ESimCopterDispatchVehicleState::Responding ||
+		State == ESimCopterDispatchVehicleState::Chasing;
+}
+
 // One burning car reported to the fire renderer: a stable key + its world location.
 struct FSimCopterBurningVehicle
 {
@@ -333,6 +341,10 @@ public:
 	// city. Services 0/1/2 are fire/police/ambulance; the cop programs' "service 3" is the
 	// criminal-car pool. Backs behaviour opcode 15's object classes 10-13.
 	ASimCopterGroundAgent* FindNearestServiceVehicleAgent(const FVector& FromWorldLocation, int32 Service) const;
+
+	// SCHOOK: SirenDistanceReport 0x004bdc20
+	// Distance to the nearest vehicle of a service whose siren is on. False when there is none.
+	bool TryGetNearestSirenDistance(const FVector& FromWorldLocation, int32 Service, double& OutDistanceCm) const;
 
 	// SCHOOK: TrafficHornSound 0x0049be50 / TrafficAccelSound 0x004b8630
 	// Held cars lean on the horn (a 1-in-16 roll per update against obj[0xdb], the horn the car

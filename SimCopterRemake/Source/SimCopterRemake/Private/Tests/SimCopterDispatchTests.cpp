@@ -613,6 +613,28 @@ bool FSimCopterDispatchArrivalActionTest::RunTest(const FString& Parameters)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FSimCopterDispatchSirenTest,
+	"SimCopter.Dispatch.Siren",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FSimCopterDispatchSirenTest::RunTest(const FString& Parameters)
+{
+	TestTrue(TEXT("on while driving to a call"),
+		DoesDispatchStateSoundSiren(ESimCopterDispatchVehicleState::Responding));
+	TestTrue(TEXT("on during an F5 chase"),
+		DoesDispatchStateSoundSiren(ESimCopterDispatchVehicleState::Chasing));
+	TestFalse(TEXT("off once the vehicle has parked at the scene"),
+		DoesDispatchStateSoundSiren(ESimCopterDispatchVehicleState::OnScene));
+	TestFalse(TEXT("off on the way back"),
+		DoesDispatchStateSoundSiren(ESimCopterDispatchVehicleState::Returning));
+	TestFalse(TEXT("off at the station"),
+		DoesDispatchStateSoundSiren(ESimCopterDispatchVehicleState::Idle));
+	TestFalse(TEXT("an empty slot is silent"),
+		DoesDispatchStateSoundSiren(ESimCopterDispatchVehicleState::Empty));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	FSimCopterDispatchSpiralTest,
 	"SimCopter.Dispatch.Spiral",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
