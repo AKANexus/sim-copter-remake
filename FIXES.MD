@@ -25,6 +25,8 @@ Fixes that already have code:
 | [Police give up while the burglar is still driving](#police-give-up-while-the-burglar-is-still-driving) | Yes | Yes | No, waiting for my review |
 | [Voice lines missing when calling a unit](#voice-lines-missing-when-calling-a-unit) | Yes | Yes | No, waiting for my review |
 | [Emergency sirens never turn off](#emergency-sirens-never-turn-off) | Yes | Yes | No, waiting for my review |
+| [Water runs out too fast in the air](#water-runs-out-too-fast-in-the-air) | No, waiting for the test | No | No |
+| [Water cannon puts fires out with a single drop](#water-cannon-puts-fires-out-with-a-single-drop) | No, waiting for the test | No | No |
 | [Black trees and signs](#black-trees-and-signs) | No, on hold | No | No |
 
 The first ten compile in Unreal. Their automation tests have not been run.
@@ -127,41 +129,29 @@ does not wait for rendering to settle. World rendering is turned off during load
 that same function, so the city's first frames are drawn only once the screen is leaving. The cause
 of the stutter (shader compilation, texture streaming or something else) has not been measured.
 
-### Water runs out too fast in the air
+### Bucket sits on top of the water and does not fill
 
-**Bug.** The helicopters seem to carry less water than in the original, or the water cannon seems to
-spend much more per second. The capacity is right; the water is spent too fast.
+**Bug.** Sometimes the bucket does not go into the water. It lies on the surface with the end of the
+rope bent, and collects nothing.
 
-**Original game, from the player's executable, the decompile and `heli.twk`.** The tank holds the
-helicopter's `Max Load`, and fuel and passengers do not reduce it. Each game frame the cannon spends
-10 lb (`FUN_00484d20`), the bucket dumps 21 lb (`FUN_00488060`) and filling adds 30 lb
-(`FUN_00487bb0`). None of them is scaled by time, so the original also depends on its frame rate.
+**Original game, from the decompile.** The rope's nodes stop exactly at the surface (`FUN_004883a0`),
+and the bucket fills up to 2 units above it (`FUN_00487bb0`). A bucket lying on the water always
+fills.
 
-**Checked so far.** The remake uses the same capacities and per-frame amounts, but applies them on
-every flight step (`ASimCopterHelicopterPawn::UpdateRopeAndBucket`). A step is at most 1/60 s, so
-there are at least about 60 per second, and one per frame above 60 fps. A frame slightly longer than
-1/60 s runs two steps, so 59 fps can spend water about 118 times per second. Against the 20 fps the
-port uses as the original's reference, water is spent at least 3 times faster: a full Jet Ranger tank
-lasts 7.8 s on the cannon at 20 steps per second, 2.6 s at 60 and 1.1 s at 144. Filling is faster by
-the same factor. The droplets' flight already runs on a fixed 0.05 s step
-(`SimulationStep1616`); the tank does not.
+**Cause, from the code.** The remake's water mesh is solid to the rope. When a node touches it,
+`ASimCopterHelicopterPawn::StepRopeState` adds the 1-unit collision radius twice, so the bucket rests
+2 units above the water, exactly at the fill limit. Tiny differences then decide whether it fills. It
+shows when the helicopter is low enough for the rope to go slack.
 
-**To confirm.** 20 fps is an inference. The original's real frame rate depended on the computer.
+**Checked so far.** A simplified simulation of the rope outside Unreal: hovering or moving slowly, the
+remake's bucket stays at about 2.0 units and, depending on the height, fills all, about half or none
+of the time. With the original's rule it always fills. Not measured in the game.
 
-### Water cannon puts fires out with a single drop
+**Not caused by the water fixes.** The same code is in the original project's `main` (`11977d3`), and
+the build where the bug was seen was compiled before PRs 21 and 22 existed.
 
-**Bug.** Each cannon drop is much stronger than in the original at normal range, which partly hides
-the fast drain above. Fixing only the drain would make the cannon too strong.
-
-**Original game, from the player's executable and the decompile.** `FUN_004a50c0` receives the drop's
-remaining life but uses `(5.0 - life) / 5.0` as its strength, so a drop gets stronger as it flies. It
-also takes health from only one flame, the first one in range.
-
-**Checked so far.** `ASimCopterMissionSystemActor::ApplyWaterParticleImpact` passes the remaining life
-itself as the strength, although the comment on `DouseAtLocalOffset` has the right formula. Calculated
-for the easiest difficulty and one flame, after 1 s of flight: the cannon needs 9 drops in the
-original and 1 in the remake; the bucket needs 3 and 2. `DouseAtLocalOffset` also hits every flame in
-range. Not measured in the game.
+**Proposed fix.** Stop the water from blocking the rope, and stop the nodes at the surface itself, as
+in the original. Land and buildings keep blocking it.
 
 ### Black trees and signs
 
@@ -180,6 +170,64 @@ bake.
 **Workaround.** Run the bake script.
 
 ## Em andamento
+
+### Water runs out too fast in the air
+
+- **Status:** code ready, not compiled in Unreal and not tested in the game. Not in this fork's `main` yet.
+- **Original issue:** none known
+- **Fork PR:** [PR 21](https://github.com/AKANexus/sim-copter-remake/pull/21)
+- **Branch to send:** [`claude/water-flow-rate`](https://github.com/AKANexus/sim-copter-remake/tree/claude/water-flow-rate)
+
+**Bug.** The helicopters seem to carry less water than in the original, or the water cannon seems to
+spend much more per second. The capacity is right; the water is spent too fast.
+
+**Original game, from the player's executable, the decompile and `heli.twk`.** The tank holds the
+helicopter's `Max Load`, and fuel and passengers do not reduce it. Each game frame the cannon spends
+10 lb (`FUN_00484d20`), the bucket dumps 21 lb (`FUN_00488060`) and filling adds 30 lb
+(`FUN_00487bb0`). None of them is scaled by time, so the original also depends on its frame rate.
+
+**Cause.** The remake used the same capacities and per-frame amounts, but applied them on
+every flight step (`ASimCopterHelicopterPawn::UpdateRopeAndBucket`). A step is at most 1/60 s, so
+there are at least about 60 per second, and one per frame above 60 fps. A frame slightly longer than
+1/60 s runs two steps, so 59 fps can spend water about 118 times per second. Against the 20 fps the
+port uses as the original's reference, water is spent at least 3 times faster: a full Jet Ranger tank
+lasts 7.8 s on the cannon at 20 steps per second, 2.6 s at 60 and 1.1 s at 144. Filling is faster by
+the same factor. The droplets' flight already runs on a fixed 0.05 s step
+(`SimulationStep1616`); the tank did not.
+
+**To confirm.** 20 fps is an inference. The original's real frame rate depended on the computer.
+
+**Fix.** Filling, dumping and the cannon run on the same 0.05 s step as the droplets, one drop per step.
+
+**How to test.** Test it together with the next fix: [`claude/project-thread-44cjc1`](https://github.com/AKANexus/sim-copter-remake/tree/claude/project-thread-44cjc1) is this
+fork's `main` with both. Hold the cannon with a full tank: a Jet Ranger should last about 8 seconds
+at any frame rate.
+
+### Water cannon puts fires out with a single drop
+
+- **Status:** code ready, not compiled in Unreal and not tested in the game. Not in this fork's `main` yet.
+- **Original issue:** none known
+- **Fork PR:** [PR 22](https://github.com/AKANexus/sim-copter-remake/pull/22)
+- **Branch to send:** [`claude/water-douse-strength`](https://github.com/AKANexus/sim-copter-remake/tree/claude/water-douse-strength)
+
+**Bug.** Each cannon drop is much stronger than in the original at normal range, which partly hides
+the fast drain above. Fixing only the drain would make the cannon too strong.
+
+**Original game, from the player's executable and the decompile.** `FUN_004a50c0` receives the drop's
+remaining life but uses `(5.0 - life) / 5.0` as its strength, so a drop gets stronger as it flies. It
+also takes health from only one flame, the first one in range.
+
+**Cause.** `ASimCopterMissionSystemActor::ApplyWaterParticleImpact` passed the remaining life
+itself as the strength, although the comment on `DouseAtLocalOffset` has the right formula. Calculated
+for the easiest difficulty and one flame, after 1 s of flight: the cannon needs 9 drops in the
+original and 1 in the remake; the bucket needs 3 and 2. `DouseAtLocalOffset` also hit every flame in
+range. Not measured in the game.
+
+**Fix.** The drop's strength uses the original formula and is spent on one flame. Fire trucks use the
+bucket's kind of drop, so theirs changes too.
+
+**How to test.** On the same test branch, put out a building fire with the cannon and another with the
+bucket. The cannon should need several drops per flame, and fewer from farther away.
 
 ### Transport passengers sent into the water
 
