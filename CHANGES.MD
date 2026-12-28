@@ -44,6 +44,15 @@ PR 9 already lets the searchlight follow the camera in the Top down view, and th
 
 ## Em andamento
 
+### Whole helicopter shadow in the Top down view
+
+[PR 18](https://github.com/AKANexus/sim-copter-remake/pull/18), open. Not compiled or tested in the game.
+
+The helicopter stays invisible in the Top down view, but its whole shadow is on the ground. Before,
+only the hull cast one. The rotors, the water cannon and the harness bracket now do too.
+
+**Builds on** [PR 9](https://github.com/AKANexus/sim-copter-remake/pull/9), which created this view.
+
 ### Subtitles for voices
 
 [PR 17](https://github.com/AKANexus/sim-copter-remake/pull/17), open. Not compiled or tested in the game.
