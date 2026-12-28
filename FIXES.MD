@@ -27,6 +27,7 @@ Fixes that already have code:
 | [Emergency sirens never turn off](#emergency-sirens-never-turn-off) | Yes | Yes | No, waiting for my review |
 | [Water runs out too fast in the air](#water-runs-out-too-fast-in-the-air) | No, waiting for the test | No | No |
 | [Water cannon puts fires out with a single drop](#water-cannon-puts-fires-out-with-a-single-drop) | No, waiting for the test | No | No |
+| [Bucket sits on top of the water and does not fill](#bucket-sits-on-top-of-the-water-and-does-not-fill) | No, waiting for the test | No | No |
 | [Black trees and signs](#black-trees-and-signs) | No, on hold | No | No |
 
 The first ten compile in Unreal. Their automation tests have not been run.
@@ -129,30 +130,6 @@ does not wait for rendering to settle. World rendering is turned off during load
 that same function, so the city's first frames are drawn only once the screen is leaving. The cause
 of the stutter (shader compilation, texture streaming or something else) has not been measured.
 
-### Bucket sits on top of the water and does not fill
-
-**Bug.** Sometimes the bucket does not go into the water. It lies on the surface with the end of the
-rope bent, and collects nothing.
-
-**Original game, from the decompile.** The rope's nodes stop exactly at the surface (`FUN_004883a0`),
-and the bucket fills up to 2 units above it (`FUN_00487bb0`). A bucket lying on the water always
-fills.
-
-**Cause, from the code.** The remake's water mesh is solid to the rope. When a node touches it,
-`ASimCopterHelicopterPawn::StepRopeState` adds the 1-unit collision radius twice, so the bucket rests
-2 units above the water, exactly at the fill limit. Tiny differences then decide whether it fills. It
-shows when the helicopter is low enough for the rope to go slack.
-
-**Checked so far.** A simplified simulation of the rope outside Unreal: hovering or moving slowly, the
-remake's bucket stays at about 2.0 units and, depending on the height, fills all, about half or none
-of the time. With the original's rule it always fills. Not measured in the game.
-
-**Not caused by the water fixes.** The same code is in the original project's `main` (`11977d3`), and
-the build where the bug was seen was compiled before PRs 21 and 22 existed.
-
-**Proposed fix.** Stop the water from blocking the rope, and stop the nodes at the surface itself, as
-in the original. Land and buildings keep blocking it.
-
 ### Black trees and signs
 
 - **Status:** on hold. The draft is not in this fork's `main` and has not been compiled.
@@ -228,6 +205,38 @@ bucket's kind of drop, so theirs changes too.
 
 **How to test.** On the same test branch, put out a building fire with the cannon and another with the
 bucket. The cannon should need several drops per flame, and fewer from farther away.
+
+### Bucket sits on top of the water and does not fill
+
+- **Status:** code ready, not compiled in Unreal and not tested in the game. Not in this fork's `main` yet.
+- **Original issue:** none known
+- **Fork PR:** [PR 23](https://github.com/AKANexus/sim-copter-remake/pull/23)
+- **Branch to send:** [`claude/bucket-floats-on-water`](https://github.com/AKANexus/sim-copter-remake/tree/claude/bucket-floats-on-water)
+
+**Bug.** Sometimes the bucket does not go into the water. It lies on the surface with the end of the
+rope bent, and collects nothing.
+
+**Original game, from the decompile.** The rope's nodes stop exactly at the surface (`FUN_004883a0`),
+and the bucket fills up to 2 units above it (`FUN_00487bb0`). A bucket lying on the water always
+fills.
+
+**Cause, from the code.** The remake's water mesh is solid to the rope. When a node touches it,
+`ASimCopterHelicopterPawn::StepRopeState` adds the 1-unit collision radius twice, so the bucket rests
+2 units above the water, exactly at the fill limit. Tiny differences then decide whether it fills. It
+shows when the helicopter is low enough for the rope to go slack.
+
+**Checked so far.** A simplified simulation of the rope outside Unreal: hovering or moving slowly, the
+remake's bucket stays at about 2.0 units and, depending on the height, fills all, about half or none
+of the time. With the original's rule it always fills. Not measured in the game.
+
+**Not caused by the water fixes.** The same code is in the original project's `main` (`11977d3`), and
+the build where the bug was seen was compiled before PRs 21 and 22 existed.
+
+**Fix.** Water no longer blocks the rope, and the nodes stop at the surface itself, as in the
+original. Land and buildings keep blocking it. Touching water no longer spills the bucket.
+
+**How to test.** It is in the same test branch as the two water fixes. Hover low over water with the
+rope fully lowered and slack. The bucket should always fill.
 
 ### Transport passengers sent into the water
 
