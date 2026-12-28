@@ -53,6 +53,14 @@ namespace SimCopterWaterGameplay
 			static_cast<float>(Direction1616.Z) / static_cast<float>(FixedOne)).GetSafeNormal();
 	}
 
+	int32 FWaterTankClock::Advance(const int32 Delta1616)
+	{
+		Carry1616 += FMath::Max(0, Delta1616);
+		const int32 Frames = Carry1616 / SimulationStep1616;
+		Carry1616 -= Frames * SimulationStep1616;
+		return Frames;
+	}
+
 	FWaterParticleFrame AdvanceParticleFrame(
 		FWaterParticleMotion& InOutMotion,
 		const EWaterEmitter Emitter,

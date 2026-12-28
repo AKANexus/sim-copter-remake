@@ -40,6 +40,18 @@ namespace SimCopterWaterGameplay
 	// steps water on that clock.
 	static constexpr int32 SimulationStep1616 = 0xccc;                  // 0.05 s
 
+	// The tank runs on that same clock. FUN_00484d20 (cannon), FUN_00488060 (dump) and
+	// FUN_00487bb0 (fill) each move a flat number of pounds per game frame with no delta term, and
+	// the first two emit one drop with it. Running them on the flight substep emptied a tank at
+	// least three times too fast, and faster still above 60fps.
+	struct SIMCOPTERREMAKE_API FWaterTankClock
+	{
+		int32 Carry1616 = 0;
+
+		// Adds elapsed time and returns how many whole original frames of water are now due.
+		int32 Advance(int32 Delta1616);
+	};
+
 	enum class EWaterEmitter : uint8
 	{
 		Cannon,
