@@ -23,7 +23,7 @@ Fixes that already have code:
 | [Burglar car flees without its acceleration sound](#burglar-car-flees-without-its-acceleration-sound) | Yes | Yes | No, waiting for my review |
 | [Chasing police car turns back mid-road](#chasing-police-car-turns-back-mid-road) | Yes | Yes | No, waiting for my review |
 | [Police give up while the burglar is still driving](#police-give-up-while-the-burglar-is-still-driving) | Yes | Yes | No, waiting for my review |
-| [Voice lines missing when calling a unit](#voice-lines-missing-when-calling-a-unit) | No, in PR 19 | No | No |
+| [Voice lines missing when calling a unit](#voice-lines-missing-when-calling-a-unit) | No, in PR 19 | Yes | No, waiting for my review |
 | [Black trees and signs](#black-trees-and-signs) | No, on hold | No | No |
 
 The first eight compile in Unreal. Their automation tests have not been run.
@@ -359,7 +359,7 @@ and then. No police car should park until the burglar is stopping.
 
 ### Voice lines missing when calling a unit
 
-- **Status:** in a PR, waiting to be compiled and tested in the game.
+- **Status:** confirmed in the game, in a PR waiting to be merged into this fork's `main`. Nothing has been sent.
 - **Original issue:** none known
 - **Fork PR:** [PR 19](https://github.com/AKANexus/sim-copter-remake/pull/19)
 - **Branch to send:** [`claude/dispatch-replies`](https://github.com/AKANexus/sim-copter-remake/tree/claude/dispatch-replies)
