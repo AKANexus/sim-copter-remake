@@ -63,10 +63,9 @@ an emergency vehicle. Check whether ordinary traffic does the same.
 
 **Bug.** Traffic does not clear the way for dispatched police, ambulances and fire trucks.
 
-**Original game, from the decompile.** A moving police car orders every ordinary car on its own tile
-and the eight tiles around it to stop (`FUN_0049dad0`, called from `FUN_004b9e40`). Cars that are
-stopping or stopped no longer block the vehicle behind them (`FUN_0049ee30`). Whether ambulances and
-fire trucks do the same has not been traced. In the remake, only getaway cars and speeders accept
+**Original game, from the decompile.** A police car, ambulance or fire truck driving to a call orders
+every ordinary car on its own tile and the eight tiles around it to stop (`FUN_0049dad0`). Cars that
+are stopping or stopped no longer block the vehicle behind them (`FUN_0049ee30`). In the remake, only getaway cars and speeders accept
 this order (`ASimCopterGroundAgent::TryOrderStop`).
 
 #### Stopped cars do not always pull over to the side
@@ -91,6 +90,29 @@ function that opens it has not been found yet. In the remake, the right mouse bu
 camera, so the two uses have to be reconciled.
 
 **Related.** "Recall only the service under the spotlight" in [CHANGES.MD](CHANGES.MD).
+
+### Emergency sirens never turn off
+
+**Bug.** The police siren stays on after the officer gets out and while the car drives back to the
+station. It should be off in both cases. The remake does the same with ambulances and fire trucks.
+
+**Original game, from the decompile.** The three services follow the same rule. The siren plays only
+while the vehicle drives to the call, and stops when the vehicle halts there, before the crew gets
+out. It stays off during the work and on the way back.
+
+| Service | Update function | Siren call | Plays in |
+| --- | --- | --- | --- |
+| Police | `FUN_004b9e40` | `0x4ba75d`, `0x4ba3cf` | Driving to the call (state 4) and F5 chase (state 3) |
+| Ambulance | `FUN_004b8f60` | `0x4b91d0` | Driving to the call (state 4) |
+| Fire truck | `0x4b94b0`, not in the Ghidra export | `0x4b96fd` | Driving to the call (state 4) |
+
+Each call reports the vehicle's distance through `FUN_004bdc20`, and the mixer `FUN_004a1d50` plays
+one siren per service for the nearest vehicle that reported. While spraying, the fire truck plays the
+hose sound (`0x14`) instead.
+
+**In the remake.** `UpdateEmergencySirenAudio` takes the nearest vehicle of each service from
+`FindNearestServiceVehicleAgent`, which accepts any state. Only responding and chasing vehicles
+should count. That function also has another caller, so the filter should not go inside it.
 
 ### Voice lines missing when calling a unit
 
