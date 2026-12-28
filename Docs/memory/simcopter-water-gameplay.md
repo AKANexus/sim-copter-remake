@@ -21,9 +21,10 @@ worth keeping out of band:
   the Apache's weapons.
 - Water is **pounds** in `heli[0x74]`, capped at heli.twk Ctrl8 `Max Load`, and
   fill/dump rates are applied **per frame with no delta scaling**.
-  The remake spends them on a fixed 0.05 s clock (`FWaterTankClock`, one drop per tick), never
-  on the flight substep: that emptied the tank at least three times too fast. 20 fps is the
-  port's inferred reference, not a measured original frame rate.
+  The remake spends them on a fixed 1/30 s clock (`FWaterTankClock`, `TankFrame1616`, one drop
+  per tick), never on the flight substep: that emptied the tank at least twice too fast. 30 fps
+  is a chosen reference: `FUN_00449850` has no frame limiter, so the original's rate followed the
+  computer. Droplet flight stays on its own 0.05 s step (`SimulationStep1616`).
 - Fill needs all three of: bucket is the deployed attachment (`heli[0x70]==0`),
   bucket Y under `FUN_004ae7a0` + `0x20000`, and `DAT_005bde80[tile] < 10`
   (that grid writes 0/5 for water+shore, `0x10`+ for land).
