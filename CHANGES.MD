@@ -49,8 +49,8 @@ PR 9 already lets the searchlight follow the camera in the Top down view, and th
 [PR 17](https://github.com/AKANexus/sim-copter-remake/pull/17), open. Not compiled or tested in the game.
 
 English subtitles for the dispatcher, the pilot's megaphone, and the police and paramedic voices,
-with a switch in Settings > Options > Interface. The original game has none. The text is an
-automatic draft that still has to be checked by ear against the transcription spreadsheet.
+with a switch in Settings > Options > Interface. The original game has none. The text of all 144
+clips has been checked by ear.
 
 A firefighter radio could also be created. It is not part of this PR.
 
