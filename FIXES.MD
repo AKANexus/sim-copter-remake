@@ -24,10 +24,10 @@ Fixes that already have code:
 | [Chasing police car turns back mid-road](#chasing-police-car-turns-back-mid-road) | Yes | Yes | No, waiting for my review |
 | [Police give up while the burglar is still driving](#police-give-up-while-the-burglar-is-still-driving) | Yes | Yes | No, waiting for my review |
 | [Voice lines missing when calling a unit](#voice-lines-missing-when-calling-a-unit) | Yes | Yes | No, waiting for my review |
-| [Emergency sirens never turn off](#emergency-sirens-never-turn-off) | No, in PR 20 | No | No |
+| [Emergency sirens never turn off](#emergency-sirens-never-turn-off) | Yes | Yes | No, waiting for my review |
 | [Black trees and signs](#black-trees-and-signs) | No, on hold | No | No |
 
-The first nine compile in Unreal. Their automation tests have not been run.
+The first ten compile in Unreal. Their automation tests have not been run.
 
 ## Registrados
 
@@ -369,7 +369,7 @@ controller's menu.
 
 ### Emergency sirens never turn off
 
-- **Status:** written, not merged into this fork's `main` yet. Not compiled or tested in the game.
+- **Status:** merged into this fork's `main` and confirmed in the game. Waiting for my review before it is sent.
 - **Original issue:** none known
 - **Fork PR:** [PR 20](https://github.com/AKANexus/sim-copter-remake/pull/20)
 - **Branch to send:** [`claude/project-thread-lolakt`](https://github.com/AKANexus/sim-copter-remake/tree/claude/project-thread-lolakt)
