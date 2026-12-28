@@ -7920,7 +7920,7 @@ void ASimCopterHelicopterPawn::UpdateForwardProbe()
 void ASimCopterHelicopterPawn::UpdateRopeAndBucket(float DeltaSeconds)
 {
 	InitializeRopeState();
-	const bool bCollisionSpill = StepRopeState();
+	bPendingCollisionSpill |= StepRopeState();
 	UpdateRopeVisuals(DeltaSeconds);
 
 	const FVector BucketWorld = RopeNodeWorldPositions.Last();
@@ -7928,6 +7928,29 @@ void ASimCopterHelicopterPawn::UpdateRopeAndBucket(float DeltaSeconds)
 		(RopeNodeWorldPositions.Last() - RopeNodeWorldPositions[SimCopterWaterGameplay::RopeNodeCount - 2])
 		.GetSafeNormal(SMALL_NUMBER, -FVector::UpVector);
 
+	for (int32 FramesDue = WaterTankClock.Advance(SimCopterFixed::FromFloat(DeltaSeconds));
+		FramesDue > 0;
+		--FramesDue)
+	{
+		StepWaterTankFrame(BucketWorld, EndDirection);
+	}
+	EmitApacheMachineGunFrame();
+
+	BucketWaterFraction = HelicopterTuning.MaxLoadPounds > 0
+		? FMath::Clamp(
+			static_cast<float>(BucketWaterPounds) /
+				static_cast<float>(HelicopterTuning.MaxLoadPounds),
+			0.0f,
+			1.0f)
+		: 0.0f;
+	RefreshWaterControlsWidget();
+}
+
+// One original game frame of water: fill, dump and cannon, in FUN_00484d20's own units.
+void ASimCopterHelicopterPawn::StepWaterTankFrame(
+	const FVector& BucketWorld,
+	const FVector& EndDirection)
+{
 	// SCHOOK: BucketFill 0x00487bb0
 	// Filling is automatic while the active attachment is at a class-0..9 surface - but only when
 	// the thing on the end of the rope is the bucket. Dunking the rescue harness was scooping
@@ -7997,23 +8020,17 @@ void ASimCopterHelicopterPawn::UpdateRopeAndBucket(float DeltaSeconds)
 	if (bRopeDeployed &&
 		(bBucketDumpHeld ||
 			(bPrimaryToolUseHeld && ActiveTool == ESimCopterHelicopterTool::WaterBucket) ||
-			bCollisionSpill))
+			bPendingCollisionSpill))
 	{
-		EmitBucketWaterFrame(bCollisionSpill);
+		EmitBucketWaterFrame();
 	}
 	EmitWaterCannonFrame();
-	EmitApacheMachineGunFrame();
 
-	BucketWaterFraction = HelicopterTuning.MaxLoadPounds > 0
-		? FMath::Clamp(
-			static_cast<float>(BucketWaterPounds) /
-				static_cast<float>(HelicopterTuning.MaxLoadPounds),
-			0.0f,
-			1.0f)
-		: 0.0f;
+	// The swing that scatters dumped water is the bucket's travel over one original frame, so it
+	// is sampled here rather than on every flight substep.
+	bPendingCollisionSpill = false;
 	PreviousBucketWorld = BucketWorld;
 	PreviousRopeEndDirection = EndDirection;
-	RefreshWaterControlsWidget();
 }
 
 FVector ASimCopterHelicopterPawn::GetRopeAnchorWorldLocation() const
@@ -8343,7 +8360,7 @@ void ASimCopterHelicopterPawn::UpdateRopeVisuals(float DeltaSeconds)
 	}
 }
 
-void ASimCopterHelicopterPawn::EmitBucketWaterFrame(bool)
+void ASimCopterHelicopterPawn::EmitBucketWaterFrame()
 {
 	if (BucketWaterPounds <= 0 || WaterFXComponent == nullptr)
 	{
