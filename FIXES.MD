@@ -194,15 +194,17 @@ the fast drain above. Fixing only the drain would make the cannon too strong.
 
 **Original game, from the player's executable and the decompile.** `FUN_004a50c0` receives the drop's
 remaining life but uses `(5.0 - life) / 5.0` as its strength, so a drop gets stronger as it flies. It
-also takes health from only one flame, the first one in range.
+also takes health from only one flame, the first one in range, and only looks at the building the
+drop landed on (`FUN_00490690` passes that cell).
 
 **Cause.** `ASimCopterMissionSystemActor::ApplyWaterParticleImpact` passed the remaining life
 itself as the strength, although the comment on `DouseAtLocalOffset` has the right formula. Calculated
 for the easiest difficulty and one flame, after 1 s of flight: the cannon needs 9 drops in the
 original and 1 in the remake; the bucket needs 3 and 2. `DouseAtLocalOffset` also hit every flame in
-range. Not measured in the game.
+range, and accepted drops that landed next to the burning building. Not measured in the game.
 
-**Fix.** The drop's strength uses the original formula and is spent on one flame. Fire trucks use the
+**Fix.** The drop's strength uses the original formula and is spent on one flame, and only drops that
+land on the burning building's own tiles count. Fire trucks use the
 bucket's kind of drop, so theirs changes too.
 
 **How to test.** On the same test branch, put out a building fire with the cannon and another with the
