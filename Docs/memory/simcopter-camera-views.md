@@ -27,7 +27,9 @@ Chase, Top down, Cockpit. The order and both gimbals are remake choices.
   saves. `CameraModeFromSavedValue` turns it into Chase. The per-view arrays keep four slots because
   the save writes the pan array whole.
 - **Top down** hangs level under the belly, so its pitch limit is the real horizon. The hull and
-  rotors are hidden: at the horizon, half the screen is above it. The hull still casts its shadow.
+  rotors are hidden: at the horizon, half the screen is above it. Everything hidden there
+  still casts its shadow. That is `SetCastHiddenShadow`, set on each component, because neither
+  visibility nor that flag reaches the attached parts. Cockpit hides the hull without it.
 - **The Top down crosshair is on the surface plumb below the cable**, not at a fixed distance. The
   camera sits ahead of the cable, so any other depth marks a different spot.
 - **Cockpit** is ahead of the nose, in front of the real muzzle. `ResolveToolMuzzle` moves the start
