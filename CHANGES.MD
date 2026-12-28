@@ -15,6 +15,10 @@ project, and which PR brought it in.
 
 ## Registrados
 
+### Firefighter radio
+
+A radio voice for the firefighters, like the ones the police and the paramedics have.
+
 ### Camera adjustment mode
 
 A mode, entered with a key, an option or a menu, that pauses all game mechanics (vehicles, mission
@@ -53,17 +57,15 @@ only the hull cast one. The rotors, the water cannon and the harness bracket now
 
 **Builds on** [PR 9](https://github.com/AKANexus/sim-copter-remake/pull/9), which created this view.
 
+## Encerrados
+
 ### Subtitles for voices
 
-[PR 17](https://github.com/AKANexus/sim-copter-remake/pull/17), open. Not compiled or tested in the game.
+[PR 17](https://github.com/AKANexus/sim-copter-remake/pull/17), 2026-12-27. Tested in the game.
 
 English subtitles for the dispatcher, the pilot's megaphone, and the police and paramedic voices,
 with a switch in Settings > Options > Interface. The original game has none. The text of all 144
 clips has been checked by ear.
-
-A firefighter radio could also be created. It is not part of this PR.
-
-## Encerrados
 
 ### The original burglar's reaction to the spotlight
 

@@ -118,6 +118,23 @@ should count. That function also has another caller, so the filter should not go
 
 **Bug.** The voice lines that should play when the player calls a unit are missing.
 
+**Original game.** The dispatcher answers each call with one of four lines per service. The clips are
+in `sound\English`, and the executable uses them in `FUN_004bcc80`:
+
+| Service | On its way | No unit free | No route | Recalled |
+| --- | --- | --- | --- | --- |
+| Police | `dis100` | `dis094` | `dis103` | `dis097` |
+| Fire | `dis101` | `dis095` | `dis104` | `dis098` |
+| Ambulance | `dis102` | `dis096` | `dis105` | `dis099` |
+
+**Checked so far.** Nothing in this project plays these clips. The table follows what each clip says.
+The [decompile notes](Docs/scratchpad/ghidra/emergency_dispatch_decode_20260725.md) have the two
+police clips `dis094` and `dis100` the other way round, marked as a hypothesis, so check the
+executable before relying on them.
+
+**Related.** This fork already has the subtitle text for the twelve clips (PR 17). The subtitle appears
+only if the clip is played through the dispatch queue or `PlayFile2D`.
+
 ### Sun leaks through the hangar roof
 
 **Bug.** On entering the hangar on foot, sunlight leaks through the roof. Seen from the entrance, one
