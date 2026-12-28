@@ -130,6 +130,11 @@ namespace SimCopterWaterGameplay
 
 	SIMCOPTERREMAKE_API bool IsWaterTerrainClass(uint8 TerrainClass);
 
+	// How far above the surface a rope node comes to rest. FUN_004883a0 stops it at the surface
+	// itself, which keeps a bucket lying on the water inside the fill tolerance. Land keeps the
+	// remake's one-unit collision radius.
+	SIMCOPTERREMAKE_API int32 RopeRestClearance1616(uint8 TerrainClass);
+
 	// SCHOOK: BucketFill 0x00487bb0
 	SIMCOPTERREMAKE_API bool CanFillBucket(
 		bool bAttachmentActive,

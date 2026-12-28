@@ -134,6 +134,9 @@ public:
 		uint8& OutTerrainClass,
 		FIntPoint* OutTile = nullptr) const;
 
+	// The one mesh that carries both the land and the water quads, for queries that must skip it.
+	const UPrimitiveComponent* GetTerrainCollisionComponent() const;
+
 	// The vertical displacement M_SimCopterWater applies to the sea at this XY, right now, in world
 	// centimetres. The waves live entirely in the vertex shader, so nothing on the CPU sees them:
 	// this is the same expression evaluated here so that things floating on the sea (the boats, and

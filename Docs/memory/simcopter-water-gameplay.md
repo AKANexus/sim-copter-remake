@@ -35,6 +35,9 @@ worth keeping out of band:
 - The rope is a **20-node chain** (`FUN_0046ec60(0x14,0x78,...)`) with two end
   models, GEO `0x141`/`0x142`; its swing velocity times Water Throw is what
   scatters dumped water sideways.
+- **Water is not solid to the rope.** `FUN_004883a0` stops nodes at the `FUN_004ae7a0`
+  surface and only tests placed objects. The water quads share the terrain mesh, so a sweep
+  that includes it parks the bucket two units up, exactly on the fill tolerance.
 - Scooping picks up a **person** (`FUN_004c0c40`), released with behaviour
   `0x125` when the bucket empties.
 - Blocked the same way as [[simcopter-mission-system]]'s fire damage: bucket
