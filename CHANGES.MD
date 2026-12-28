@@ -42,18 +42,23 @@ PR 9 already lets the searchlight follow the camera in the Top down view, and th
 
 **Undecided.** Whether to suggest it to the original project.
 
+## Em andamento
+
 ### Subtitles for voices
 
-Subtitles for the dispatcher, the pilot's megaphone, and the police and ambulance radios. A
-firefighter radio could also be created.
+[PR 17](https://github.com/AKANexus/sim-copter-remake/pull/17), open. Not compiled or tested in the game.
 
-## Em andamento
+English subtitles for the dispatcher, the pilot's megaphone, and the police and paramedic voices,
+with a switch in Settings > Options > Interface. The original game has none. The text of all 144
+clips has been checked by ear.
+
+A firefighter radio could also be created. It is not part of this PR.
 
 ## Encerrados
 
 ### The original burglar's reaction to the spotlight
 
-[PR 13](https://github.com/AKANexus/sim-copter-remake/pull/13), 2026-12-27. Merged before being compiled or tested in the game.
+[PR 13](https://github.com/AKANexus/sim-copter-remake/pull/13), 2026-12-27. Tested in the game.
 
 The burglar drives like ordinary traffic until the spotlight finds them, and then flees. In the
 original project it is the other way round: fast until lit, then slower.

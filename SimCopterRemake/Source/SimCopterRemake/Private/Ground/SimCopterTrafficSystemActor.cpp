@@ -4204,6 +4204,24 @@ bool ASimCopterTrafficSystemActor::TryRetargetDispatchVehicle(FSimCopterDispatch
 		}
 	}
 
+	// FUN_004be5e0 plans from the node at the end of the stretch the car is already on, so a new
+	// destination never turns it round between nodes. Planning from the tile it stands on sent it
+	// back to that tile's centre each time a chased car reached a new tile.
+	int32 PreviousNode = INDEX_NONE;
+	if (const ASimCopterGroundAgent* Agent = Vehicle.Agent.Get(); Agent != nullptr && Agent->HasMoveTarget())
+	{
+		const int32* FromNode = RoadNodeIndexByTile.Find(FromRoadTile);
+		const int32 NodeAhead = Agent->GetRouteTargetNode();
+		if (FromNode != nullptr && RoadNodes.IsValidIndex(NodeAhead) &&
+			!SimCopterTunnel::IsPortal(RoadNodes[*FromNode].BuildingId) &&
+			!SimCopterTunnel::IsPortal(RoadNodes[NodeAhead].BuildingId) &&
+			SimCopterDispatch::CanReplanFromNodeAhead(*FromNode, NodeAhead, RoadNodes[*FromNode].Neighbors))
+		{
+			FromRoadTile = FIntPoint(RoadNodes[NodeAhead].FileX, RoadNodes[NodeAhead].FileY);
+			PreviousNode = NodeAhead != *FromNode ? *FromNode : Agent->GetRoutePrevNode();
+		}
+	}
+
 	TArray<int32> Route;
 	if (!TryPlanRoadRoute(FromRoadTile, DestinationTile, Route))
 	{
@@ -4213,6 +4231,12 @@ bool ASimCopterTrafficSystemActor::TryRetargetDispatchVehicle(FSimCopterDispatch
 	Vehicle.DestinationTile = DestinationTile;
 	Vehicle.RouteNodes = MoveTemp(Route);
 	Vehicle.RouteCursor = 0;
+	if (RoadNodes.IsValidIndex(PreviousNode))
+	{
+		// AdvanceDispatchRoute reads the node behind the cursor to keep the car in its lane.
+		Vehicle.RouteNodes.Insert(PreviousNode, 0);
+		Vehicle.RouteCursor = 1;
+	}
 	AdvanceDispatchRoute(Vehicle);
 	return true;
 }
@@ -4910,6 +4934,14 @@ void ASimCopterTrafficSystemActor::UpdateCriminalCars(const float DeltaSeconds)
 				Car->SetCriminalState(static_cast<uint8>(SimCopterCriminalCar::EState::Fleeing));
 				Car->SetCriminalSpotlightLostSeconds(SimCopterCriminalCar::SpotlightLostCooldownSeconds);
 				State = SimCopterCriminalCar::EState::Fleeing;
+
+				// FUN_004b8630 case 0: the car revs as it bolts, unless that shared slot is already
+				// sounding. Only this arm does; case 1 (looking for a stop) enters state 2 silently.
+				USimCopterAudioSubsystem* Audio = USimCopterAudioSubsystem::Get(this);
+				if (Audio != nullptr && !Audio->IsPlaying(SimCopterSound::SND_ACCEL2))
+				{
+					Audio->Play3D(SimCopterSound::SND_ACCEL2, Car->GetActorLocation());
+				}
 			}
 			else
 			{
@@ -5322,6 +5354,7 @@ void ASimCopterTrafficSystemActor::UpdateOneDispatchVehicle(SimCopterDispatch::E
 	case ESimCopterDispatchVehicleState::Responding:
 	{
 		bool bHaltBesideTarget = false;
+		bool bTargetHalting = false;
 		if (Vehicle.State == ESimCopterDispatchVehicleState::Chasing)
 		{
 			// FUN_004b9e40 case 2 sweeps three rings around the *spotlight* tile first: a
@@ -5364,8 +5397,9 @@ void ASimCopterTrafficSystemActor::UpdateOneDispatchVehicle(SimCopterDispatch::E
 
 							// FUN_004b9e40 case 2 halts the police car itself as soon as its target
 							// is halting (veh[4] & 0x30) this close, wherever it may stop.
+							bTargetHalting = Target->IsStopOrdered() || Target->IsStopped();
 							bHaltBesideTarget =
-								(Target->IsStopOrdered() || Target->IsStopped()) &&
+								bTargetHalting &&
 								SimCopterCriminalCar::GetTileStepDistance(PoliceTile, TargetTile) <
 									SimCopterCriminalCar::ChaseHaltTileSteps &&
 								CanVehicleStopOnTile(PoliceTile);
@@ -5388,11 +5422,10 @@ void ASimCopterTrafficSystemActor::UpdateOneDispatchVehicle(SimCopterDispatch::E
 			}
 		}
 
-		if (bHaltBesideTarget || HasDispatchVehicleArrived(Vehicle))
+		if (bHaltBesideTarget ||
+			(DoesDispatchArrivalEnterOnScene(Vehicle.State, bTargetHalting) && HasDispatchVehicleArrived(Vehicle)))
 		{
-			check(DoesDispatchArrivalEnterOnScene(Vehicle.State));
-			// SCHOOK: PoliceUpdate 0x004b9e40, cases 2 and 3. The F5 chase state only
-			// changes how the destination is acquired while driving. On arrival it calls
+			// SCHOOK: PoliceUpdate 0x004b9e40, cases 2 and 3. Once an F5 car has halted it calls
 			// FUN_004bd980(0xe, 8/0xe, ...), exactly like a fixed police response, so the
 			// shared on-scene pass must put the officer on foot too.
 			Vehicle.State = ESimCopterDispatchVehicleState::OnScene;

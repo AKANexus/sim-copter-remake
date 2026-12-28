@@ -602,13 +602,15 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 bool FSimCopterDispatchArrivalActionTest::RunTest(const FString& Parameters)
 {
 	TestTrue(TEXT("a normal response enters the on-scene action"),
-		DoesDispatchArrivalEnterOnScene(ESimCopterDispatchVehicleState::Responding));
-	TestTrue(TEXT("an F5 chase response also enters the on-scene action"),
-		DoesDispatchArrivalEnterOnScene(ESimCopterDispatchVehicleState::Chasing));
+		DoesDispatchArrivalEnterOnScene(ESimCopterDispatchVehicleState::Responding, false));
+	TestTrue(TEXT("an F5 chase enters it once its target is stopping"),
+		DoesDispatchArrivalEnterOnScene(ESimCopterDispatchVehicleState::Chasing, true));
+	TestFalse(TEXT("an F5 chase with nobody stopping keeps following the light"),
+		DoesDispatchArrivalEnterOnScene(ESimCopterDispatchVehicleState::Chasing, false));
 	TestFalse(TEXT("an on-scene vehicle does not arrive a second time"),
-		DoesDispatchArrivalEnterOnScene(ESimCopterDispatchVehicleState::OnScene));
+		DoesDispatchArrivalEnterOnScene(ESimCopterDispatchVehicleState::OnScene, true));
 	TestFalse(TEXT("a returning vehicle does not run a scene action at its station"),
-		DoesDispatchArrivalEnterOnScene(ESimCopterDispatchVehicleState::Returning));
+		DoesDispatchArrivalEnterOnScene(ESimCopterDispatchVehicleState::Returning, true));
 	return true;
 }
 
@@ -638,6 +640,21 @@ bool FSimCopterDispatchSpiralTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("the radius-2 spiral reaches ring 2"), MaxRing >= ClearDispatchRadius);
 	TestTrue(TEXT("the whole 3x3 around the origin is covered"), Seen.Num() >= 9);
 
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FSimCopterDispatchReplanTest,
+	"SimCopter.Dispatch.ReplanFromNodeAhead",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FSimCopterDispatchReplanTest::RunTest(const FString& Parameters)
+{
+	const TArray<int32> Neighbors = {4, 6};
+	TestTrue(TEXT("a car keeps driving to the next node"), CanReplanFromNodeAhead(5, 6, Neighbors));
+	TestTrue(TEXT("a car still short of its own tile's node keeps it"), CanReplanFromNodeAhead(5, 5, Neighbors));
+	TestFalse(TEXT("a car knocked off its route plans from where it stands"), CanReplanFromNodeAhead(5, 9, Neighbors));
+	TestFalse(TEXT("a car with no node plans from where it stands"), CanReplanFromNodeAhead(5, INDEX_NONE, Neighbors));
 	return true;
 }
 

@@ -20,18 +20,18 @@ Fixes that already have code:
 | [Yellow selection borders misaligned in windowed mode](#yellow-selection-borders-misaligned-in-windowed-mode) | Yes | Alignment confirmed; dark edge seen in a screenshot | No, waiting for my review |
 | [Police never catch the burglar on foot](#police-never-catch-the-burglar-on-foot) | Yes | Yes | No, waiting for my review |
 | [All vehicles drive twice as fast](#all-vehicles-drive-twice-as-fast) | Yes | Yes | No, waiting for my review |
-| [Burglar car flees without its acceleration sound](#burglar-car-flees-without-its-acceleration-sound) | No, PR open | No | No |
-| [Chasing police car turns back mid-road](#chasing-police-car-turns-back-mid-road) | No, PR open | No | No |
-| [Police give up while the burglar is still driving](#police-give-up-while-the-burglar-is-still-driving) | No, PR open | No | No |
+| [Burglar car flees without its acceleration sound](#burglar-car-flees-without-its-acceleration-sound) | Yes | Ran in the tested build; sound not confirmed | No, waiting for my review |
+| [Chasing police car turns back mid-road](#chasing-police-car-turns-back-mid-road) | Yes | Yes | No, waiting for my review |
+| [Police give up while the burglar is still driving](#police-give-up-while-the-burglar-is-still-driving) | Yes | Yes | No, waiting for my review |
 | [Black trees and signs](#black-trees-and-signs) | No, on hold | No | No |
 
-The first five compile in Unreal. Their automation tests have not been run.
+The first eight compile in Unreal. Their automation tests have not been run.
 
 ## Registrados
 
 ### Vehicle driving
 
-Four bugs that may share one solution: improving or rewriting the vehicle AI. They are listed
+Six bugs that may share one solution: improving or rewriting the vehicle AI. They are listed
 separately so each can be checked on its own.
 
 #### Vehicles skate along the streets
@@ -59,6 +59,24 @@ riot.
 **To confirm.** In the screenshot the vehicle is white with a red bar on the roof, so it looks like
 an emergency vehicle. Check whether ordinary traffic does the same.
 
+#### Cars do not make way for emergency vehicles
+
+**Bug.** Traffic does not clear the way for dispatched police, ambulances and fire trucks.
+
+**Original game, from the decompile.** A police car, ambulance or fire truck driving to a call orders
+every ordinary car on its own tile and the eight tiles around it to stop (`FUN_0049dad0`). Cars that
+are stopping or stopped no longer block the vehicle behind them (`FUN_0049ee30`). In the remake, only getaway cars and speeders accept
+this order (`ASimCopterGroundAgent::TryOrderStop`).
+
+#### Stopped cars do not always pull over to the side
+
+**Bug.** When cars stop (megaphone order, emergency vehicle approaching, water jet), they do not
+always stop at the side of the road.
+
+**Original game, from the decompile.** A car that is ordered to stop slides sideways, up to 13 units
+(`0xd0000`), and slides back when it leaves (`FUN_0049ed20`). It is not allowed to stop on or just
+before an intersection (`FUN_0049df60`). No port of `FUN_0049ed20` was found in the remake.
+
 ### Right-click menu to undispatch one vehicle is missing
 
 **Bug.** The remake has no way to cancel one specific vehicle by clicking on it.
@@ -72,6 +90,29 @@ function that opens it has not been found yet. In the remake, the right mouse bu
 camera, so the two uses have to be reconciled.
 
 **Related.** "Recall only the service under the spotlight" in [CHANGES.MD](CHANGES.MD).
+
+### Emergency sirens never turn off
+
+**Bug.** The police siren stays on after the officer gets out and while the car drives back to the
+station. It should be off in both cases. The remake does the same with ambulances and fire trucks.
+
+**Original game, from the decompile.** The three services follow the same rule. The siren plays only
+while the vehicle drives to the call, and stops when the vehicle halts there, before the crew gets
+out. It stays off during the work and on the way back.
+
+| Service | Update function | Siren call | Plays in |
+| --- | --- | --- | --- |
+| Police | `FUN_004b9e40` | `0x4ba75d`, `0x4ba3cf` | Driving to the call (state 4) and F5 chase (state 3) |
+| Ambulance | `FUN_004b8f60` | `0x4b91d0` | Driving to the call (state 4) |
+| Fire truck | `0x4b94b0`, not in the Ghidra export | `0x4b96fd` | Driving to the call (state 4) |
+
+Each call reports the vehicle's distance through `FUN_004bdc20`, and the mixer `FUN_004a1d50` plays
+one siren per service for the nearest vehicle that reported. While spraying, the fire truck plays the
+hose sound (`0x14`) instead.
+
+**In the remake.** `UpdateEmergencySirenAudio` takes the nearest vehicle of each service from
+`FindNearestServiceVehicleAgent`, which accepts any state. Only responding and chasing vehicles
+should count. That function also has another caller, so the filter should not go inside it.
 
 ### Voice lines missing when calling a unit
 
@@ -93,6 +134,23 @@ them. The headlights should come on only at night.
 **Checked so far.** `ASimCopterGroundAgent::RefreshHeadlightVisibility` never looks at the time of
 day. The lights are on whenever the vehicle has them and low-power mode is off. What the original
 game did in daylight has not been checked.
+
+### Game starts before the city finishes rendering
+
+**Bug.** For a few seconds after the loading screen goes away, the engine is still finishing the
+city and the game stutters. The game is already running by then: cars move and the player can move
+too.
+
+**Severity:** low.
+
+**Wanted.** The loading screen leaves, and play starts, only once the city is ready and the
+stuttering is over.
+
+**Checked so far.** `ASimCopterGameMode::FinishStartupCamera` closes the loading screen
+(`USimCopterLoadingSubsystem::Finish`) as soon as the player is placed and the camera is reset. It
+does not wait for rendering to settle. World rendering is turned off during loading and back on in
+that same function, so the city's first frames are drawn only once the screen is leaving. The cause
+of the stutter (shader compilation, texture streaming or something else) has not been measured.
 
 ### Black trees and signs
 
@@ -242,7 +300,8 @@ seconds. A saved game keeps the old speed for vehicles already on the map.
 
 ### Burglar car flees without its acceleration sound
 
-- **Status:** PR open in this fork. Not compiled or tested in the game yet.
+- **Status:** merged into this fork's `main` and compiled in Unreal. The sound has not been confirmed in the game.
+  Waiting for my review before it is sent.
 - **Original issue:** none known
 - **Fork PR:** [PR 14](https://github.com/AKANexus/sim-copter-remake/pull/14)
 - **Branch to send:** [`claude/burglar-accel-sound`](https://github.com/AKANexus/sim-copter-remake/tree/claude/burglar-accel-sound)
@@ -264,7 +323,7 @@ should play once as it speeds up, and again only if it is caught after 20 second
 
 ### Chasing police car turns back mid-road
 
-- **Status:** PR open in this fork. Not compiled or tested in the game yet.
+- **Status:** merged into this fork's `main` and confirmed in the game. Waiting for my review before it is sent.
 - **Original issue:** none known
 - **Fork PR:** [PR 15](https://github.com/AKANexus/sim-copter-remake/pull/15)
 - **Branch to send:** [`claude/police-chase-replan`](https://github.com/AKANexus/sim-copter-remake/tree/claude/police-chase-replan)
@@ -282,7 +341,7 @@ should never turn round in the middle of a road.
 
 ### Police give up while the burglar is still driving
 
-- **Status:** PR open in this fork. Not compiled or tested in the game yet.
+- **Status:** merged into this fork's `main` and confirmed in the game. Waiting for my review before it is sent.
 - **Original issue:** none known
 - **Fork PR:** [PR 16](https://github.com/AKANexus/sim-copter-remake/pull/16)
 - **Branch to send:** [`claude/police-chase-early-stop`](https://github.com/AKANexus/sim-copter-remake/tree/claude/police-chase-early-stop).
@@ -295,8 +354,9 @@ suspect in area".
 **Cause.** A chasing police car parked as soon as it reached its destination tile. In the original
 (`FUN_004b9e40` case 2) it halts only when the burglar's car is stopping.
 
-**Fix.** Keep chasing until the burglar's car is stopping. Unlike the original, the officer also
-gets out for a wanted criminal on foot within four tiles.
+**Fix.** Keep chasing until the burglar's car is stopping. As in the original, chase mode (F5)
+never lets an officer out for someone on foot or for a riot. That is what the normal call (F4) is
+for.
 
 **How to test.** Chase the burglar with two or three police cars, moving the light off the car now
 and then. No police car should park until the burglar is stopping.

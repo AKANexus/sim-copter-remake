@@ -121,13 +121,15 @@ enum class ESimCopterDispatchVehicleState : uint8
 	Idle
 };
 
-// FUN_004b9e40 cases 2 and 3 both run the service's on-scene action when the vehicle reaches
-// its destination. State 3 keeps re-reading the spotlight only while it is still driving there;
-// it is not a crewless parking mode.
-constexpr bool DoesDispatchArrivalEnterOnScene(ESimCopterDispatchVehicleState State)
+// FUN_004b9e40 cases 2 and 3. A fixed response runs its on-scene action when it reaches its
+// destination. State 3 follows the spotlight and only halts for a car that is itself halting
+// (veh[4] & 0x30), so reaching the light is not an arrival.
+constexpr bool DoesDispatchArrivalEnterOnScene(
+	const ESimCopterDispatchVehicleState State,
+	const bool bChaseTargetHalting)
 {
 	return State == ESimCopterDispatchVehicleState::Responding ||
-		State == ESimCopterDispatchVehicleState::Chasing;
+		(State == ESimCopterDispatchVehicleState::Chasing && bChaseTargetHalting);
 }
 
 // One emergency vehicle. Field comments name the original offsets they stand in for.
