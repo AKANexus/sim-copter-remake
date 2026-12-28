@@ -130,20 +130,21 @@ building was destroyed" flag with a scoring or narrative consequence.
 
 **Original:** `FUN_00490690` is the only caller of `FUN_004a50c0`. A type-5
 cannon particle passes its remaining life as douse strength; a type-6 bucket
-particle passes remaining life divided by four. Water-surface landings splash
+particle passes remaining life divided by four, and the function turns that into
+`(5.0 - life) / 5.0`, spent on one flame only. Water-surface landings splash
 without calling the douse.
 
 **Remake:** the bucket and cannon now emit traveling particles. Their fixed-point
 updater owns collision, distinguishes world geometry from class-below-10 water
 terrain, and calls `ApplyWaterParticleImpact` only for a land/object hit with
-the decoded remaining-life strength. The bucket no longer douses at its own
+the decoded strength, `(5.0 - life) / 5.0`. The bucket no longer douses at its own
 position. Douse range is compared in absolute source-runtime coordinates rather
 than requiring the particle's tile to equal the building's anchor tile, so
 authored flames on the outer walls of multi-tile buildings can be hit where
 they are visibly rendered.
 
 **Verification:** `SimCopter.Water.*` covers life decay, both drag constants,
-travel-dependent strength, the 4:1 same-life ratio, water landing without a
+travel-dependent strength, water landing without a
 douse, and deterministic integration. `SimCopter.Missions.FireDouse` remains
 green; `SimCopter.Missions.FireDouseAcrossFootprint` covers the large-building
 coordinate case.

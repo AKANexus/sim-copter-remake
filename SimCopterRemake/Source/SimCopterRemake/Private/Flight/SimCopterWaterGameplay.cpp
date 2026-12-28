@@ -103,9 +103,15 @@ namespace SimCopterWaterGameplay
 		Result.bDouse = true;
 		Result.PuffClass = RemainingLife1616 < 0x20000 ? 8 : 9;
 		Result.SoundId = 10;
-		Result.DouseStrength1616 = Emitter == EWaterEmitter::Cannon
-			? FMath::Max(0, RemainingLife1616)
-			: FMath::Max(0, RemainingLife1616) >> 2;
+
+		// FUN_00490690 hands FUN_004a50c0 the remaining life (a quarter of it for bucket water),
+		// and that function uses fixdiv(5.0 - life, 5.0): a drop gains strength as it flies.
+		const int32 PassedLife1616 = Emitter == EWaterEmitter::Cannon
+			? RemainingLife1616
+			: RemainingLife1616 >> 2;
+		Result.DouseStrength1616 = PassedLife1616 < 1
+			? 0
+			: FMath::Max(0, FixedDiv(InitialParticleLife1616 - PassedLife1616, InitialParticleLife1616));
 		return Result;
 	}
 

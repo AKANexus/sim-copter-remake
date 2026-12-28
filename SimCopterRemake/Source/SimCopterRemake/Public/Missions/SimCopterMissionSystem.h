@@ -594,20 +594,20 @@ public:
 	// 0x40 - so a crash that leaves burning wreckage joins the 0x400 family the same way.
 	void PromoteRecordType(int32 EventId, int32 TypeBits);
 
-	// FUN_004a50c0: one water particle landing on a burning cell. Every flame in the
-	// cell has its burn countdown pushed out by 3.0s (water stalls the climb), and any
-	// flame whose local offset is within Fire Radius of the impact loses
+	// FUN_004a50c0: one water particle landing on a burning cell. The flames are walked
+	// newest first, each having its burn countdown pushed out by 3.0s (water stalls the
+	// climb), until one is within Fire Radius of the impact. That one flame loses
 	// ((1 - tier) * 3 + "Douse Mult") * Strength1616 douse health; a flame driven
 	// below zero is removed with EVT_FlameDoused. Strength1616 is the original's
-	// (0x50000 - particleSize) / 0x50000 term - pass 0x10000 for a full-strength hit.
-	// Returns the number of active flames the water was in range of.
+	// (0x50000 - particleLife) / 0x50000 term - pass 0x10000 for a full-strength hit.
+	// Returns 1 if the water reached a flame, otherwise 0.
 	int32 DouseAtLocalOffset(int32 TileX, int32 TileY, int32 LocalX1616, int32 LocalZ1616, int32 Strength1616);
 
 	// World-space entry point (16.16 units, tile = 0x400000).
 	int32 DouseAt(int32 WorldX1616, int32 WorldY1616, int32 WorldZ1616);
 
 	// Whole-cell douse: a full-strength hit centred on the cell, used where the caller
-	// has no sub-cell impact point. Returns flames in range.
+	// has no sub-cell impact point. Returns 1 if it reached a flame, otherwise 0.
 	int32 DouseAtTile(int32 TileX, int32 TileY);
 
 	// Megaphone: clears an active traffic-jam mission - releases the jammed cars, scores it and
