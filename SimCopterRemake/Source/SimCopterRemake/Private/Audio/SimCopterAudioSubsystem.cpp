@@ -214,11 +214,19 @@ void USimCopterAudioSubsystem::Tick(float DeltaSeconds)
 		}
 	}
 
-	if (CurrentDispatchVoiceId == INDEX_NONE && DispatchVoiceQueue.Num() > 0)
+	if (CurrentDispatchVoiceId == INDEX_NONE && !CurrentDispatchVoiceFile.IsValid() && DispatchVoiceQueue.Num() > 0)
 	{
-		int32 NextId = DispatchVoiceQueue[0];
+		const FDispatchVoice Next = DispatchVoiceQueue[0];
+		const int32 NextId = Next.SoundId;
 		DispatchVoiceQueue.RemoveAt(0);
-		if (Play2D(NextId))
+		if (!Next.WavName.IsEmpty())
+		{
+			if (PlayFile2D(Next.WavName, Next.Dir, 1.0f, /*bAllowOverlap=*/true))
+			{
+				CurrentDispatchVoiceFile = LooseComponents.Last().Get();
+			}
+		}
+		else if (Play2D(NextId))
 		{
 			CurrentDispatchVoiceId = NextId;
 			const FSlot& Slot = Slots[NextId];
@@ -233,7 +241,22 @@ void USimCopterAudioSubsystem::QueueRadioVoice(int32 SoundId)
 	{
 		return;
 	}
-	DispatchVoiceQueue.Add(SoundId);
+	FDispatchVoice Voice;
+	Voice.SoundId = SoundId;
+	DispatchVoiceQueue.Add(Voice);
+}
+
+void USimCopterAudioSubsystem::QueueRadioVoiceFile(const FString& WavName, SimCopterSound::ESoundDir Dir)
+{
+	const int32 Speaking = (CurrentDispatchVoiceId != INDEX_NONE || CurrentDispatchVoiceFile.IsValid()) ? 1 : 0;
+	if (WavName.IsEmpty() || !bSoundsAvailable || Speaking + DispatchVoiceQueue.Num() >= MaxQueuedRadioVoices)
+	{
+		return;
+	}
+	FDispatchVoice Voice;
+	Voice.WavName = WavName;
+	Voice.Dir = Dir;
+	DispatchVoiceQueue.Add(Voice);
 }
 
 void USimCopterAudioSubsystem::ClearRadioVoiceQueue()
@@ -244,12 +267,17 @@ void USimCopterAudioSubsystem::ClearRadioVoiceQueue()
 		CurrentDispatchVoiceId = INDEX_NONE;
 		CurrentDispatchVoiceEndTime = 0.0;
 	}
+	if (UAudioComponent* VoiceFile = CurrentDispatchVoiceFile.Get())
+	{
+		VoiceFile->Stop();
+	}
+	CurrentDispatchVoiceFile.Reset();
 	DispatchVoiceQueue.Reset();
 }
 
 bool USimCopterAudioSubsystem::IsRadioVoicePlayingOrQueued() const
 {
-	return CurrentDispatchVoiceId != INDEX_NONE || DispatchVoiceQueue.Num() > 0;
+	return CurrentDispatchVoiceId != INDEX_NONE || CurrentDispatchVoiceFile.IsValid() || DispatchVoiceQueue.Num() > 0;
 }
 
 // ---------------------------------------------------------------------------------------------

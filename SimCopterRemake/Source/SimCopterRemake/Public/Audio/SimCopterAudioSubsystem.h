@@ -194,6 +194,16 @@ public:
 	/** Enqueues a dispatcher/radio voice sound ID to play sequentially. */
 	void QueueRadioVoice(int32 SoundId);
 
+	/**
+	 * The same queue for a clip outside the table. FUN_004bc680 and FUN_0049b3f0 append the
+	 * dispatcher's replies, which FUN_004bcc80 loads as standalone sounds, to the queue at
+	 * 0x00519a18. Dropped when MaxQueuedRadioVoices are already playing or waiting.
+	 */
+	void QueueRadioVoiceFile(const FString& WavName, SimCopterSound::ESoundDir Dir);
+
+	/** The limit FUN_00424930 sets on that queue; FUN_00401410 ignores an append past it. */
+	static constexpr int32 MaxQueuedRadioVoices = 8;
+
 	/** Clear any pending queued dispatcher voice announcements. */
 	void ClearRadioVoiceQueue();
 
@@ -392,7 +402,16 @@ private:
 	double RadioEndTime = 0.0;
 
 	/** Dispatcher voice queue (SCHOOK: DispatchVoicePlay 0x0042a3b0). */
-	TArray<int32> DispatchVoiceQueue;
+	struct FDispatchVoice
+	{
+		int32 SoundId = INDEX_NONE;
+		/** Set instead of SoundId for a clip outside the table. */
+		FString WavName;
+		SimCopterSound::ESoundDir Dir = SimCopterSound::ESoundDir::Root;
+	};
+	TArray<FDispatchVoice> DispatchVoiceQueue;
+	/** The file clip being spoken; it goes stale when Tick reaps the finished component. */
+	TWeakObjectPtr<UAudioComponent> CurrentDispatchVoiceFile;
 	int32 CurrentDispatchVoiceId = INDEX_NONE;
 	double CurrentDispatchVoiceEndTime = 0.0;
 

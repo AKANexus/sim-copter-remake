@@ -595,6 +595,28 @@ bool FSimCopterDispatchFailureTest::RunTest(const FString& Parameters)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FSimCopterDispatchReplyClipTest,
+	"SimCopter.Dispatch.ReplyClips",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FSimCopterDispatchReplyClipTest::RunTest(const FString& Parameters)
+{
+	// FUN_004bcc80's four names per manager.
+	const auto TestReplies = [this](EService Service, const TCHAR* NoUnit, const TCHAR* Sent, const TCHAR* NoRoute, const TCHAR* Cleared)
+	{
+		TestEqual(TEXT("no unit"), FString(GetDispatchReplyClip(Service, EDispatchReply::NoUnitAvailable)), FString(NoUnit));
+		TestEqual(TEXT("dispatched"), FString(GetDispatchReplyClip(Service, EDispatchReply::Dispatched)), FString(Sent));
+		TestEqual(TEXT("no route"), FString(GetDispatchReplyClip(Service, EDispatchReply::CannotReach)), FString(NoRoute));
+		TestEqual(TEXT("cleared"), FString(GetDispatchReplyClip(Service, EDispatchReply::Cleared)), FString(Cleared));
+	};
+	TestReplies(EService::Police, TEXT("dis094"), TEXT("dis100"), TEXT("dis103"), TEXT("dis097"));
+	TestReplies(EService::FireTruck, TEXT("dis095"), TEXT("dis101"), TEXT("dis104"), TEXT("dis098"));
+	TestReplies(EService::Ambulance, TEXT("dis096"), TEXT("dis102"), TEXT("dis105"), TEXT("dis099"));
+	TestNull(TEXT("an invalid service has no clip"), GetDispatchReplyClip(EService::Count, EDispatchReply::Dispatched));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	FSimCopterDispatchArrivalActionTest,
 	"SimCopter.Dispatch.ArrivalAction",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

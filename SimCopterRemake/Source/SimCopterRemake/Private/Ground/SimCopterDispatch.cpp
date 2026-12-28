@@ -298,6 +298,28 @@ bool PopCheapestCandidate(TArray<FCandidate>& Candidates, FCandidate& OutCandida
 	return true;
 }
 
+// The clip names FUN_004bcc80 gives each manager. Ghidra shows the first two police names only as
+// DAT_00506410 and DAT_00506404; the bytes there are dis094.wav and dis100.wav, in that order.
+const TCHAR* GetDispatchReplyClip(EService Service, EDispatchReply Reply)
+{
+	static const TCHAR* const PoliceClips[] = { TEXT("dis094"), TEXT("dis100"), TEXT("dis103"), TEXT("dis097") };
+	static const TCHAR* const FireClips[] = { TEXT("dis095"), TEXT("dis101"), TEXT("dis104"), TEXT("dis098") };
+	static const TCHAR* const AmbulanceClips[] = { TEXT("dis096"), TEXT("dis102"), TEXT("dis105"), TEXT("dis099") };
+
+	const int32 Index = static_cast<int32>(Reply);
+	switch (Service)
+	{
+	case EService::Police:
+		return PoliceClips[Index];
+	case EService::FireTruck:
+		return FireClips[Index];
+	case EService::Ambulance:
+		return AmbulanceClips[Index];
+	default:
+		return nullptr;
+	}
+}
+
 // SCHOOK: Dispatch 0x004bc680
 FDispatchOutcome Dispatch(
 	const ISimCopterDispatchWorld& World,
