@@ -14,6 +14,8 @@ worth keeping out of band:
   (`p[1]`, starts `0x50000` = 5.0s, decays by the frame delta), quartered for
   bucket water (flag `0x40`) and full for cannon water (flag `0x20`), and uses
   `(0x50000 - that) / 0x50000` as the strength, on the first flame in range only.
+  Only the cell the drop landed in is searched: the building's own footprint, never the street or
+  the building next door, even when they are inside Fire Radius.
   So a drop gets **stronger** as it flies, and cannon water is weak up close. An
   earlier note here said the opposite and the port followed it. A per-frame douse from the bucket
   position cannot reproduce any of that.
