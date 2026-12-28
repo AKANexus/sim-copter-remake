@@ -74,7 +74,7 @@ namespace SimCopterWaterGameplay
 	struct SIMCOPTERREMAKE_API FWaterImpact
 	{
 		bool bDouse = false;
-		int32 DouseStrength1616 = 0;
+		int32 DouseStrength1616 = 0; // 0..1.0, the fraction of "Douse Mult" this drop is worth
 		uint8 PuffClass = 8;
 		uint8 SoundId = 0;
 	};
