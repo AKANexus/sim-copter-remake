@@ -113,6 +113,23 @@ them. The headlights should come on only at night.
 day. The lights are on whenever the vehicle has them and low-power mode is off. What the original
 game did in daylight has not been checked.
 
+### Game starts before the city finishes rendering
+
+**Bug.** For a few seconds after the loading screen goes away, the engine is still finishing the
+city and the game stutters. The game is already running by then: cars move and the player can move
+too.
+
+**Severity:** low.
+
+**Wanted.** The loading screen leaves, and play starts, only once the city is ready and the
+stuttering is over.
+
+**Checked so far.** `ASimCopterGameMode::FinishStartupCamera` closes the loading screen
+(`USimCopterLoadingSubsystem::Finish`) as soon as the player is placed and the camera is reset. It
+does not wait for rendering to settle. World rendering is turned off during loading and back on in
+that same function, so the city's first frames are drawn only once the screen is leaving. The cause
+of the stutter (shader compilation, texture streaming or something else) has not been measured.
+
 ### Black trees and signs
 
 - **Status:** on hold. The draft is not in this fork's `main` and has not been compiled.
