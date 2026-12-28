@@ -68,6 +68,43 @@ bool FSimCopterWaterFillDumpTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+// Regression: the pounds above are per ORIGINAL frame. Spending them on every flight substep
+// emptied a Jet Ranger in 2.6s at 60fps and 1.1s at 144fps instead of 7.8s.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FSimCopterWaterTankRateTest,
+	"SimCopter.Water.TankRateIsFrameRateIndependent",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FSimCopterWaterTankRateTest::RunTest(const FString& Parameters)
+{
+	for (const int32 FramesPerSecond : { 20, 30, 60, 90, 144, 240 })
+	{
+		FWaterTankClock Clock;
+		int32 Frames = 0;
+		for (int32 Frame = 0; Frame < FramesPerSecond * 10; ++Frame)
+		{
+			Frames += Clock.Advance(FMath::RoundToInt(static_cast<float>(FixedOne) / FramesPerSecond));
+		}
+		TestTrue(
+			*FString::Printf(TEXT("%d fps spends 10s of water in 200 frames, got %d"), FramesPerSecond, Frames),
+			FMath::Abs(Frames - 200) <= 1);
+	}
+
+	// A rendered frame a hair over 1/60s runs a second, tiny flight substep. It must cost nothing.
+	FWaterTankClock Jitter;
+	int32 JitterFrames = 0;
+	for (int32 Frame = 0; Frame < 600; ++Frame)
+	{
+		JitterFrames += Jitter.Advance(FixedOne / 60);
+		JitterFrames += Jitter.Advance(1);
+	}
+	TestTrue(TEXT("split substeps do not spend extra water"), FMath::Abs(JitterFrames - 200) <= 1);
+
+	FWaterTankClock Long;
+	TestEqual(TEXT("one long frame owes every original frame it covers"), Long.Advance(3 * SimulationStep1616), 3);
+	TestEqual(TEXT("no time spends no water"), Long.Advance(0), 0);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	FSimCopterWaterParticleConstantsTest,
 	"SimCopter.Water.ParticleLifeAndDrag",

@@ -7,6 +7,7 @@
 #include "Flight/SimCopterHelicopterRegistry.h"
 #include "Game/SimCopterCheckup.h"
 #include "Flight/SimCopterSpotlight.h"
+#include "Flight/SimCopterWaterGameplay.h"
 #include "Flight/SimCopterWinch.h"
 #include "GameFramework/Pawn.h"
 #include "Replay/SimCopterReplayRecordable.h"
@@ -1735,6 +1736,10 @@ private:
 	FVector PreviousRopeAnchorWorld = FVector::ZeroVector;
 	FVector PreviousBucketWorld = FVector::ZeroVector;
 	FVector PreviousRopeEndDirection = -FVector::UpVector;
+	// Paces filling, dumping and the cannon; see SimCopterWaterGameplay::FWaterTankClock.
+	SimCopterWaterGameplay::FWaterTankClock WaterTankClock;
+	// A bucket strike lands on one flight substep; held here until the next frame of water.
+	bool bPendingCollisionSpill = false;
 	bool bEngineStartHeld = false;
 	bool bEngineShutdownHeld = false;
 	float EngineStartHoldElapsed = 0.0f;
@@ -1983,7 +1988,8 @@ private:
 	void UpdateRopeVisuals(float DeltaSeconds = 0.0f);
 	TArray<FVector> SmoothedRopeOffsets;
 	FVector GetRopeAnchorWorldLocation() const;
-	void EmitBucketWaterFrame(bool bCollisionSpill);
+	void StepWaterTankFrame(const FVector& BucketWorld, const FVector& EndDirection);
+	void EmitBucketWaterFrame();
 	void EmitWaterCannonFrame();
 	// The Apache's gun is held, not pressed: one tracer per frame while the button is down.
 	void EmitApacheMachineGunFrame();
