@@ -140,6 +140,12 @@ private:
 	 * Small, top-right, and it obeys Hide HUD like everything else.
 	 */
 	TSharedPtr<SWidget> RecordingIndicatorWidget;
+
+	/** Up for the whole level, collapsed while nobody speaks. Owned here so it survives a pawn swap. */
+	TSharedPtr<SWidget> SubtitleWidget;
+	void EnsureSubtitleWidget();
+	void RemoveSubtitleWidget();
+	FText GetSubtitleText() const;
 	/**
 	 * Bound for the whole session, not just while the panel is up: the indicator has to appear and
 	 * disappear with a take that outlives the panel, and the panel's own camera button changes the

@@ -223,6 +223,7 @@ void USimCopterAudioSubsystem::Tick(float DeltaSeconds)
 			CurrentDispatchVoiceId = NextId;
 			const FSlot& Slot = Slots[NextId];
 			CurrentDispatchVoiceEndTime = Now + static_cast<double>(Slot.Clip.Duration);
+			ShowSubtitle(Slot.LoadedWav, Slot.Clip.Duration);
 		}
 	}
 }
@@ -245,6 +246,21 @@ void USimCopterAudioSubsystem::ClearRadioVoiceQueue()
 		CurrentDispatchVoiceEndTime = 0.0;
 	}
 	DispatchVoiceQueue.Reset();
+	SubtitleTrack.Clear(ESimCopterSubtitleSpeaker::Dispatch);
+}
+
+void USimCopterAudioSubsystem::ShowSubtitle(const FString& WavName, const double DurationSeconds)
+{
+	if (const FString* Text = FSimCopterSubtitleTable::Get().Find(WavName))
+	{
+		SubtitleTrack.Show(
+			FSimCopterSubtitleTable::GetSpeaker(WavName), *Text, DurationSeconds, FPlatformTime::Seconds());
+	}
+}
+
+FText USimCopterAudioSubsystem::GetSubtitleText() const
+{
+	return SubtitleTrack.GetText(FPlatformTime::Seconds());
 }
 
 bool USimCopterAudioSubsystem::IsRadioVoicePlayingOrQueued() const
@@ -1061,7 +1077,19 @@ bool USimCopterAudioSubsystem::PlayVoiceEvent(
 	if ((Flags & SimCopterSoundFlags::Loop) == 0)
 	{
 		const FSimCopterPcmClip* Clip = LoadClip(Event->Clips[Pick], SimCopterSound::ESoundDir::Root);
-		return Clip != nullptr && PlayIndependentVoice(*Clip, WorldLocation, PitchDeltaHz, bNonPositional, VoiceEvent);
+		// PlayIndependentVoice also succeeds when this event is already being spoken, without starting
+		// anything; only a clip that really started has a line to show.
+		const int32 PreviousOneShots = OneShots.Num();
+		if (Clip == nullptr ||
+			!PlayIndependentVoice(*Clip, WorldLocation, PitchDeltaHz, bNonPositional, VoiceEvent))
+		{
+			return false;
+		}
+		if (OneShots.Num() > PreviousOneShots)
+		{
+			ShowSubtitle(Event->Clips[Pick], OneShots.Last().EndTime - FPlatformTime::Seconds());
+		}
+		return true;
 	}
 	if (!SimCopterSound::IsVoiceBankSlot(Slot))
 	{
@@ -1225,6 +1253,7 @@ bool USimCopterAudioSubsystem::PlayFile2D(const FString& WavName, SimCopterSound
 	LooseComponents.Add(Component);
 	LooseEndTimes.Add(Component, FPlatformTime::Seconds() + Clip->Duration);
 	LooseFiles.Add(FileKey, Component);
+	ShowSubtitle(WavName, Clip->Duration);
 	return true;
 }
 
@@ -1273,6 +1302,7 @@ void USimCopterAudioSubsystem::SilenceForReplayReview()
 	StopMusic();
 	StopRadio();
 	ClearRadioVoiceQueue();
+	SubtitleTrack.Clear();
 }
 
 void USimCopterAudioSubsystem::StopStandaloneSounds()
