@@ -449,6 +449,13 @@ bool FSimCopterMissionSystemFireDouseTest::RunTest(const FString& Parameters)
 		HealthBefore - TotalDouseHealth() ==
 			static_cast<int64>((1 - System.GetDifficultyTier()) * 3 + System.Tuning.FireDouseMult) * 0x10000);
 
+	// The flame sits at (0, +16) in a one-tile cell. Both drops are inside Fire Radius, but only the
+	// first is still on the burning tile.
+	TestEqual(TEXT("A drop at the edge of the burning tile reaches the flame"),
+		System.DouseAtLocalOffset(30, 40, 0x1f0000, 0x100000, 1), 1);
+	TestEqual(TEXT("A drop just past the burning tile does nothing"),
+		System.DouseAtLocalOffset(30, 40, 0x210000, 0x100000, 1), 0);
+
 	// Sustained water extinguishes every flame and credits them as doused (not expired).
 	int32 Guard = 0;
 	while (System.GetActiveFlameCount() > 0 && Guard++ < 500)
