@@ -23,6 +23,7 @@ Fixes that already have code:
 | [Burglar car flees without its acceleration sound](#burglar-car-flees-without-its-acceleration-sound) | Yes | Yes | No, waiting for my review |
 | [Chasing police car turns back mid-road](#chasing-police-car-turns-back-mid-road) | Yes | Yes | No, waiting for my review |
 | [Police give up while the burglar is still driving](#police-give-up-while-the-burglar-is-still-driving) | Yes | Yes | No, waiting for my review |
+| [Voice lines missing when calling a unit](#voice-lines-missing-when-calling-a-unit) | No, in PR 19 | No | No |
 | [Black trees and signs](#black-trees-and-signs) | No, on hold | No | No |
 
 The first eight compile in Unreal. Their automation tests have not been run.
@@ -113,27 +114,6 @@ hose sound (`0x14`) instead.
 **In the remake.** `UpdateEmergencySirenAudio` takes the nearest vehicle of each service from
 `FindNearestServiceVehicleAgent`, which accepts any state. Only responding and chasing vehicles
 should count. That function also has another caller, so the filter should not go inside it.
-
-### Voice lines missing when calling a unit
-
-**Bug.** The voice lines that should play when the player calls a unit are missing.
-
-**Original game.** The dispatcher answers each call with one of four lines per service. The clips are
-in `sound\English`, and the executable uses them in `FUN_004bcc80`:
-
-| Service | On its way | No unit free | No route | Recalled |
-| --- | --- | --- | --- | --- |
-| Police | `dis100` | `dis094` | `dis103` | `dis097` |
-| Fire | `dis101` | `dis095` | `dis104` | `dis098` |
-| Ambulance | `dis102` | `dis096` | `dis105` | `dis099` |
-
-**Checked so far.** Nothing in this project plays these clips. The table follows what each clip says.
-The [decompile notes](Docs/scratchpad/ghidra/emergency_dispatch_decode_20260725.md) have the two
-police clips `dis094` and `dis100` the other way round, marked as a hypothesis, so check the
-executable before relying on them.
-
-**Related.** This fork already has the subtitle text for the twelve clips (PR 17). The subtitle appears
-only if the clip is played through the dispatch queue or `PlayFile2D`.
 
 ### Sun leaks through the hangar roof
 
@@ -376,6 +356,38 @@ for.
 
 **How to test.** Chase the burglar with two or three police cars, moving the light off the car now
 and then. No police car should park until the burglar is stopping.
+
+### Voice lines missing when calling a unit
+
+- **Status:** in a PR, waiting to be compiled and tested in the game.
+- **Original issue:** none known
+- **Fork PR:** [PR 19](https://github.com/AKANexus/sim-copter-remake/pull/19)
+- **Branch to send:** [`claude/dispatch-replies`](https://github.com/AKANexus/sim-copter-remake/tree/claude/dispatch-replies)
+
+**Bug.** The voice lines that should play when the player calls a unit are missing.
+
+**Original game, from the decompile.** The dispatcher answers with one of four lines per service, from
+`sound\English`:
+
+| Service | On its way | No unit free | No route | Recalled |
+| --- | --- | --- | --- | --- |
+| Police | `dis100` | `dis094` | `dis103` | `dis097` |
+| Fire | `dis101` | `dis095` | `dis104` | `dis098` |
+| Ambulance | `dis102` | `dis096` | `dis105` | `dis099` |
+
+`FUN_004bcc80` loads them, and the order was checked in the executable. `FUN_004bc680` plays the first
+three and `FUN_0049b3f0` the last. `FUN_004ba930` also plays the police "no route" line when a chase
+loses its way.
+
+**Fix.** Play them, through the same queue as the mission announcements.
+
+**Only in this fork.** Recalling with X on the controller also plays the line, and the subtitles from
+PR 17 show it. Neither is in the branch to send.
+
+**How to test.** Point the spotlight at a street and call each service (F2 fire, F3 ambulance, F4
+police). Keep calling the same one until none is free. Aim more than four tiles from any road for
+"no route". Recall with Shift and the same key with the light on the vehicle, and with X in the
+controller's menu.
 
 ## Encerrados
 
