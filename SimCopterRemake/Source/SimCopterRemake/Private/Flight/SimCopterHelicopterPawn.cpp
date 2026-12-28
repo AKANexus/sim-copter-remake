@@ -9118,35 +9118,43 @@ void ASimCopterHelicopterPawn::UpdateAirframeVisibilityForView()
 	// cannon visible from in there. Top down hides the rotors as well: that camera must never see the helicopter, and
 	// looking out level still shows what is just above the horizon. Visibility is per component and
 	// does not cascade unless asked to.
+	//
+	// Whatever Top down hides still casts its shadow: on the ground it is both the height cue and the
+	// one sign of the aircraft that view has. Every hidden part needs the flag on its own component.
 	const bool bOnboardView = CameraModeIsOnboard(CameraMode) && IsPlayerViewTarget();
 	const bool bTopDownView = bOnboardView && CameraMode == ESimCopterCameraMode::TopDown;
 	const bool bHasTailRotor = !FlightModel.Tuning.bNoTailRotor;
 	if (HeliBodyMeshComponent != nullptr)
 	{
 		HeliBodyMeshComponent->SetVisibility(bUsingOriginalMesh && !bOnboardView, false);
-		// The aircraft's shadow is a height cue when looking straight down.
 		HeliBodyMeshComponent->SetCastHiddenShadow(bUsingOriginalMesh && bTopDownView);
 	}
 	if (BodyMeshComponent != nullptr)
 	{
 		BodyMeshComponent->SetVisibility(!bUsingOriginalMesh && !bOnboardView, false);
+		BodyMeshComponent->SetCastHiddenShadow(!bUsingOriginalMesh && bTopDownView);
 	}
 	if (MainRotorMeshComponent != nullptr)
 	{
 		MainRotorMeshComponent->SetVisibility(!bUsingOriginalMesh && !bTopDownView);
+		MainRotorMeshComponent->SetCastHiddenShadow(!bUsingOriginalMesh && bTopDownView);
 	}
 	if (TailRotorMeshComponent != nullptr)
 	{
 		TailRotorMeshComponent->SetVisibility(!bUsingOriginalMesh && bHasTailRotor && !bTopDownView);
+		TailRotorMeshComponent->SetCastHiddenShadow(!bUsingOriginalMesh && bHasTailRotor && bTopDownView);
 	}
 	if (HeliMainRotorMeshComponent != nullptr)
 	{
 		HeliMainRotorMeshComponent->SetVisibility(bUsingOriginalMesh && !bTopDownView);
+		HeliMainRotorMeshComponent->SetCastHiddenShadow(bUsingOriginalMesh && bTopDownView);
 	}
 	if (HeliTailRotorMeshComponent != nullptr)
 	{
 		HeliTailRotorMeshComponent->SetVisibility(
 			bUsingOriginalMesh && bShowSeparateTailRotor && bHasTailRotor && !bTopDownView);
+		HeliTailRotorMeshComponent->SetCastHiddenShadow(
+			bUsingOriginalMesh && bShowSeparateTailRotor && bHasTailRotor && bTopDownView);
 	}
 
 	// The cannon is bolted on with the equipment, so it appears the moment the tool is fitted
@@ -9154,13 +9162,14 @@ void ASimCopterHelicopterPawn::UpdateAirframeVisibilityForView()
 	// cockpit the camera-carried view model stands in for it, so the world one steps aside.
 	if (HeliCannonMeshComponent != nullptr)
 	{
-		const bool bShowCannon =
+		const bool bCannonFitted =
 			bUsingOriginalMesh &&
 			bUsingOriginalCannonMesh &&
-			!bOnboardView &&
 			IsToolAvailable(ESimCopterHelicopterTool::WaterCannon);
+		const bool bShowCannon = bCannonFitted && !bOnboardView;
 		HeliCannonMeshComponent->SetVisibility(bShowCannon);
 		HeliCannonMeshComponent->SetHiddenInGame(!bShowCannon);
+		HeliCannonMeshComponent->SetCastHiddenShadow(bCannonFitted && bTopDownView);
 	}
 
 	// Same rule for the harness bracket: bolted on with the equipment, gone in the onboard views
@@ -9168,13 +9177,14 @@ void ASimCopterHelicopterPawn::UpdateAirframeVisibilityForView()
 	// it belongs to the harness rather than to the rope being out.
 	if (HeliBracketMeshComponent != nullptr)
 	{
-		const bool bShowBracket =
+		const bool bBracketFitted =
 			bUsingOriginalMesh &&
 			bUsingOriginalBracketMesh &&
-			!bOnboardView &&
 			IsToolAvailable(ESimCopterHelicopterTool::RescueHarness);
+		const bool bShowBracket = bBracketFitted && !bOnboardView;
 		HeliBracketMeshComponent->SetVisibility(bShowBracket);
 		HeliBracketMeshComponent->SetHiddenInGame(!bShowBracket);
+		HeliBracketMeshComponent->SetCastHiddenShadow(bBracketFitted && bTopDownView);
 	}
 }
 
