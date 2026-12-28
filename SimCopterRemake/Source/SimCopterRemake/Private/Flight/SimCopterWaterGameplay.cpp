@@ -56,8 +56,8 @@ namespace SimCopterWaterGameplay
 	int32 FWaterTankClock::Advance(const int32 Delta1616)
 	{
 		Carry1616 += FMath::Max(0, Delta1616);
-		const int32 Frames = Carry1616 / SimulationStep1616;
-		Carry1616 -= Frames * SimulationStep1616;
+		const int32 Frames = Carry1616 / TankFrame1616;
+		Carry1616 -= Frames * TankFrame1616;
 		return Frames;
 	}
 
