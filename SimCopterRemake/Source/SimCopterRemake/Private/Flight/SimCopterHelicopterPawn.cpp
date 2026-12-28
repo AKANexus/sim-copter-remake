@@ -8183,6 +8183,15 @@ bool ASimCopterHelicopterPawn::StepRopeState()
 	UWorld* World = GetWorld();
 	FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(SimCopterRope), false, this);
 	const float CollisionRadiusCm = SimCopterEffectFX::OriginalUnitToCm;
+	ASimCity2000CityActor* City = ResolveCityActor();
+	// Water is not solid to the rope. FUN_004883a0 only tests nodes against placed objects and
+	// stops them at the FUN_004ae7a0 surface below. The water quads share the terrain mesh, so
+	// sweeping against it held the bucket two units up, exactly on the fill tolerance.
+	FCollisionQueryParams OverWaterQueryParams = QueryParams;
+	if (City != nullptr)
+	{
+		OverWaterQueryParams.AddIgnoredComponent(City->GetTerrainCollisionComponent());
+	}
 	for (int32 NodeIndex = RopeFirstActiveNode + 1;
 		NodeIndex < SimCopterWaterGameplay::RopeNodeCount;
 		++NodeIndex)
@@ -8204,6 +8213,12 @@ bool ASimCopterHelicopterPawn::StepRopeState()
 
 		FVector Desired = Anchor + CurrentOffset;
 		bool bNodeCollision = false;
+		float SurfaceZ = 0.0f;
+		uint8 TerrainClass = 0xff;
+		const bool bOverWater =
+			City != nullptr &&
+			City->TryGetWaterGameplaySurface(Desired, SurfaceZ, TerrainClass) &&
+			SimCopterWaterGameplay::IsWaterTerrainClass(TerrainClass);
 		if (World != nullptr)
 		{
 			FHitResult Hit;
@@ -8214,22 +8229,25 @@ bool ASimCopterHelicopterPawn::StepRopeState()
 				FQuat::Identity,
 				ECC_Visibility,
 				FCollisionShape::MakeSphere(CollisionRadiusCm),
-				QueryParams))
+				bOverWater ? OverWaterQueryParams : QueryParams))
 			{
 				Desired = Hit.Location + Hit.Normal * CollisionRadiusCm;
 				bNodeCollision = true;
 			}
 		}
 
-		float SurfaceZ = 0.0f;
-		uint8 TerrainClass = 0xff;
-		if (ASimCity2000CityActor* City = ResolveCityActor();
-			City != nullptr &&
-			City->TryGetWaterGameplaySurface(Desired, SurfaceZ, TerrainClass) &&
-			Desired.Z < SurfaceZ + CollisionRadiusCm)
+		if (City != nullptr &&
+			City->TryGetWaterGameplaySurface(Desired, SurfaceZ, TerrainClass))
 		{
-			Desired.Z = SurfaceZ + CollisionRadiusCm;
-			bNodeCollision = true;
+			const float RestZ = SurfaceZ +
+				static_cast<float>(SimCopterWaterGameplay::RopeRestClearance1616(TerrainClass)) *
+				SimCopterEffectFX::Fixed1616ToCm;
+			if (Desired.Z < RestZ)
+			{
+				Desired.Z = RestZ;
+				// Only a strike on something solid spills the bucket; dipping it does not.
+				bNodeCollision |= !SimCopterWaterGameplay::IsWaterTerrainClass(TerrainClass);
+			}
 		}
 
 		// The original resolves terrain/object penetration first, then normalizes this node back

@@ -60,6 +60,15 @@ bool FSimCopterWaterFillDumpTest::RunTest(const FString& Parameters)
 		TEXT("terrain-class gate"),
 		CanFillBucket(true, 0x100000, 0x100000, 10));
 
+	// Regression: a bucket lying on the water with the rope slack has to fill, with room to spare.
+	for (const uint8 WaterClass : { static_cast<uint8>(0), static_cast<uint8>(5) })
+	{
+		TestTrue(
+			TEXT("a bucket at rest on the water is well inside the fill tolerance"),
+			CanFillBucket(true, 0x100000 + RopeRestClearance1616(WaterClass) + FixedOne, 0x100000, WaterClass));
+	}
+	TestEqual(TEXT("land keeps the one-unit clearance"), RopeRestClearance1616(0x10), FixedOne);
+
 	TestEqual(TEXT("one fill frame adds 30 pounds"), FillBucketFrame(0, 1548, FillPoundsPerFrame), 30);
 	TestEqual(TEXT("fill caps at max load"), FillBucketFrame(1540, 1548, FillPoundsPerFrame), 1548);
 	TestEqual(TEXT("one dump frame removes 21 pounds"), DumpBucketFrame(100, DumpPoundsPerFrame), 79);
