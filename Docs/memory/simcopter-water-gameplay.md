@@ -1,6 +1,6 @@
 ﻿# SimCopter water gameplay
 
-*"Water/bucket/cannon gameplay — the douse comes from particle impact (strength = remaining life), never from the bucket; plan at Docs/WaterGameplayDecompilePlan.md"*
+*"Water/bucket/cannon gameplay — the douse comes from particle impact (strength = `(5.0 - life) / 5.0`), never from the bucket; plan at Docs/WaterGameplayDecompilePlan.md"*
 
 *Recorded 2026-07-24; ported into the repo 2026-07-29.*
 
@@ -10,10 +10,14 @@ worth keeping out of band:
 
 - **The bucket never douses.** `FUN_00488060` emits ONE type-6 particle per
   frame; `FUN_00490690` (the only caller of `FUN_004a50c0`) douses when that
-  particle hits a burning cell. Strength = the particle's **remaining life**
+  particle hits a burning cell. It is handed the remaining life
   (`p[1]`, starts `0x50000` = 5.0s, decays by the frame delta), quartered for
-  bucket water (flag `0x40`) and full for cannon water (flag `0x20`). So water
-  dropped from high up extinguishes less. A per-frame douse from the bucket
+  bucket water (flag `0x40`) and full for cannon water (flag `0x20`), and uses
+  `(0x50000 - that) / 0x50000` as the strength, on the first flame in range only.
+  Only the cell the drop landed in is searched: the building's own footprint, never the street or
+  the building next door, even when they are inside Fire Radius.
+  So a drop gets **stronger** as it flies, and cannon water is weak up close. An
+  earlier note here said the opposite and the port followed it. A per-frame douse from the bucket
   position cannot reproduce any of that.
 - **There is a water cannon**, entirely absent from the remake: input action
   `0x10`, capability bit `DAT_00504060 & 0x10`, emitter `heli[0x57] = 5`, muzzle

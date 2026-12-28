@@ -2458,8 +2458,10 @@ int32 FSimCopterMissionSystem::DouseAtLocalOffset(int32 TileX, int32 TileY, int3
 	const int64 ImpactGlobalZ1616 =
 		-static_cast<int64>(TileX) * TileSpan1616 + LocalZ1616;
 
-	int32 InRange = 0;
-	for (int32 i = 0; i < MaxFlames; ++i)
+	// FUN_004a48e0 links each new flame at the head of its cell's list, so the original meets the
+	// newest first. Slots are handed out in ascending order, so walking them backwards gives the
+	// same order until a freed slot is reused.
+	for (int32 i = MaxFlames - 1; i >= 0; --i)
 	{
 		FSimCopterFlame& Flame = Flames[i];
 		if (!Flame.bActive)
@@ -2471,29 +2473,39 @@ int32 FSimCopterMissionSystem::DouseAtLocalOffset(int32 TileX, int32 TileY, int3
 			static_cast<int64>(Flame.TileY) * TileSpan1616 + Flame.PosX;
 		const int64 FlameGlobalZ1616 =
 			-static_cast<int64>(Flame.TileX) * TileSpan1616 + Flame.PosZ;
+
+		// FUN_00490690 hands over the scene cell the drop struck, and FUN_004a50c0 only walks that
+		// cell's flames. A building of N tiles is one cell reaching N * 32 units from its centre, so
+		// water that lands next door or in the street does nothing, however close the flame is.
+		const int64 CellHalfSpan1616 = TileSpan1616 / 2 *
+			(World != nullptr ? FMath::Max(1, World->GetBuildingFootprintSize(Flame.TileX, Flame.TileY)) : 1);
+		if (FMath::Abs(ImpactGlobalX1616 - (FlameGlobalX1616 - Flame.PosX)) > CellHalfSpan1616 ||
+			FMath::Abs(ImpactGlobalZ1616 - (FlameGlobalZ1616 - Flame.PosZ)) > CellHalfSpan1616)
+		{
+			continue;
+		}
+
 		const int64 DeltaX1616 = FMath::Abs(ImpactGlobalX1616 - FlameGlobalX1616);
 		const int64 DeltaZ1616 = FMath::Abs(ImpactGlobalZ1616 - FlameGlobalZ1616);
 
-		// Water on the spatial cell stalls every flame in it: the original pushes each burn
-		// countdown out by 3.0s before the range test, so a watched fire stops climbing.
-		if (DeltaX1616 < TileSpan1616 && DeltaZ1616 < TileSpan1616)
-		{
-			Flame.BurnCountdown += 0x30000;
-		}
+		// Water on the spatial cell stalls each flame it is tested against: the original pushes the
+		// burn countdown out by 3.0s before the range test, so a watched fire stops climbing.
+		Flame.BurnCountdown += 0x30000;
 
 		if (DeltaX1616 >= Radius || DeltaZ1616 >= Radius)
 		{
 			continue;
 		}
 
-		++InRange;
+		// One drop, one flame: FUN_004a50c0 leaves its list walk at the first flame in range.
 		Flame.DouseHealth1616 -= Damage;
 		if (Flame.DouseHealth1616 < 0)
 		{
 			RemoveFlame(i, /*bDoused*/ true);
 		}
+		return 1;
 	}
-	return InRange;
+	return 0;
 }
 
 void FSimCopterMissionSystem::SpreadFireFrom(const FSimCopterFlame& Flame)

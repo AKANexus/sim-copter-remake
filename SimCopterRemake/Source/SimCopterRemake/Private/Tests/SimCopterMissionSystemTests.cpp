@@ -433,8 +433,28 @@ bool FSimCopterMissionSystemFireDouseTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Dousing an empty tile reports no flames in range"), System.DouseAtTile(0, 0), 0);
 	TestEqual(TEXT("Flames unchanged after dousing empty tile"), System.GetActiveFlameCount(), InitialFlames);
 
-	// The first douse over the fire tile should report the flames in range.
-	TestTrue(TEXT("Dousing the fire tile reports flames in range"), System.DouseAtTile(30, 40) >= InitialFlames);
+	// FUN_004a50c0 stops at the first flame in range, however many share the tile.
+	auto TotalDouseHealth = [&System]()
+	{
+		int64 Total = 0;
+		for (const FSimCopterFlame& Flame : System.GetFlames())
+		{
+			Total += Flame.bActive ? Flame.DouseHealth1616 : 0;
+		}
+		return Total;
+	};
+	const int64 HealthBefore = TotalDouseHealth();
+	TestEqual(TEXT("One drop on the fire tile hits one flame"), System.DouseAtTile(30, 40), 1);
+	TestTrue(TEXT("One drop drains one flame's worth of Douse Mult"),
+		HealthBefore - TotalDouseHealth() ==
+			static_cast<int64>((1 - System.GetDifficultyTier()) * 3 + System.Tuning.FireDouseMult) * 0x10000);
+
+	// The flame sits at (0, +16) in a one-tile cell. Both drops are inside Fire Radius, but only the
+	// first is still on the burning tile.
+	TestEqual(TEXT("A drop at the edge of the burning tile reaches the flame"),
+		System.DouseAtLocalOffset(30, 40, 0x1f0000, 0x100000, 1), 1);
+	TestEqual(TEXT("A drop just past the burning tile does nothing"),
+		System.DouseAtLocalOffset(30, 40, 0x210000, 0x100000, 1), 0);
 
 	// Sustained water extinguishes every flame and credits them as doused (not expired).
 	int32 Guard = 0;
@@ -488,17 +508,24 @@ bool FSimCopterMissionSystemFootprintFireDouseTest::RunTest(const FString& Param
 		return false;
 	}
 
-	const int32 InitialHealth = Flames[OuterFlameIndex].DouseHealth1616;
+	auto TotalDouseHealth = [&System]()
+	{
+		int64 Total = 0;
+		for (const FSimCopterFlame& Flame : System.GetFlames())
+		{
+			Total += Flame.bActive ? Flame.DouseHealth1616 : 0;
+		}
+		return Total;
+	};
+	const int64 InitialHealth = TotalDouseHealth();
 	// The visible point is +80 source X and +64 source Z from anchor tile (30, 40).
 	// That same world location belongs to tile (29, 41), at local (+16, 0).
 	const int32 FlamesHit =
 		System.DouseAtLocalOffset(29, 41, 0x100000, 0, 1);
-	TestTrue(TEXT("Water landing on an outer visible flame reaches its anchor-tile record"), FlamesHit >= 1);
+	TestEqual(TEXT("Water landing on an outer visible flame reaches its anchor-tile record"), FlamesHit, 1);
 
-	const FSimCopterFlame& OuterFlameAfter = System.GetFlames()[OuterFlameIndex];
-	TestTrue(
-		TEXT("The outer visible flame takes douse damage"),
-		!OuterFlameAfter.bActive || OuterFlameAfter.DouseHealth1616 < InitialHealth);
+	// A second flame can share this corner and take the drop instead, so check the pool.
+	TestTrue(TEXT("The outer corner takes douse damage"), TotalDouseHealth() < InitialHealth);
 	return true;
 }
 

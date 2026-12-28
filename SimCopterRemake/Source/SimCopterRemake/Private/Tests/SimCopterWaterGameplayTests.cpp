@@ -161,9 +161,25 @@ bool FSimCopterWaterImpactStrengthTest::RunTest(const FString& Parameters)
 	const FWaterImpact Bucket = ResolveImpact(EWaterEmitter::Bucket, RemainingLife, false);
 	TestTrue(TEXT("cannon land impact douses"), Cannon.bDouse);
 	TestTrue(TEXT("bucket land impact douses"), Bucket.bDouse);
-	TestEqual(TEXT("cannon strength is remaining life"), Cannon.DouseStrength1616, RemainingLife);
-	TestEqual(TEXT("bucket strength is one quarter remaining life"), Bucket.DouseStrength1616, RemainingLife >> 2);
-	TestEqual(TEXT("same-life cannon to bucket ratio is four"), Cannon.DouseStrength1616 / Bucket.DouseStrength1616, 4);
+	// FUN_004a50c0: (5.0 - life) / 5.0, with the bucket's life quartered first.
+	TestEqual(TEXT("cannon strength is the spent share of its life"),
+		Cannon.DouseStrength1616, FixedDiv(0x20000, 0x50000));
+	TestEqual(TEXT("bucket strength quarters the remaining life first"),
+		Bucket.DouseStrength1616, FixedDiv(0x50000 - 0xc000, 0x50000));
+	TestTrue(TEXT("at the same life a bucket drop is the stronger one"),
+		Bucket.DouseStrength1616 > Cannon.DouseStrength1616);
+	TestEqual(TEXT("a cannon drop fresh from the muzzle is worth nothing"),
+		ResolveImpact(EWaterEmitter::Cannon, InitialParticleLife1616, false).DouseStrength1616, 0);
+
+	// Drops needed on one flame at tier 1, with the shipped Douse Points 37.3 and Douse Mult 21.
+	auto DropsToKill = [](const int32 Strength1616)
+	{
+		return static_cast<int32>(37.3 * FixedOne) / (21 * Strength1616) + 1;
+	};
+	TestEqual(TEXT("one second out, the cannon needs nine drops"),
+		DropsToKill(ResolveImpact(EWaterEmitter::Cannon, 0x40000, false).DouseStrength1616), 9);
+	TestEqual(TEXT("one second out, the bucket needs three drops"),
+		DropsToKill(ResolveImpact(EWaterEmitter::Bucket, 0x40000, false).DouseStrength1616), 3);
 	TestEqual(TEXT("strong land impact uses class 9"), Cannon.PuffClass, static_cast<uint8>(9));
 
 	const FWaterImpact Weak = ResolveImpact(EWaterEmitter::Cannon, 0x1ffff, false);
@@ -185,12 +201,12 @@ bool FSimCopterWaterImpactStrengthTest::RunTest(const FString& Parameters)
 	const FWaterImpact TravelImpact =
 		ResolveImpact(EWaterEmitter::Cannon, Travel.Life1616, false);
 	TestEqual(
-		TEXT("impact strength follows life remaining after travel"),
+		TEXT("impact strength follows the life spent in travel"),
 		TravelImpact.DouseStrength1616,
-		Travel.Life1616);
+		FixedDiv(InitialParticleLife1616 - Travel.Life1616, InitialParticleLife1616));
 	TestTrue(
-		TEXT("longer travel produces less douse strength"),
-		TravelImpact.DouseStrength1616 < InitialParticleLife1616);
+		TEXT("longer travel produces more douse strength"),
+		TravelImpact.DouseStrength1616 < Cannon.DouseStrength1616);
 	return true;
 }
 

@@ -61,7 +61,7 @@ approximation with no counterpart in the original:
   tile under the bucket directly, once per frame, at a hardcoded `0x10000`
   strength. **The original never douses from the bucket.** The bucket emits a
   water *particle*; the particle flies, ages, and only calls the douse when it
-  collides with a burning cell — at a strength equal to its own remaining life.
+  collides with a burning cell — at a strength set by its remaining life (§2.6).
   That is the whole reason the current version feels wrong: there is no travel
   time, no miss, no spread, and no dependence on where the water lands.
 - The rope is a scaled cylinder and the bucket a scaled cube hanging at a fixed
@@ -69,8 +69,7 @@ approximation with no counterpart in the original:
   the water load, whose nodes collide with the world, and whose swing velocity
   is what throws the water sideways when it is dumped.
 - There is no water cannon at all. The original has a second, entirely separate
-  delivery system (see §3.2) that douses at **four times** the bucket's
-  per-particle strength.
+  delivery system (see §3.2) with its own per-particle strength (§2.6).
 
 So the fix is not tuning. The bucket has to stop being a douse emitter and
 become a particle emitter, and the particle system has to own the douse.
@@ -172,7 +171,7 @@ mechanism, not two.
 Both water types live in the 70-slot pool `DAT_005d4f30` and are spawned by
 `FUN_0048e0b0`:
 
-| Type | Class flag | Emitter | Face | Douse strength at impact |
+| Type | Class flag | Emitter | Face | Value passed to the douse |
 | ---: | ---: | --- | ---: | --- |
 | 5 | `0x20` | water cannon | `0x1a` class 3 | `life` (full) |
 | 6 | `0x40` | bucket | `0x1a` class 0 | `life >> 2` |
@@ -192,8 +191,11 @@ Both water types live in the 70-slot pool `DAT_005d4f30` and are spawned by
   and sound `0xf`, with no douse.
 
 This is the single most important structural fact in this document:
-**douse strength is the particle's remaining life, so water thrown from high up
-or from far away extinguishes less.** The remake's fixed `0x10000` cannot
+**douse strength depends on how long the particle has flown.** `FUN_004a50c0`
+does not use the life it receives directly: its strength is
+`(0x50000 - life) / 0x50000`, so a drop gets *stronger* as it flies, and it is
+spent on the first flame in range only. (Corrected 2026-12-27; this section used
+to say the opposite, and the first port followed it.) The remake's fixed `0x10000` cannot
 reproduce that, and neither can any per-frame call from the bucket.
 
 ---
@@ -316,7 +318,7 @@ the original.
 
 1. **Particle-owned douse.** Tier 2 (`FUN_0048e0b0`, `FUN_0048ed00`,
    `FUN_00490690`) plus the two collision primitives. Move the douse call out of
-   `DumpWaterAt` and into particle impact, with strength = remaining life.
+   `DumpWaterAt` and into particle impact, with strength from remaining life (§2.6).
    Closes gap 7 of `Docs/FireAndDemolitionGaps.md` properly rather than
    patching the strength term.
 2. **Water world queries.** `FUN_004ae7a0` and the two grids, so "is the bucket
@@ -339,7 +341,7 @@ Tier 4's spawners come along with whichever step first needs them —
 - `SimCopter.Water.*` automation covering, at minimum: fill rate and cap in
   pounds; the three-part fill gate; particle life decay and drag constants for
   both types; douse strength as a function of travel time; a bucket drop and a
-  cannon drop producing a 4:1 strength ratio on the same flame; a drop landing
+  cannon drop producing the §2.6 strengths on the same flame; a drop landing
   on water producing a splash and *no* douse.
 - A determinism check: the same emitter state and the same frame delta must
   produce the same particle path, so the fixed-point integration can be
