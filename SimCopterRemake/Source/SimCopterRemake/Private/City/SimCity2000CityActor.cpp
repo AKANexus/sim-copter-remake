@@ -5722,6 +5722,11 @@ bool ASimCity2000CityActor::TryGetRoadSurfaceWorldZ(
 	return true;
 }
 
+const UPrimitiveComponent* ASimCity2000CityActor::GetTerrainCollisionComponent() const
+{
+	return TerrainMeshComponent;
+}
+
 bool ASimCity2000CityActor::TryGetWaterGameplaySurface(
 	const FVector& WorldLocation,
 	float& OutSurfaceWorldZ,

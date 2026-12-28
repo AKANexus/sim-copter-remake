@@ -148,6 +148,11 @@ namespace SimCopterWaterGameplay
 		return TerrainClass < 10;
 	}
 
+	int32 RopeRestClearance1616(const uint8 TerrainClass)
+	{
+		return IsWaterTerrainClass(TerrainClass) ? 0 : FixedOne;
+	}
+
 	bool CanFillBucket(
 		const bool bAttachmentActive,
 		const int32 BucketHeight1616,
