@@ -641,4 +641,19 @@ bool FSimCopterDispatchSpiralTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FSimCopterDispatchReplanTest,
+	"SimCopter.Dispatch.ReplanFromNodeAhead",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FSimCopterDispatchReplanTest::RunTest(const FString& Parameters)
+{
+	const TArray<int32> Neighbors = {4, 6};
+	TestTrue(TEXT("a car keeps driving to the next node"), CanReplanFromNodeAhead(5, 6, Neighbors));
+	TestTrue(TEXT("a car still short of its own tile's node keeps it"), CanReplanFromNodeAhead(5, 5, Neighbors));
+	TestFalse(TEXT("a car knocked off its route plans from where it stands"), CanReplanFromNodeAhead(5, 9, Neighbors));
+	TestFalse(TEXT("a car with no node plans from where it stands"), CanReplanFromNodeAhead(5, INDEX_NONE, Neighbors));
+	return true;
+}
+
 #endif // WITH_DEV_AUTOMATION_TESTS

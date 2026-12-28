@@ -23,6 +23,15 @@ bool IsIntersectionTileId(int32 XbldId)
 	return XbldId >= 0x27 && XbldId <= 0x2b;
 }
 
+bool CanReplanFromNodeAhead(
+	const int32 CurrentNode,
+	const int32 NodeAhead,
+	const TArray<int32>& CurrentNeighbors)
+{
+	return NodeAhead != INDEX_NONE &&
+		(NodeAhead == CurrentNode || CurrentNeighbors.Contains(NodeAhead));
+}
+
 // SCHOOK: TileCost 0x004bc250 (also FUN_004bf2c0 heuristic, FUN_0049b060)
 int32 TileCost(const FIntPoint& A, const FIntPoint& B)
 {

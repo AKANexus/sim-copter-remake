@@ -260,6 +260,13 @@ public:
 	virtual bool CanRouteBetween(const FIntPoint& FromRoadTile, const FIntPoint& ToRoadTile) const = 0;
 };
 
+// FUN_004be5e0 re-plans a moving vehicle from the node it is driving to. That only holds while the
+// node is the one the vehicle stands on or the next one along; a car bumped elsewhere must not.
+SIMCOPTERREMAKE_API bool CanReplanFromNodeAhead(
+	int32 CurrentNode,
+	int32 NodeAhead,
+	const TArray<int32>& CurrentNeighbors);
+
 struct SIMCOPTERREMAKE_API FDispatchOutcome
 {
 	EDispatchResult Result = EDispatchResult::InvalidTarget;
