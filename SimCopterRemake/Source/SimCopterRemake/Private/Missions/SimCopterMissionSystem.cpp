@@ -1,5 +1,6 @@
 #include "Missions/SimCopterMissionSystem.h"
 #include "Audio/SimCopterSoundTable.h"
+#include "Flight/SimCopterWaterTestLog.h"
 #include "Formats/SimCopterPeopleCityRules.h"
 #include "Formats/SimCopterTweakReader.h"
 #include "Missions/SimCopterRiotLog.h"
@@ -2227,6 +2228,10 @@ bool FSimCopterMissionSystem::SpawnFlame(int32 FireObjectIndex, int32 TileX, int
 	PostEvent(EVT_FlameCreated, EventId, 1, (Flags & 1) != 0);
 	ActiveFlameCount++;
 	FireObjects[FireObjectIndex].FlameCount++;
+	SimCopterWaterTest::Counters.FlameHits[SlotIndex] = 0;
+	UE_LOG(LogTemp, Display, TEXT("[WaterTest] flame %d created: event %d, tile %d,%d, footprint %d, tier %d, health %.2f, active flames %d. %s"),
+		SlotIndex, EventId, TileX, TileY, Footprint, DifficultyTier,
+		Flame.DouseHealth1616 / 65536.0, ActiveFlameCount, *SimCopterWaterTest::Counters.ToString());
 
 	if (World != nullptr)
 	{
@@ -2290,6 +2295,10 @@ void FSimCopterMissionSystem::RemoveFlame(int32 FlameIndex, bool bDoused)
 
 	Flame.bActive = false;
 	ActiveFlameCount--;
+	UE_LOG(LogTemp, Display, TEXT("[WaterTest] flame %d %s after %d hits, active flames %d. %s"),
+		FlameIndex, bDoused ? TEXT("doused") : TEXT("burned out"),
+		SimCopterWaterTest::Counters.FlameHits[FlameIndex], ActiveFlameCount,
+		*SimCopterWaterTest::Counters.ToString());
 
 	PostEvent(bDoused ? EVT_FlameDoused : EVT_FlameExpired, Flame.EventId, 1, false);
 
@@ -2499,6 +2508,12 @@ int32 FSimCopterMissionSystem::DouseAtLocalOffset(int32 TileX, int32 TileY, int3
 
 		// One drop, one flame: FUN_004a50c0 leaves its list walk at the first flame in range.
 		Flame.DouseHealth1616 -= Damage;
+		SimCopterWaterTest::FCounters& Test = SimCopterWaterTest::Counters;
+		++(Test.bImpactIsCannon ? Test.CannonHits : Test.BucketOrTruckHits);
+		++Test.FlameHits[i];
+		UE_LOG(LogTemp, Display, TEXT("[WaterTest] flame %d hit %d by %s: strength %.3f, damage %.2f, health left %.2f"),
+			i, Test.FlameHits[i], Test.bImpactIsCannon ? TEXT("cannon") : TEXT("bucket/truck"),
+			Strength1616 / 65536.0, Damage / 65536.0, Flame.DouseHealth1616 / 65536.0);
 		if (Flame.DouseHealth1616 < 0)
 		{
 			RemoveFlame(i, /*bDoused*/ true);

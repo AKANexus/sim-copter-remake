@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "Flight/SimCopterHelicopterPawn.h"
+#include "Flight/SimCopterWaterTestLog.h"
 #include "UI/SSimCopterMegaphoneCarousel.h"
 #include "Game/SimCopterPlayerController.h"
 
@@ -8411,6 +8412,7 @@ void ASimCopterHelicopterPawn::EmitBucketWaterFrame()
 	BucketWaterPounds = SimCopterWaterGameplay::DumpBucketFrame(
 		BucketWaterPounds,
 		FMath::RoundToInt(RopeTuning.BucketDumpPoundsPerFrame));
+	++SimCopterWaterTest::Counters.BucketFired;
 	WaterFXComponent->SpawnEffect(
 		ESimCopterEffectType::BucketDrip,
 		SpawnWorld,
@@ -8449,6 +8451,7 @@ void ASimCopterHelicopterPawn::EmitWaterCannonFrame()
 	BucketWaterPounds = SimCopterWaterGameplay::DumpBucketFrame(
 		BucketWaterPounds,
 		SimCopterWaterGameplay::CannonPoundsPerFrame);
+	++SimCopterWaterTest::Counters.CannonFired;
 	WaterFXComponent->SpawnEffect(
 		ESimCopterEffectType::Spray,
 		SpawnWorld,

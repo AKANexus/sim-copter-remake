@@ -10,6 +10,7 @@
 #include "Engine/World.h"
 #include "Flight/SimCopterHelicopterPawn.h"
 #include "Flight/SimCopterWaterGameplay.h"
+#include "Flight/SimCopterWaterTestLog.h"
 #include "Formats/MaxisMeshLibrary.h"
 #include "Formats/MaxisMeshReader.h"
 #include "GameFramework/PlayerController.h"
@@ -1034,6 +1035,9 @@ void USimCopterParticleFXComponent::AdvanceWaterTrajectoryStep(
 		{
 			if (ASimCopterMissionSystemActor* Mission = ResolveMissionActor())
 			{
+				SimCopterWaterTest::FCounters& Test = SimCopterWaterTest::Counters;
+				Test.bImpactIsCannon = Emitter == SimCopterWaterGameplay::EWaterEmitter::Cannon;
+				++(Test.bImpactIsCannon ? Test.CannonLanded : Test.BucketOrTruckLanded);
 				Mission->ApplyWaterParticleImpact(Impact, Result.DouseStrength1616);
 			}
 		}

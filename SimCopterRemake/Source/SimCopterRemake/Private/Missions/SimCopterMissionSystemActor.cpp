@@ -3,6 +3,7 @@
 #include "Missions/SimCopterMissionSystemActor.h"
 #include "Audio/SimCopterAudioSubsystem.h"
 #include "Flight/SimCopterHelicopterPawn.h"
+#include "Flight/SimCopterWaterTestLog.h"
 #include "Ground/SimCopterAmbientVehicles.h"
 #include "Ground/SimCopterFireRenderComponent.h"
 #include "Ground/SimCopterParticleFX.h"
@@ -3429,6 +3430,7 @@ void ASimCopterMissionSystemActor::SpawnServiceWaterJet(const FVector& TruckWorl
 	ServiceJetWorld = TruckWorld;
 	ServiceJetLastSeconds = GetWorld() != nullptr ? GetWorld()->GetTimeSeconds() : 0.0;
 
+	++SimCopterWaterTest::Counters.TruckFired;
 	const bool bSpawned = FireSmokeComponent->SpawnEffect(
 		ESimCopterEffectType::BucketDrip,
 		NozzleWorld,
