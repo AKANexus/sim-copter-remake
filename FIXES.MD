@@ -166,19 +166,21 @@ helicopter's `Max Load`, and fuel and passengers do not reduce it. Each game fra
 **Cause.** The remake used the same capacities and per-frame amounts, but applied them on
 every flight step (`ASimCopterHelicopterPawn::UpdateRopeAndBucket`). A step is at most 1/60 s, so
 there are at least about 60 per second, and one per frame above 60 fps. A frame slightly longer than
-1/60 s runs two steps, so 59 fps can spend water about 118 times per second. Against the 20 fps the
-port uses as the original's reference, water is spent at least 3 times faster: a full Jet Ranger tank
-lasts 7.8 s on the cannon at 20 steps per second, 2.6 s at 60 and 1.1 s at 144. Filling is faster by
+1/60 s runs two steps, so 59 fps can spend water about 118 times per second. Against an original
+running at 30 fps, water is spent at least twice as fast: a full Jet Ranger tank lasts 5.2 s on the
+cannon at 30 steps per second, 2.6 s at 60 and 1.1 s at 144. Filling is faster by
 the same factor. The droplets' flight already runs on a fixed 0.05 s step
 (`SimulationStep1616`); the tank did not.
 
-**To confirm.** 20 fps is an inference. The original's real frame rate depended on the computer.
+**Reference.** 30 fps is a choice, not a recovered figure. The original's main loop (`FUN_00449850`)
+has no frame limiter, so its rate depended on the computer.
 
-**Fix.** Filling, dumping and the cannon run on the same 0.05 s step as the droplets, one drop per step.
+**Fix.** Filling, dumping and the cannon run on a fixed 1/30 s step (`TankFrame1616`), one drop per
+step. The droplets' flight keeps its own 0.05 s step.
 
 **How to test.** Test it together with the next fix: [`claude/project-thread-44cjc1`](https://github.com/AKANexus/sim-copter-remake/tree/claude/project-thread-44cjc1) is this
-fork's `main` with both. Hold the cannon with a full tank: a Jet Ranger should last about 8 seconds
-at any frame rate.
+fork's `main` with both. Hold the cannon with a full tank: a Jet Ranger should last about 5 seconds
+and a Dauphin about 12, at any frame rate.
 
 ### Water cannon puts fires out with a single drop
 
