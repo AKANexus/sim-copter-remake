@@ -1930,12 +1930,10 @@ void ASimCopterMissionSystemActor::UpdateEmergencySirenAudio()
 	};
 	for (const FSirenRoute& Route : Routes)
 	{
-		const ASimCopterGroundAgent* Agent =
-			TrafficSystem->FindNearestServiceVehicleAgent(Listener, Route.Service);
-		DriveSiren(
-			Route.SoundId,
-			Agent != nullptr,
-			Agent != nullptr ? FVector::Dist(Agent->GetActorLocation(), Listener) : 0.0);
+		double DistanceCm = 0.0;
+		const bool bHasSiren =
+			TrafficSystem->TryGetNearestSirenDistance(Listener, Route.Service, DistanceCm);
+		DriveSiren(Route.SoundId, bHasSiren, DistanceCm);
 	}
 
 	// The hose loop follows whichever truck last fired its monitor. A truck sprays on a timer,
