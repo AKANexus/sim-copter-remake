@@ -24,6 +24,7 @@ Fixes that already have code:
 | [Chasing police car turns back mid-road](#chasing-police-car-turns-back-mid-road) | Yes | Yes | No, waiting for my review |
 | [Police give up while the burglar is still driving](#police-give-up-while-the-burglar-is-still-driving) | Yes | Yes | No, waiting for my review |
 | [Voice lines missing when calling a unit](#voice-lines-missing-when-calling-a-unit) | Yes | Yes | No, waiting for my review |
+| [Emergency sirens never turn off](#emergency-sirens-never-turn-off) | No, in PR 20 | No | No |
 | [Black trees and signs](#black-trees-and-signs) | No, on hold | No | No |
 
 The first nine compile in Unreal. Their automation tests have not been run.
@@ -91,29 +92,6 @@ function that opens it has not been found yet. In the remake, the right mouse bu
 camera, so the two uses have to be reconciled.
 
 **Related.** "Recall only the service under the spotlight" in [CHANGES.MD](CHANGES.MD).
-
-### Emergency sirens never turn off
-
-**Bug.** The police siren stays on after the officer gets out and while the car drives back to the
-station. It should be off in both cases. The remake does the same with ambulances and fire trucks.
-
-**Original game, from the decompile.** The three services follow the same rule. The siren plays only
-while the vehicle drives to the call, and stops when the vehicle halts there, before the crew gets
-out. It stays off during the work and on the way back.
-
-| Service | Update function | Siren call | Plays in |
-| --- | --- | --- | --- |
-| Police | `FUN_004b9e40` | `0x4ba75d`, `0x4ba3cf` | Driving to the call (state 4) and F5 chase (state 3) |
-| Ambulance | `FUN_004b8f60` | `0x4b91d0` | Driving to the call (state 4) |
-| Fire truck | `0x4b94b0`, not in the Ghidra export | `0x4b96fd` | Driving to the call (state 4) |
-
-Each call reports the vehicle's distance through `FUN_004bdc20`, and the mixer `FUN_004a1d50` plays
-one siren per service for the nearest vehicle that reported. While spraying, the fire truck plays the
-hose sound (`0x14`) instead.
-
-**In the remake.** `UpdateEmergencySirenAudio` takes the nearest vehicle of each service from
-`FindNearestServiceVehicleAgent`, which accepts any state. Only responding and chasing vehicles
-should count. That function also has another caller, so the filter should not go inside it.
 
 ### Sun leaks through the hangar roof
 
@@ -388,6 +366,40 @@ PR 17 show it. Neither is in the branch to send.
 police). Keep calling the same one until none is free. Aim more than four tiles from any road for
 "no route". Recall with Shift and the same key with the light on the vehicle, and with X in the
 controller's menu.
+
+### Emergency sirens never turn off
+
+- **Status:** written, not merged into this fork's `main` yet. Not compiled or tested in the game.
+- **Original issue:** none known
+- **Fork PR:** [PR 20](https://github.com/AKANexus/sim-copter-remake/pull/20)
+- **Branch to send:** [`claude/project-thread-lolakt`](https://github.com/AKANexus/sim-copter-remake/tree/claude/project-thread-lolakt)
+
+**Bug.** The police siren stays on after the officer gets out and while the car drives back to the
+station. It should be off in both cases. The remake does the same with ambulances and fire trucks.
+
+**Original game, from the decompile.** The three services follow the same rule. The siren plays only
+while the vehicle drives to the call, and stops when the vehicle halts there, before the crew gets
+out. It stays off during the work and on the way back.
+
+| Service | Update function | Siren call | Plays in |
+| --- | --- | --- | --- |
+| Police | `FUN_004b9e40` | `0x4ba75d`, `0x4ba3cf` | Driving to the call (state 4) and F5 chase (state 3) |
+| Ambulance | `FUN_004b8f60` | `0x4b91d0` | Driving to the call (state 4) |
+| Fire truck | `0x4b94b0`, not in the Ghidra export | `0x4b96fd` | Driving to the call (state 4) |
+
+Each call reports the vehicle's distance through `FUN_004bdc20`, and the mixer `FUN_004a1d50` plays
+one siren per service for the nearest vehicle that reported. While spraying, the fire truck plays the
+hose sound (`0x14`) instead.
+
+**Cause.** The code is the same in the original project's `main` (`11977d3`).
+`UpdateEmergencySirenAudio` took the nearest vehicle of each service in any state.
+
+**Fix.** Only vehicles driving to a call or chasing count.
+
+**How to test.** Call each service (F2 fire, F3 ambulance, F4 police), one vehicle at a time. The siren
+should stop when the vehicle parks, before the crew gets out, and stay off on the way back. Repeat with
+the police in chase mode (F5) and after recalling a vehicle that is still on its way. With two vehicles
+of the same service out, the siren keeps playing while one of them is still driving to the call.
 
 ## Encerrados
 
