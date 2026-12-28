@@ -25,12 +25,12 @@ Fixes that already have code:
 | [Police give up while the burglar is still driving](#police-give-up-while-the-burglar-is-still-driving) | Yes | Yes | No, waiting for my review |
 | [Voice lines missing when calling a unit](#voice-lines-missing-when-calling-a-unit) | Yes | Yes | No, waiting for my review |
 | [Emergency sirens never turn off](#emergency-sirens-never-turn-off) | Yes | Yes | No, waiting for my review |
-| [Water runs out too fast in the air](#water-runs-out-too-fast-in-the-air) | No, waiting for the test | No | No |
-| [Water cannon puts fires out with a single drop](#water-cannon-puts-fires-out-with-a-single-drop) | No, waiting for the test | No | No |
-| [Bucket sits on top of the water and does not fill](#bucket-sits-on-top-of-the-water-and-does-not-fill) | No, waiting for the test | No | No |
+| [Water runs out too fast in the air](#water-runs-out-too-fast-in-the-air) | Yes | Yes | No, waiting for my review |
+| [Water cannon puts fires out with a single drop](#water-cannon-puts-fires-out-with-a-single-drop) | Yes | Yes | No, waiting for my review |
+| [Bucket sits on top of the water and does not fill](#bucket-sits-on-top-of-the-water-and-does-not-fill) | Yes | Yes | No, waiting for my review |
 | [Black trees and signs](#black-trees-and-signs) | No, on hold | No | No |
 
-The first ten compile in Unreal. Their automation tests have not been run.
+The first thirteen compile in Unreal. Their automation tests have not been run.
 
 ## Registrados
 
@@ -150,7 +150,7 @@ bake.
 
 ### Water runs out too fast in the air
 
-- **Status:** code ready, not compiled in Unreal and not tested in the game. Not in this fork's `main` yet.
+- **Status:** ready to send, waiting for my review. Nothing has been sent.
 - **Original issue:** none known
 - **Fork PR:** [PR 21](https://github.com/AKANexus/sim-copter-remake/pull/21)
 - **Branch to send:** [`claude/water-flow-rate`](https://github.com/AKANexus/sim-copter-remake/tree/claude/water-flow-rate)
@@ -178,13 +178,12 @@ has no frame limiter, so its rate depended on the computer.
 **Fix.** Filling, dumping and the cannon run on a fixed 1/30 s step (`TankFrame1616`), one drop per
 step. The droplets' flight keeps its own 0.05 s step.
 
-**How to test.** Test it together with the next fix: [`claude/project-thread-44cjc1`](https://github.com/AKANexus/sim-copter-remake/tree/claude/project-thread-44cjc1) is this
-fork's `main` with both. Hold the cannon with a full tank: a Jet Ranger should last about 5 seconds
+**How to test.** Test it together with the next fix. Hold the cannon with a full tank: a Jet Ranger should last about 5 seconds
 and a Dauphin about 12, at any frame rate.
 
 ### Water cannon puts fires out with a single drop
 
-- **Status:** code ready, not compiled in Unreal and not tested in the game. Not in this fork's `main` yet.
+- **Status:** ready to send, waiting for my review. Nothing has been sent.
 - **Original issue:** none known
 - **Fork PR:** [PR 22](https://github.com/AKANexus/sim-copter-remake/pull/22)
 - **Branch to send:** [`claude/water-douse-strength`](https://github.com/AKANexus/sim-copter-remake/tree/claude/water-douse-strength)
@@ -201,18 +200,24 @@ drop landed on (`FUN_00490690` passes that cell).
 itself as the strength, although the comment on `DouseAtLocalOffset` has the right formula. Calculated
 for the easiest difficulty and one flame, after 1 s of flight: the cannon needs 9 drops in the
 original and 1 in the remake; the bucket needs 3 and 2. `DouseAtLocalOffset` also hit every flame in
-range, and accepted drops that landed next to the burning building. Not measured in the game.
+range, and accepted drops that landed next to the burning building.
 
 **Fix.** The drop's strength uses the original formula and is spent on one flame, and only drops that
 land on the burning building's own tiles count. Fire trucks use the
 bucket's kind of drop, so theirs changes too.
 
-**How to test.** On the same test branch, put out a building fire with the cannon and another with the
-bucket. The cannon should need several drops per flame, and fewer from farther away.
+**How to test.** Put out a building fire with the cannon and another with the bucket. The cannon
+should need several drops per flame, and fewer from farther away.
+
+**Measured in the game.** One fire at difficulty 3, on a 3x3 building with five flames, cannon only:
+each flame took 8 to 13 hits. 51 of the 175 drops fired hit a flame, and the fire took 1,750 lb.
+
+**Known limit.** On buildings larger than one tile, the flames are placed around the mission's tile
+in the remake. The original places them around the building's centre.
 
 ### Bucket sits on top of the water and does not fill
 
-- **Status:** code ready, not compiled in Unreal and not tested in the game. Not in this fork's `main` yet.
+- **Status:** ready to send, waiting for my review. Nothing has been sent.
 - **Original issue:** none known
 - **Fork PR:** [PR 23](https://github.com/AKANexus/sim-copter-remake/pull/23)
 - **Branch to send:** [`claude/bucket-floats-on-water`](https://github.com/AKANexus/sim-copter-remake/tree/claude/bucket-floats-on-water)
@@ -239,7 +244,7 @@ the build where the bug was seen was compiled before PRs 21 and 22 existed.
 **Fix.** Water no longer blocks the rope, and the nodes stop at the surface itself, as in the
 original. Land and buildings keep blocking it. Touching water no longer spills the bucket.
 
-**How to test.** It is in the same test branch as the two water fixes. Hover low over water with the
+**How to test.** Hover low over water with the
 rope fully lowered and slack. The bucket should always fill.
 
 ### Transport passengers sent into the water
