@@ -20,12 +20,12 @@ Fixes that already have code:
 | [Yellow selection borders misaligned in windowed mode](#yellow-selection-borders-misaligned-in-windowed-mode) | Yes | Alignment confirmed; dark edge seen in a screenshot | No, waiting for my review |
 | [Police never catch the burglar on foot](#police-never-catch-the-burglar-on-foot) | Yes | Yes | No, waiting for my review |
 | [All vehicles drive twice as fast](#all-vehicles-drive-twice-as-fast) | Yes | Yes | No, waiting for my review |
-| [Burglar car flees without its acceleration sound](#burglar-car-flees-without-its-acceleration-sound) | No, PR open | No | No |
-| [Chasing police car turns back mid-road](#chasing-police-car-turns-back-mid-road) | No, PR open | No | No |
-| [Police give up while the burglar is still driving](#police-give-up-while-the-burglar-is-still-driving) | No, PR open | No | No |
+| [Burglar car flees without its acceleration sound](#burglar-car-flees-without-its-acceleration-sound) | Yes | Ran in the tested build; sound not confirmed | No, waiting for my review |
+| [Chasing police car turns back mid-road](#chasing-police-car-turns-back-mid-road) | Yes | Yes | No, waiting for my review |
+| [Police give up while the burglar is still driving](#police-give-up-while-the-burglar-is-still-driving) | Yes | Yes | No, waiting for my review |
 | [Black trees and signs](#black-trees-and-signs) | No, on hold | No | No |
 
-The first five compile in Unreal. Their automation tests have not been run.
+The first eight compile in Unreal. Their automation tests have not been run.
 
 ## Registrados
 
@@ -278,7 +278,8 @@ seconds. A saved game keeps the old speed for vehicles already on the map.
 
 ### Burglar car flees without its acceleration sound
 
-- **Status:** PR open in this fork. Not compiled or tested in the game yet.
+- **Status:** merged into this fork's `main` and compiled in Unreal. The sound has not been confirmed in the game.
+  Waiting for my review before it is sent.
 - **Original issue:** none known
 - **Fork PR:** [PR 14](https://github.com/AKANexus/sim-copter-remake/pull/14)
 - **Branch to send:** [`claude/burglar-accel-sound`](https://github.com/AKANexus/sim-copter-remake/tree/claude/burglar-accel-sound)
@@ -300,7 +301,7 @@ should play once as it speeds up, and again only if it is caught after 20 second
 
 ### Chasing police car turns back mid-road
 
-- **Status:** PR open in this fork. Not compiled or tested in the game yet.
+- **Status:** merged into this fork's `main` and confirmed in the game. Waiting for my review before it is sent.
 - **Original issue:** none known
 - **Fork PR:** [PR 15](https://github.com/AKANexus/sim-copter-remake/pull/15)
 - **Branch to send:** [`claude/police-chase-replan`](https://github.com/AKANexus/sim-copter-remake/tree/claude/police-chase-replan)
@@ -318,7 +319,7 @@ should never turn round in the middle of a road.
 
 ### Police give up while the burglar is still driving
 
-- **Status:** PR open in this fork. Not compiled or tested in the game yet.
+- **Status:** merged into this fork's `main` and confirmed in the game. Waiting for my review before it is sent.
 - **Original issue:** none known
 - **Fork PR:** [PR 16](https://github.com/AKANexus/sim-copter-remake/pull/16)
 - **Branch to send:** [`claude/police-chase-early-stop`](https://github.com/AKANexus/sim-copter-remake/tree/claude/police-chase-early-stop).
