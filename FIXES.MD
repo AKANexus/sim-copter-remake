@@ -129,6 +129,30 @@ does not wait for rendering to settle. World rendering is turned off during load
 that same function, so the city's first frames are drawn only once the screen is leaving. The cause
 of the stutter (shader compilation, texture streaming or something else) has not been measured.
 
+### Bucket sits on top of the water and does not fill
+
+**Bug.** Sometimes the bucket does not go into the water. It lies on the surface with the end of the
+rope bent, and collects nothing.
+
+**Original game, from the decompile.** The rope's nodes stop exactly at the surface (`FUN_004883a0`),
+and the bucket fills up to 2 units above it (`FUN_00487bb0`). A bucket lying on the water always
+fills.
+
+**Cause, from the code.** The remake's water mesh is solid to the rope. When a node touches it,
+`ASimCopterHelicopterPawn::StepRopeState` adds the 1-unit collision radius twice, so the bucket rests
+2 units above the water, exactly at the fill limit. Tiny differences then decide whether it fills. It
+shows when the helicopter is low enough for the rope to go slack.
+
+**Checked so far.** A simplified simulation of the rope outside Unreal: hovering or moving slowly, the
+remake's bucket stays at about 2.0 units and, depending on the height, fills all, about half or none
+of the time. With the original's rule it always fills. Not measured in the game.
+
+**Not caused by the water fixes.** The same code is in the original project's `main` (`11977d3`), and
+the build where the bug was seen was compiled before PRs 21 and 22 existed.
+
+**Proposed fix.** Stop the water from blocking the rope, and stop the nodes at the surface itself, as
+in the original. Land and buildings keep blocking it.
+
 ### Black trees and signs
 
 - **Status:** on hold. The draft is not in this fork's `main` and has not been compiled.
