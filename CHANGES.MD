@@ -8,7 +8,7 @@ Bug fixes meant for the original project go in [FIXES.MD](FIXES.MD).
 
 - **Registrados**: noted, to be handled eventually.
 - **Em andamento**: being worked on now.
-- **Encerrados**: done and merged into this fork's `main`.
+- **Encerrados**: done and merged into this fork's `main`, or closed as not needed.
 
 Newest first in each section. Each entry says what changed, why it differs from the original
 project, and which PR brought it in.
@@ -25,30 +25,18 @@ A mode, entered with a key, an option or a menu, that pauses all game mechanics 
 timers, fuel use and so on) while the player adjusts the chase camera with the sticks or with
 `W` `A` `S` `D` `Q` `E` `R` `F`. Leaving the mode unpauses everything.
 
-### Aim the dispatch with the camera
-
-While the dispatch wheel is open, the searchlight temporarily follows the camera, so the player can
-point at the exact place the unit should go. When the wheel closes, the searchlight returns to its
-previous position.
-
-- The centre of the dispatch wheel is already empty in PR 8, so the view is clear for aiming.
-- Cancelling works the same way: closing the wheel with none of the four services selected does
-  nothing.
-
-**Builds on** [PR 8](https://github.com/AKANexus/sim-copter-remake/pull/8), already merged. There, the
-left stick selects the option, the right stick moves the camera while the wheel is open, and the
-centre is empty.
-
-**Related.** With PR 8, `X` in the dispatch wheel recalls the unit closest to the spotlight, so it
-would recall what the camera is pointing at.
-
-PR 9 already lets the searchlight follow the camera in the Top down view, and this can reuse that.
-
-**Undecided.** Whether to suggest it to the original project.
-
 ## Em andamento
 
 ## Encerrados
+
+### Aim the dispatch with the camera
+
+**Not implemented.** Closed on 2026-12-27 as not needed, because the Top down view from
+[PR 9](https://github.com/AKANexus/sim-copter-remake/pull/9) already covers it: there, the
+searchlight follows the camera, also while choosing what to dispatch.
+
+The idea was for the searchlight to follow the camera while the dispatch wheel was open, in any view,
+and to return to its previous position afterwards.
 
 ### Whole helicopter shadow in the Top down view
 
