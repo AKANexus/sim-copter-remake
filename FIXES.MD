@@ -29,11 +29,11 @@ Fixes that already have code:
 | [Water cannon puts fires out with a single drop](#water-cannon-puts-fires-out-with-a-single-drop) | Yes | Yes | No, waiting for my review |
 | [Bucket sits on top of the water and does not fill](#bucket-sits-on-top-of-the-water-and-does-not-fill) | Yes | Yes | No, waiting for my review |
 | [Traffic generation](#traffic-generation) | Yes | No | No, waiting for the test |
-| [Officer never tickets the Speeder](#officer-never-tickets-the-speeder) | No, [PR 27](https://github.com/AKANexus/sim-copter-remake/pull/27) is open | No | No |
+| [Officer never tickets the Speeder](#officer-never-tickets-the-speeder) | Yes | Yes | No, waiting for my review |
 | [Car headlights stay on during the day](#car-headlights-stay-on-during-the-day) | No, [PR 28](https://github.com/AKANexus/sim-copter-remake/pull/28) is open | No | No |
 | [Black trees and signs](#black-trees-and-signs) | No, on hold | No | No |
 
-The first thirteen compile in Unreal. Their automation tests have not been run.
+The first fifteen compile in Unreal. Their automation tests have not been run.
 
 ## Registrados
 
@@ -168,7 +168,7 @@ Graphics keeps them off at any hour, as before.
 
 ### Officer never tickets the Speeder
 
-- **Status:** waiting to be compiled and tested in the game. Nothing has been sent.
+- **Status:** merged into this fork's `main` and confirmed in the game. Waiting for my review before it is sent.
 - **Original issue:** none known
 - **Fork PR:** [PR 27](https://github.com/AKANexus/sim-copter-remake/pull/27)
 - **Branch to send:** [`claude/project-thread-rm5leq`](https://github.com/AKANexus/sim-copter-remake/tree/claude/project-thread-rm5leq)
