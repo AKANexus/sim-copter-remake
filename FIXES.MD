@@ -9,7 +9,8 @@ Personal changes go in [CHANGES.MD](CHANGES.MD).
 - **Registrados**: noted, to be handled eventually.
 - **Em andamento**: being worked on now.
 - **Encerrados**: resolved and merged. A fix stays in Em andamento until it has been tested in
-  the game and sent to the original project, even if it is already in this fork's `main`.
+  the game and sent to the original project, even if it is already in this fork's `main`, unless I close
+  it earlier. The table shows what has been sent.
 
 Fixes that already have code:
 
@@ -28,7 +29,7 @@ Fixes that already have code:
 | [Water runs out too fast in the air](#water-runs-out-too-fast-in-the-air) | Yes | Yes | No, waiting for my review |
 | [Water cannon puts fires out with a single drop](#water-cannon-puts-fires-out-with-a-single-drop) | Yes | Yes | No, waiting for my review |
 | [Bucket sits on top of the water and does not fill](#bucket-sits-on-top-of-the-water-and-does-not-fill) | Yes | Yes | No, waiting for my review |
-| [Traffic generation](#traffic-generation) | Yes | No | No, waiting for the test |
+| [Traffic generation](#traffic-generation) | Yes | Yes | No, waiting for my review |
 | [Officer never tickets the Speeder](#officer-never-tickets-the-speeder) | Yes | Yes | No, waiting for my review |
 | [Car headlights stay on during the day](#car-headlights-stay-on-during-the-day) | No, [PR 28](https://github.com/AKANexus/sim-copter-remake/pull/28) is open | No | No |
 | [Black trees and signs](#black-trees-and-signs) | No, on hold | No | No |
@@ -193,31 +194,6 @@ is still chased on foot.
 
 **Related.** Pulling over to the side is a separate bug: [Stopped cars do not always pull over to the
 side](#stopped-cars-do-not-always-pull-over-to-the-side).
-
-### Traffic generation
-
-- **Status:** merged into this fork's `main`, waiting to be tested in the game. Nothing has been sent.
-- **Original issue:** none known
-- **Fork PR:** [PR 24](https://github.com/AKANexus/sim-copter-remake/pull/24)
-- **Branch to send:** [`claude/project-thread-hxx5ba`](https://github.com/AKANexus/sim-copter-remake/tree/claude/project-thread-hxx5ba)
-
-**Bug.** Every car of the same model has the same colour, usually almost black. Police cars and
-ambulances drive around in ordinary traffic, and all models are equally common.
-
-**Original game, from the decompile.** Ordinary traffic has six models with fixed odds
-(`FUN_0049b740`): `AUTO2` 36%, `AUTO5` and `AUTO6` 18% each, `AUTO`, `AUTO3` (the pickup) and `AUTO4`
-9% each. Each car then gets one of twelve colours at random (`FUN_004a2060`). Police cars, ambulances
-and fire trucks belong to separate pools for dispatch. They and the burglar's car are not painted.
-
-**Cause.** The remake drew from eight models with equal odds, including the police car and the
-ambulance, and never ported the painting.
-
-**Fix.** Port both draws. Dispatched vehicles do not change. The colour is kept in saves and replays.
-
-**How to test.** In a new session, watch the streets: cars of the same model should come in different
-colours, with no police car or ambulance unless you call one. Then call each service, and save and
-load to check that the cars keep their colours. A save made before this fix keeps the police cars and
-ambulances already on the map.
 
 ### Water runs out too fast in the air
 
@@ -576,4 +552,28 @@ of the same service out, the siren keeps playing while one of them is still driv
 
 ## Encerrados
 
-None yet.
+### Traffic generation
+
+- **Status:** closed. Merged into this fork's `main` and confirmed in the game. Not sent to the original
+  project; that still waits for my review.
+- **Original issue:** none known
+- **Fork PR:** [PR 24](https://github.com/AKANexus/sim-copter-remake/pull/24)
+- **Branch to send:** [`claude/project-thread-hxx5ba`](https://github.com/AKANexus/sim-copter-remake/tree/claude/project-thread-hxx5ba)
+
+**Bug.** Every car of the same model has the same colour, usually almost black. Police cars and
+ambulances drive around in ordinary traffic, and all models are equally common.
+
+**Original game, from the decompile.** Ordinary traffic has six models with fixed odds
+(`FUN_0049b740`): `AUTO2` 36%, `AUTO5` and `AUTO6` 18% each, `AUTO`, `AUTO3` (the pickup) and `AUTO4`
+9% each. Each car then gets one of twelve colours at random (`FUN_004a2060`). Police cars, ambulances
+and fire trucks belong to separate pools for dispatch. They and the burglar's car are not painted.
+
+**Cause.** The remake drew from eight models with equal odds, including the police car and the
+ambulance, and never ported the painting.
+
+**Fix.** Port both draws. Dispatched vehicles do not change. The colour is kept in saves and replays.
+
+**How to test.** In a new session, watch the streets: cars of the same model should come in different
+colours, with no police car or ambulance unless you call one. Then call each service, and save and
+load to check that the cars keep their colours. A save made before this fix keeps the police cars and
+ambulances already on the map.
