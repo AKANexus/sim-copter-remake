@@ -10,9 +10,8 @@
 
 // Cars send people flying.
 //
-// DIVERGENCE, whole-cloth: the original has no vehicle-vs-person collision at all. FUN_0049ee30's
-// blocking probe only considers other vehicles and the person move core only considers other
-// people, so in the shipped game a car drives through a crowd and nobody notices. Nothing here is
+// DIVERGENCE, whole-cloth: the original has no such impact, because its cars stop dead for people
+// (FUN_0049ee30 result 3; see SimCopter.Traffic.PeopleBlocking). Nothing here is
 // ported from anything, and there is no FUN_004xxxxx to check it against - which is exactly why the
 // rules it *does* have are pinned down here instead.
 //
