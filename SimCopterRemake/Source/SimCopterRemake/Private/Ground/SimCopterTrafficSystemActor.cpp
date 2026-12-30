@@ -1084,6 +1084,7 @@ void ASimCopterTrafficSystemActor::Tick(float DeltaSeconds)
 	// Speeders take their spotlight mark before the police read it, so a car lit this frame can
 	// be pulled over this frame.
 	UpdateCriminalCars(DeltaSeconds);
+	ApplyBlocksToFleeingCars();
 	UpdateDispatchVehicles(DeltaSeconds);
 	UpdateWholeMapPopulation(DeltaSeconds);
 	UpdateTrafficAudio();
@@ -6450,11 +6451,7 @@ void ASimCopterTrafficSystemActor::UpdateTrafficInteractions(float DeltaSeconds)
 		ApplyIntersectionApproachSlowdown(DeltaSeconds);
 		ResolveVehicleOverlaps();
 		ApplyVehicleLaneGuidance(DeltaSeconds);
-		// Original AI mode gets this too. It is a divergence either way - retail cars cannot see
-		// people in either mode - and leaving it out of this branch is what made the whole pass
-		// look dead: this is the default mode, so the call at the end of the function was never
-		// reached and cars drove through crowds at full speed.
-		ApplyRioterAvoidance(DeltaSeconds);
+		ApplyPeopleBlocking(DeltaSeconds);
 		UpdatePedestrianAvoidance();
 		return;
 	}
@@ -6471,192 +6468,141 @@ void ASimCopterTrafficSystemActor::UpdateTrafficInteractions(float DeltaSeconds)
 
 	ApplyIntersectionApproachSlowdown(DeltaSeconds);
 	ResolveVehicleOverlaps();
+	// Before blockage recovery, which must not dig a car out of a crowd by driving round it.
+	ApplyPeopleBlocking(DeltaSeconds);
 	if (TrafficFlowMode == ESimCopterTrafficFlowMode::Normal)
 	{
 		UpdateVehicleBlockageRecovery();
 	}
 	ApplyVehicleLaneGuidance(DeltaSeconds);
-	// After lane guidance, so a car edging around a crowd is not immediately pulled back into its
-	// lane, and before the pedestrian pass so the two do not fight over the same frame.
-	ApplyRioterAvoidance(DeltaSeconds);
 	UpdatePedestrianAvoidance();
 }
 
-// DIVERGENCE, whole-cloth: retail traffic and pedestrians do not see one another at all. The
-// blocking probe in FUN_0049ee30 only collects vehicles and the people move core only collects
-// people, so in the original a car drives straight through a riot without slowing (and the remake's
-// own knockdown divergence then launches whoever it touches). This makes a driver behave like one:
-// slow to a crawl, steer by the smallest angle that clears the crowd, creep forward while still
-// watching, and then pick the road back up.
+// SCHOOK: VehicleMoveCore 0x0049ee30 (result 3) / VehicleAdvance 0x0049be50
 //
-// The braking is deliberately not new machinery - it is ApplyTrafficBrake with the traffic-jam
-// queue's own rate and floor (see ApplyTrafficJamQueue and ApplyVehicleFollowing's 0.18 creep), so
-// a car easing past a crowd decelerates exactly like a car easing into a queue, and every later
-// pass that only ever *lowers* a speed scale still composes correctly.
-void ASimCopterTrafficSystemActor::ApplyRioterAvoidance(const float DeltaSeconds)
+// A person in the road stops the car, whoever they are. The original's 20-second way out (a U-turn
+// or a traffic jam) is not ported, so a car waits for as long as the person stands there.
+void ASimCopterTrafficSystemActor::ApplyPeopleBlocking(const float DeltaSeconds)
 {
-	if (RioterAvoidanceLookAheadCm <= 0.0f || PedestrianAgents.Num() == 0)
-	{
-		return;
-	}
-
-	// Collect the rioters once. A riot is 16+ people in a few tiles, so this is a short list and
-	// the common case (no riot anywhere) costs one pass over the pedestrian array.
-	TArray<FVector, TInlineAllocator<32>> RioterLocations;
+	// Everybody standing in the street, collected once. Anyone riding, carried or hidden is not.
+	TArray<const ASimCopterGroundAgent*, TInlineAllocator<128>> People;
 	for (const TWeakObjectPtr<ASimCopterGroundAgent>& AgentPtr : PedestrianAgents)
 	{
 		const ASimCopterGroundAgent* Person = AgentPtr.Get();
-		if (Person == nullptr || Person->IsActorBeingDestroyed())
+		if (Person != nullptr && !Person->IsActorBeingDestroyed() &&
+			(Person->IsKnockedDown() || Person->CanBeKnockedDownByVehicle()))
 		{
-			continue;
+			People.Add(Person);
 		}
-		// IsRiotParticipant() alone is too narrow to drive at people with. It wants state 3 AND a
-		// live MissionEventId, so it drops anyone the tumble has already picked up (a knocked-down
-		// rioter has their VM suspended and their state can be mid-transition) and anyone who has
-		// just posted their leave outcome but is still standing in the road. A driver should be
-		// slowing for all of them, so the corridor takes the wider test: a rioter, or anybody
-		// currently being thrown about by a car.
-		if (Person->IsRiotParticipant() || Person->IsKnockedDown())
-		{
-			RioterLocations.Add(Person->GetActorLocation());
-		}
-	}
-	if (RioterLocations.Num() == 0)
-	{
-		return;
 	}
 
-	// True when any rioter sits inside the swept corridor Origin + Direction * [0, Length].
-	auto IsCorridorBlocked =
-		[&RioterLocations](const FVector& Origin, const FVector& Direction, float Length, float HalfWidth)
-	{
-		for (const FVector& Rioter : RioterLocations)
-		{
-			const FVector ToRioter = FVector(Rioter.X - Origin.X, Rioter.Y - Origin.Y, 0.0f);
-			const float Along = FVector::DotProduct(ToRioter, Direction);
-			if (Along < 0.0f || Along > Length)
-			{
-				continue;
-			}
-			const float Lateral = FMath::Abs(FVector::CrossProduct(Direction, ToRioter).Z);
-			if (Lateral <= HalfWidth)
-			{
-				return true;
-			}
-		}
-		return false;
-	};
+	const float CmPerOriginalUnit = GetPeopleWorldCmPerOriginalUnit();
+	const float BrakingDistance = FMath::Max(1.0f, PeopleBrakingDistanceCm);
 
 	for (TWeakObjectPtr<ASimCopterGroundAgent>& AgentPtr : VehicleAgents)
 	{
 		ASimCopterGroundAgent* Vehicle = AgentPtr.Get();
-		if (Vehicle == nullptr || Vehicle->IsActorBeingDestroyed() || !Vehicle->HasMoveTarget())
+		FSimCopterVehicleTrafficState* State = Vehicle != nullptr
+			? VehicleTrafficStates.Find(TObjectKey<ASimCopterGroundAgent>(Vehicle))
+			: nullptr;
+		if (State == nullptr)
 		{
 			continue;
 		}
-		// A jammed car is owned by the queue for the whole frame; it is already stationary and
-		// steering it would fight the jam that put it there.
-		if (IsVehicleHeldInTrafficJam(*Vehicle))
+		State->BlockSpeedScale = 1.0f;
+		if (Vehicle->IsActorBeingDestroyed() || !Vehicle->HasMoveTarget() || IsInTunnelTransit(Vehicle))
 		{
 			continue;
 		}
 
 		const FVector Origin = Vehicle->GetActorLocation();
-		// Where the car is actually GOING, which is not always where its actor is pointing: the
-		// mesh yaw lags the route and a car mid-turn would otherwise probe into the kerb and see
-		// nothing. Velocity first, then the target it is driving at, then the actor as a last
-		// resort.
-		FVector Heading = Vehicle->GetCurrentVelocityCmPerSec();
-		Heading.Z = 0.0f;
-		if (Heading.SizeSquared() < 1.0f)
+		const float CarRadius = Vehicle->GetCollisionRadiusCm();
+		// Cheap rejection first: nearly every car has nobody near it.
+		const float ReachCm = BrakingDistance + CarRadius + ActiveTileSize * 0.5f;
+		TArray<const ASimCopterGroundAgent*, TInlineAllocator<16>> Nearby;
+		for (const ASimCopterGroundAgent* Person : People)
 		{
-			Heading = Vehicle->GetMoveTargetLocation() - Origin;
-			Heading.Z = 0.0f;
-		}
-		if (Heading.SizeSquared() < 1.0f)
-		{
-			Heading = Vehicle->GetActorForwardVector();
-			Heading.Z = 0.0f;
-		}
-		if (!Heading.Normalize())
-		{
-			continue;
-		}
-
-		const float BodyHalfWidth = FMath::Max(Vehicle->GetCollisionRadiusCm(), 1.0f) +
-			RioterAvoidanceClearanceCm;
-		if (!IsCorridorBlocked(Origin, Heading, RioterAvoidanceLookAheadCm, BodyHalfWidth))
-		{
-			// Nothing ahead. If an earlier swerve has expired and left the car past its road node,
-			// hand it the next one rather than letting it drive back to a point behind itself.
-			FinishRioterAvoidance(*Vehicle, Heading);
-			continue;
-		}
-
-		// Slowed for as long as anything is in front, whether or not a way round is found: a
-		// driver who cannot see a gap does not keep their foot down.
-		Vehicle->ApplyTrafficBrake(RioterAvoidanceSpeedScale, DeltaSeconds, NormalTrafficBrakeRate);
-
-		// "The nearest angle away": walk out from straight ahead in equal steps and take the first
-		// heading on either side that is clear, so the car deviates as little as it can. Left and
-		// right are tried at the same magnitude before widening.
-		FVector ChosenDirection = FVector::ZeroVector;
-		bool bFoundGap = false;
-		for (int32 Step = 1; Step <= RioterAvoidanceSteerSteps && !bFoundGap; ++Step)
-		{
-			const float Degrees = RioterAvoidanceSteerStepDegrees * float(Step);
-			for (int32 Side = 0; Side < 2 && !bFoundGap; ++Side)
+			const FVector PersonLocation = Person->GetActorLocation();
+			// Same height gate as the impact pass, with room for a sloping street: a car on a bridge
+			// does not stop for somebody under it.
+			if (FVector::DistSquared2D(PersonLocation, Origin) <= FMath::Square(ReachCm) &&
+				FMath::Abs(PersonLocation.Z - Origin.Z) <= ActiveTileSize * 0.25f)
 			{
-				const float Signed = Side == 0 ? Degrees : -Degrees;
-				const FVector Candidate = Heading.RotateAngleAxis(Signed, FVector::UpVector);
-				// The probe along a swerve is shorter than the straight-ahead one: the car only
-				// commits to one short step at a time and re-checks on the next tick.
-				if (!IsCorridorBlocked(Origin, Candidate, RioterAvoidanceStepCm, BodyHalfWidth))
-				{
-					ChosenDirection = Candidate;
-					bFoundGap = true;
-				}
+				Nearby.Add(Person);
 			}
 		}
-
-		if (!bFoundGap)
+		if (Nearby.Num() == 0)
 		{
-			// Hemmed in. Stay slow and hold the lane; the crowd moves, and the following pass or
-			// the jam queue will deal with whatever is behind.
 			continue;
 		}
 
-		// One short hop along the chosen heading, at crawl speed. It expires on its own, which is
-		// what returns the car to its road node - no state to unwind if the crowd disperses first.
-		Vehicle->SetAvoidanceMoveTarget(
-			Origin + ChosenDirection * RioterAvoidanceStepCm,
-			RioterAvoidanceStepDurationSeconds,
-			RioterAvoidanceSpeedScale);
+		// The road this car is about to drive: to its target, then on to the node after it.
+		TArray<FVector2D, TInlineAllocator<3>> Path;
+		const FVector Target = Vehicle->GetMoveTargetLocation();
+		Path.Add(FVector2D(Origin.X, Origin.Y));
+		Path.Add(FVector2D(Target.X, Target.Y));
+		const int32 TargetNode = Vehicle->GetRouteTargetNode();
+		const int32 NextNode = Vehicle->GetRoutePlannedNextNode();
+		if (RoadNodes.IsValidIndex(TargetNode) && RoadNodes.IsValidIndex(NextNode))
+		{
+			const FVector Next = MakeRoutePointLocation(RoadNodes, NextNode, TargetNode, INDEX_NONE, true);
+			Path.Add(FVector2D(Next.X, Next.Y));
+		}
+
+		float BodyHalfWidth = CarRadius * 0.5f;
+		FBox BodyBounds(ForceInit);
+		if (Vehicle->TryGetBodyLocalBoundsCm(BodyBounds))
+		{
+			BodyHalfWidth = FMath::Min(CarRadius, static_cast<float>(BodyBounds.GetExtent().Y));
+		}
+
+		for (const ASimCopterGroundAgent* Person : Nearby)
+		{
+			const float PersonRadius = Person->GetCollisionRadiusCm();
+			const FVector PersonLocation = Person->GetActorLocation();
+			const float Along = SimCopterTrafficJam::GetDistanceAlongPathCm(
+				Path,
+				FVector2D(PersonLocation.X, PersonLocation.Y),
+				SimCopterTrafficJam::GetPersonBlockHalfWidthCm(BodyHalfWidth, PersonRadius, CmPerOriginalUnit));
+			// Closer than its own radius they are beside the car, not in front of it. FUN_0049ee30's
+			// probe point is ahead of the bonnet, so it does not see them either.
+			if (Along < CarRadius)
+			{
+				continue;
+			}
+
+			const float HoldDistance = SimCopterTrafficJam::GetPersonHoldDistanceCm(
+				CarRadius, PersonRadius, CmPerOriginalUnit);
+			State->BlockSpeedScale = FMath::Min(
+				State->BlockSpeedScale,
+				SimCopterTrafficJam::GetStoppingSpeedScale(Along - HoldDistance, BrakingDistance));
+		}
+
+		if (State->BlockSpeedScale < 1.0f)
+		{
+			Vehicle->ApplyTrafficBrake(State->BlockSpeedScale, DeltaSeconds, PeopleBrakeRate);
+			// Waiting for somebody is not being stuck, so it never adds up to a dig-out.
+			State->BlockedSeconds = 0.0f;
+		}
 	}
 }
 
-// The tail of a swerve. The car has been driving away from its lane, so the node it was aiming at
-// may now be behind it; steering back to it would make the car turn round. Advance the route
-// instead, exactly as arriving at the node would have.
-void ASimCopterTrafficSystemActor::FinishRioterAvoidance(
-	ASimCopterGroundAgent& Vehicle,
-	const FVector& Heading)
+void ASimCopterTrafficSystemActor::ApplyBlocksToFleeingCars()
 {
-	if (!Vehicle.HasMoveTarget() || Vehicle.IsAvoidanceMoveActive())
+	for (const TWeakObjectPtr<ASimCopterGroundAgent>& AgentPtr : VehicleAgents)
 	{
-		return;
+		ASimCopterGroundAgent* Vehicle = AgentPtr.Get();
+		if (Vehicle == nullptr || (!Vehicle->IsSpeeder() && !Vehicle->IsCriminalCar()))
+		{
+			continue;
+		}
+		const FSimCopterVehicleTrafficState* State =
+			VehicleTrafficStates.Find(TObjectKey<ASimCopterGroundAgent>(Vehicle));
+		if (State != nullptr && State->BlockSpeedScale < 1.0f)
+		{
+			Vehicle->SetTrafficSpeedScale(Vehicle->GetTrafficSpeedScale() * State->BlockSpeedScale);
+		}
 	}
-
-	const FVector ToTarget = FVector(
-		Vehicle.GetMoveTargetLocation().X - Vehicle.GetActorLocation().X,
-		Vehicle.GetMoveTargetLocation().Y - Vehicle.GetActorLocation().Y,
-		0.0f);
-	if (FVector::DotProduct(ToTarget, Heading) >= 0.0f)
-	{
-		return; // still in front - drive to it normally
-	}
-
-	AssignNextTarget(Vehicle, RoadNodes);
 }
 
 bool ASimCopterTrafficSystemActor::IsVehicleHeldInTrafficJam(const ASimCopterGroundAgent& Vehicle) const
@@ -7710,13 +7656,12 @@ void ASimCopterTrafficSystemActor::UpdatePedestrianAvoidance()
 
 void ASimCopterTrafficSystemActor::UpdatePedestrianVehicleImpacts(float DeltaSeconds)
 {
-	// DIVERGENCE, whole-cloth. There is nothing in the executable to port here: FUN_0049ee30's
-	// blocking probe only ever considers other vehicles, and the person move core's overlap search
-	// (FUN_004c9000) only ever considers other people, so in the original a car drives through a
-	// crowd without either side noticing. See ESimCopterKnockdownPhase.
+	// DIVERGENCE, whole-cloth. The original has no impact to port: its cars stop dead for a person
+	// (FUN_0049ee30, result 3 - see ApplyPeopleBlocking). This is for whoever steps out too late for
+	// a car that needs room to brake. See ESimCopterKnockdownPhase.
 	//
-	// The car's side of the exchange is nothing at all: no brake, no swerve, no speed loss, no
-	// mission. It is the pedestrian who takes all of it.
+	// The hit itself costs the car nothing: no speed loss and no mission. It is the pedestrian who
+	// takes all of it.
 	if (!bVehiclesKnockDownPedestrians || PedestrianAgents.Num() == 0 || DeltaSeconds <= 0.0f)
 	{
 		return;
