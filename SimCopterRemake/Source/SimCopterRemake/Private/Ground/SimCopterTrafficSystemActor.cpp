@@ -10,7 +10,9 @@
 #include "City/SimCity2000CityActor.h"
 #include "City/SimCopterCityGeometryRules.h"
 #include "CollisionShape.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Engine/Engine.h"
 #include "Engine/OverlapResult.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -40,6 +42,15 @@ namespace
 {
 constexpr uint32 TrafficRuntimeSaveMagic = 0x54524146; // 'TRAF'
 constexpr int32 TrafficRuntimeSaveVersion = 2;
+
+// Test aid, off by default: the original gives the ambient Speeder no icon at all.
+static int32 GSimCopterShowSpeeder = 0;
+static FAutoConsoleVariableRef CVarSimCopterShowSpeeder(
+	TEXT("SimCopter.Speeder.Show"),
+	GSimCopterShowSpeeder,
+	TEXT("1 hangs the police dispatch pylon, at twice its size, over the Speeder nearest the player and ")
+	TEXT("prints its distance and direction on screen. 0 turns it off."),
+	ECVF_Default);
 
 void SerializeTrafficBool(FArchive& Archive, bool& Value)
 {
@@ -1072,6 +1083,7 @@ void ASimCopterTrafficSystemActor::Tick(float DeltaSeconds)
 	UpdatePedestrianVehicleImpacts(DeltaSeconds);
 	UpdateSpeederDesignation();
 	UpdateSpeeders(DeltaSeconds);
+	UpdateSpeederMarker();
 	// Speeders take their spotlight mark before the police read it, so a car lit this frame can
 	// be pulled over this frame.
 	UpdateCriminalCars(DeltaSeconds);
@@ -4728,6 +4740,88 @@ void ASimCopterTrafficSystemActor::UpdateSpeederDesignation()
 	if ((PreviousTick & SimCopterCriminalCar::SpeederDesignationFrameMask) == 0)
 	{
 		TryDesignateSpeeder();
+	}
+}
+
+void ASimCopterTrafficSystemActor::UpdateSpeederMarker()
+{
+	USimCopterDispatchMarkerComponent* Marker = SpeederMarker.Get();
+	if (GSimCopterShowSpeeder == 0)
+	{
+		if (Marker != nullptr)
+		{
+			Marker->Hide();
+		}
+		return;
+	}
+
+	const FVector PlayerLocation = GetPopulationFocusLocation();
+	const ASimCopterGroundAgent* Nearest = nullptr;
+	float NearestDistanceSq = TNumericLimits<float>::Max();
+	for (const TWeakObjectPtr<ASimCopterGroundAgent>& CarPtr : VehicleAgents)
+	{
+		const ASimCopterGroundAgent* Car = CarPtr.Get();
+		if (Car == nullptr || !Car->IsSpeeder())
+		{
+			continue;
+		}
+		const float DistanceSq = FVector::DistSquared2D(Car->GetActorLocation(), PlayerLocation);
+		if (DistanceSq < NearestDistanceSq)
+		{
+			NearestDistanceSq = DistanceSq;
+			Nearest = Car;
+		}
+	}
+
+	FString Message = TEXT("Speeder: none in traffic right now");
+	if (Nearest == nullptr)
+	{
+		if (Marker != nullptr)
+		{
+			Marker->Hide();
+		}
+	}
+	else
+	{
+		if (Marker == nullptr)
+		{
+			Marker = NewObject<USimCopterDispatchMarkerComponent>(this);
+			Marker->SetOriginalGameRoot(ResolveOriginalGameRoot());
+			Marker->SetupAttachment(GetRootComponent());
+			Marker->SetRelativeScale3D(FVector(2.0f));
+			Marker->RegisterComponent();
+			SpeederMarker = Marker;
+		}
+		const float HeightCm =
+			USimCopterDispatchMarkerComponent::MarkerHeightOriginalUnits * GetPeopleWorldCmPerOriginalUnit();
+		if (Marker->ShowAt(
+			SimCopterDispatch::EService::Police, Nearest->GetActorLocation() + FVector::UpVector * HeightCm))
+		{
+			Marker->StepSpin();
+		}
+
+		Message = FString::Printf(TEXT("Speeder: %.1f tiles away"),
+			FMath::Sqrt(NearestDistanceSq) / FMath::Max(ActiveTileSize, 1.0f));
+		const APlayerController* Player = UGameplayStatics::GetPlayerController(this, 0);
+		if (Player != nullptr && Player->PlayerCameraManager != nullptr)
+		{
+			const float TargetYaw = (Nearest->GetActorLocation() - PlayerLocation).Rotation().Yaw;
+			const float Turn = FMath::FindDeltaAngleDegrees(
+				static_cast<float>(Player->PlayerCameraManager->GetCameraRotation().Yaw), TargetYaw);
+			Message += FString::Printf(TEXT(", %.0f degrees to the %s of the view"),
+				FMath::Abs(Turn), Turn < 0.0f ? TEXT("left") : TEXT("right"));
+		}
+		if (Nearest->IsStopped())
+		{
+			Message += TEXT(", stopped");
+		}
+	}
+
+	if (GEngine != nullptr)
+	{
+		// One line that is replaced every frame and goes shortly after the command is turned off.
+		GEngine->AddOnScreenDebugMessage(
+			static_cast<uint64>(reinterpret_cast<UPTRINT>(this)), 0.25f, FColor::Yellow, Message);
 	}
 }
 
