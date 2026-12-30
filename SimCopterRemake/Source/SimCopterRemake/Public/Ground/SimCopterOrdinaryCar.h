@@ -21,7 +21,11 @@ struct FMaxisMeshObject;
 struct SIMCOPTERREMAKE_API FSimCopterOrdinaryCar
 {
 	// FUN_0049b740 rolls rand() % 110 and compares it against 10, 50, 60, 70, 90 and 110.
-	static constexpr int32 ModelRollCount = 110;
+	static constexpr int32 OriginalModelRollCount = 110;
+
+	// This fork adds ten rolls for the sports car, which makes it as rare as the pickup and leaves
+	// the odds of the six original models relative to each other as they were.
+	static constexpr int32 ModelRollCount = OriginalModelRollCount + 10;
 	static const TCHAR* GetModelTableName(int32 ModelRoll);
 
 	// Paint ramps are 1..13 (palette 0x10..0xdf); anything else means "leave the authored colour".

@@ -32,6 +32,7 @@
 #include "Ground/SimCopterPeopleTrace.h"
 #include "Ground/SimCopterPopulationBody.h"
 #include "Ground/SimCopterPopulationSprite.h"
+#include "Ground/SimCopterSportsCar.h"
 #include "Ground/SimCopterTrafficSystemActor.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -5882,7 +5883,19 @@ bool ASimCopterGroundAgent::LoadOriginalMeshFromOriginalGameRoot()
 	}
 
 	const TArray<FColor>* ColorMap = nullptr;
-	const FMaxisMeshObject* MeshObject = MeshLibrary.FindObjectByTableName(MeshTableName, &ColorMap);
+	const FMaxisMeshObject* MeshObject = nullptr;
+	FMaxisMeshObject BuiltInObject;
+	if (AgentKind == ESimCopterGroundAgentKind::Vehicle && FSimCopterSportsCar::IsTableName(MeshTableName))
+	{
+		// Not in the GEO packs. It borrows the palette of the original cars.
+		MeshLibrary.FindObjectByTableName(TEXT("AUTO"), &ColorMap);
+		BuiltInObject = FSimCopterSportsCar::BuildMeshObject();
+		MeshObject = &BuiltInObject;
+	}
+	else
+	{
+		MeshObject = MeshLibrary.FindObjectByTableName(MeshTableName, &ColorMap);
+	}
 	if (MeshObject == nullptr)
 	{
 		LastMeshLoadError = FString::Printf(TEXT("Could not find ground-agent mesh '%s' in '%s'."), *MeshTableName, *RootPath);
