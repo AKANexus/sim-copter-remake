@@ -119,6 +119,9 @@ They cast no
 point light. Replay stand-ins do not show them. `CARAMBUL` is not among the objects the pack probe in
 `Docs/LightsImplementationPlan.md` found type-25 faces on, so the ambulance has nothing to blink.
 
+**This fork only:** the roof lights do cast point lights (`SimCopter.Dispatch.RoofLightGlow`), and
+`BuildAmbulanceLightPoints` gives the ambulance two red and two white lamps. Neither is original.
+
 Still not wired up, though the data is there: the `UFO`, `PLANE1`, `TRAIN2`.
 
 Separately, face types 15 and 19 carry `lightType == 4` on 99 faces (`BR86`, `TRAIN2`, `RD75`,

@@ -25,6 +25,7 @@
 #include "Game/SimCopterLowPowerMode.h"
 #include "Game/SimCopterVehicleMaterialSubsystem.h"
 #include "GameFramework/Pawn.h"
+#include "HAL/IConsoleManager.h"
 #include "Ground/SimCopterCriminalCar.h"
 #include "Ground/SimCopterAmbientVehicles.h"
 #include "Ground/SimCopterInteraction.h"
@@ -49,6 +50,11 @@
 #include "UObject/ConstructorHelpers.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogSimCopterGroundAgent, Log, All);
+
+static TAutoConsoleVariable<float> CVarRoofLightGlow(
+	TEXT("SimCopter.Dispatch.RoofLightGlow"),
+	1.0f,
+	TEXT("How strongly the flashing lights of dispatched vehicles light the street around them. 0 is off."));
 
 namespace
 {
@@ -5982,6 +5988,10 @@ bool ASimCopterGroundAgent::LoadOriginalMeshFromOriginalGameRoot()
 			ModelScale,
 			/*bApplyCityMeshOrientation=*/false,
 			RoofLightPoints);
+		if (RoofLightPoints.IsEmpty() && MeshTableName.Equals(TEXT("CARAMBUL"), ESearchCase::IgnoreCase))
+		{
+			FSimCopterFlashingLightSchedule::BuildAmbulanceLightPoints(MeshSection.Vertices, RoofLightPoints);
+		}
 		RefreshRoofLights();
 	}
 	else
@@ -6455,8 +6465,11 @@ void ASimCopterGroundAgent::RefreshRoofLights()
 		// helicopter that is a single pixel on a car, where the original drew a 4x4 block at any
 		// distance; 25 cm is roughly a real lamp.
 		RoofLightsComponent->CardSizeScale = 5.0f;
-		// Cards only, as the original drew them: these light nothing around the car.
-		RoofLightsComponent->bCastPointLights = false;
+		// The glow on the street is this fork's: the original lit nothing around the car.
+		RoofLightsComponent->bCastPointLights = true;
+		RoofLightsComponent->PointLightAttenuationRadiusCm = 1000.0f;
+		// The markers sit on the roof itself, which would shadow the street under them.
+		RoofLightsComponent->bPointLightsCastShadows = false;
 		RoofLightsComponent->RegisterComponent();
 	}
 	RoofLightsComponent->SetLightPoints(RoofLightPoints);
@@ -6468,6 +6481,8 @@ void ASimCopterGroundAgent::SyncRoofLights()
 	// clock the helicopter's and the buildings' markers do.
 	if (RoofLightsComponent != nullptr && RoofLightsComponent->HasLightPoints() && GetWorld() != nullptr)
 	{
+		RoofLightsComponent->PointLightIntensity =
+			12.0f * FMath::Max(CVarRoofLightGlow.GetValueOnGameThread(), 0.0f);
 		RoofLightsComponent->SyncLightsFromPlayerCamera(GetWorld()->GetTimeSeconds());
 	}
 }

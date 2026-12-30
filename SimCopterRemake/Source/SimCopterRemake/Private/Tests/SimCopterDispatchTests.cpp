@@ -563,6 +563,20 @@ bool FSimCopterDispatchRoofLightsTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("fire trucks go home dark"), AreDispatchRoofLightsOn(EService::FireTruck, EState::Returning));
 	TestTrue(TEXT("FUN_004bdb50 leaves the ambulance lit"),
 		AreDispatchRoofLightsOn(EService::Ambulance, EState::Returning));
+
+	// A hood at Z 50 and a roof at Z 100: every lamp belongs on the roof's front edge.
+	TArray<FSimCopterFlashingLightPoint> Lamps;
+	FSimCopterFlashingLightSchedule::BuildAmbulanceLightPoints(
+		{FVector(200, -80, 50), FVector(200, 80, 50), FVector(90, -70, 100), FVector(90, 70, 100),
+			FVector(-150, -70, 100), FVector(-150, 70, 100)},
+		Lamps);
+	TestEqual(TEXT("ambulance lamp count"), Lamps.Num(), 4);
+	for (const FSimCopterFlashingLightPoint& Lamp : Lamps)
+	{
+		TestEqual(TEXT("lamp on the roof's front edge"), Lamp.LocalOffset.X, 90.0);
+		TestTrue(TEXT("lamp above the roof"), Lamp.LocalOffset.Z > 100.0);
+		TestTrue(TEXT("lamp inside the roof's width"), FMath::Abs(Lamp.LocalOffset.Y) < 70.0);
+	}
 	return true;
 }
 
