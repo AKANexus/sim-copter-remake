@@ -20,6 +20,21 @@
 
 Port: `ResolveBlockedCars`, `ReleaseJammedCar`, `TryTurnAround`; test `SimCopter.Traffic.BlockedCar`.
 
+## Making way (2026-12-30)
+
+`FUN_0049dad0` tells the ordinary cars on a vehicle's own tile and the eight round it to pull over.
+**Only police on the way to a call, getaway cars and speeders give the order**; fire engines and
+ambulances do not. A car refuses on a junction or just before one, while something is already blocking
+it, and when another car on its tile has pulled over (`FUN_0049df60`). It moves up to 13 units to the
+side (`FUN_0049ed20`) and drives on 4 s after the last order (`FUN_0049e0c0`).
+
+So **cars standing in a queue do not make way**. In the original the police car gets through anyway:
+blocked by a jammed car, it frees it and takes it off the map (`FUN_0049be50`, result 4). The remake
+frees it and leaves it on the road. A car that cannot get far enough to the side gives up and drives
+on, or the police car would wait for it while its own order keeps it there.
+
+Port: `OrderCarsToMakeWay`, `TryOrderPullOver`, `UpdatePullOver`.
+
 ## Cars stop for people
 
 `FUN_0049ee30` walks the tile lists for people as well as cars. An entry without the vehicle flag
@@ -30,8 +45,7 @@ people. That was wrong.
 
 - The person's blocking radius is their own plus `0x20000` (2 units), tested against the usual probe
   point, so the gap is both radii plus 7 units.
-- After 20 s an ordinary car rolls for a jam or tries a U-turn. **Not ported**, so a car waits for as
-  long as somebody stands there.
+- After 20 s an ordinary car rolls for a jam or tries a U-turn (`ResolveBlockedCars`).
 
 `ApplyPeopleBlocking` ports it for everybody standing in the street, rioters included, in both AI
 modes. It replaced `ApplyRioterAvoidance`, a remake invention that steered cars round a riot without
@@ -92,8 +106,9 @@ jam. `ResolveVehicleOverlaps` no longer pushes anybody there: `FUN_0049ee30` onl
 - Two cars touching at an angle: the one that is further along goes first. A stand-in for the
   `veh+0x127` yield counter, until that is ported.
 - `RemoveCircularWaits` guarantees that a circle of cars never waits for itself.
-- **Stopped cars block the road.** The original ignores them (flags `0x30`) because they pull over
-  (`FUN_0049ed20`), which is not ported.
+- **A stopped car blocks the road unless it is beside the lane.** The original ignores every one
+  (flags `0x30`), because it has pulled over (`FUN_0049ed20`).
+- Service vehicles queue too. Parked at a scene they block nobody.
 - A car held here does not sound its horn; only the jam queue counts `JamHeldSeconds`.
 
 ## What was wrong in the remake

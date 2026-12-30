@@ -164,7 +164,7 @@ struct FCarWait
 // one of them can always go. Earlier entries win.
 //
 // DIVERGENCE: the original has no such check. Its cars leave a deadlock through the yield counter at
-// veh+0x127 or the U-turn after 20 seconds, and neither is ported.
+// veh+0x127, which is not ported, or the U-turn after 20 seconds.
 SIMCOPTERREMAKE_API void RemoveCircularWaits(TArray<FCarWait>& Waits, int32 NumCars);
 
 // --- Blocked for too long ------------------------------------------------------------------------
@@ -200,4 +200,11 @@ SIMCOPTERREMAKE_API EBlockedCarAction GetBlockedCarAction(
 
 // FUN_0049ea70: no U-turn on bends, junctions or crossroads (0x23 to 0x2b).
 SIMCOPTERREMAKE_API bool CanTurnAroundOnTile(uint8 BuildingId);
+
+// --- Making way ----------------------------------------------------------------------------------
+
+// FUN_0049ed20: a car that is told to stop first moves up to 0xd0000 to the side.
+constexpr float PullOverOriginalUnits = 13.0f;
+// FUN_0049e0c0: it drives on 0x40000 after the last order.
+constexpr float PullOverWaitSeconds = 4.0f;
 }

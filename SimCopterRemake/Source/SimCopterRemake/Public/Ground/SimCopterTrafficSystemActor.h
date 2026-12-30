@@ -63,6 +63,15 @@ struct FSimCopterWholeMapRecord
 	int32 RouteNextIndex = INDEX_NONE; // vehicles: node being driven toward
 };
 
+// Flags 0x10 and 0x20 of the original. The way back (0x40) needs no state here: the car simply
+// follows its lane again.
+enum class ESimCopterPullOver : uint8
+{
+	None,
+	MovingAside,
+	Stopped
+};
+
 struct FSimCopterVehicleTrafficState
 {
 	FVector LastLocation = FVector::ZeroVector;
@@ -86,6 +95,12 @@ struct FSimCopterVehicleTrafficState
 	float BlockSpeedScale = 1.0f;
 	// The player's helicopter is what blocks it. Recomputed with BlockSpeedScale.
 	bool bBehindHelicopter = false;
+	// The car it is stopping behind. Recomputed with BlockSpeedScale.
+	TWeakObjectPtr<ASimCopterGroundAgent> Blocker;
+	// Making way for a police car or a fleeing one. Not serialised: a loaded car just drives on.
+	ESimCopterPullOver PullOver = ESimCopterPullOver::None;
+	// Seconds spent moving aside, then seconds left to stand there.
+	float PullOverSeconds = 0.0f;
 	// veh+0xaf: how long something has been keeping this car from moving. Not serialised.
 	float HeldSeconds = 0.0f;
 
@@ -1128,6 +1143,18 @@ public:
 	// FUN_0049be50: what an ordinary car does once it has been blocked for too long - join the jam in
 	// front of it, start one, or turn round. Original AI mode only.
 	void ResolveBlockedCars(float DeltaSeconds);
+	// FUN_0049dad0: police on the way to a call, getaway cars and speeders send the ordinary cars on
+	// their own tile and the eight round it to the side of the road.
+	void OrderCarsToMakeWay();
+	bool TryOrderPullOver(ASimCopterGroundAgent& Vehicle);
+	// Moves a car that is making way along, and returns how far beside its lane it should be aiming.
+	FVector UpdatePullOver(
+		ASimCopterGroundAgent& Vehicle,
+		FSimCopterVehicleTrafficState& State,
+		const FVector& LaneDirection,
+		float DistanceFromLaneCm,
+		float DeltaSeconds);
+	FVector GetPullOverOffset(const FVector& LaneDirection) const;
 	// FUN_0049fe30 / flag 0x200.
 	bool AddCarToTrafficJam(ASimCopterGroundAgent& Vehicle, int32 EventId);
 	void StartOrJoinTrafficJam(ASimCopterGroundAgent& Vehicle);
@@ -1165,7 +1192,7 @@ public:
 	bool TryStartVehicleRecovery(ASimCopterGroundAgent& Vehicle, FSimCopterVehicleTrafficState& State);
 	ASimCopterGroundAgent* FindClosestBlockingVehicle(const ASimCopterGroundAgent& Vehicle, const FVector& ForwardDirection) const;
 	FVector ChooseVehicleBypassDirection(const ASimCopterGroundAgent& Vehicle, const ASimCopterGroundAgent* BlockingVehicle, const FVector& ForwardDirection) const;
-	bool TryMakeVehicleLaneGuidanceTarget(const ASimCopterGroundAgent& Vehicle, FVector& OutTarget, float& OutDistanceFromLane, bool& bOutTraversingDiagonalRoad) const;
+	bool TryMakeVehicleLaneGuidanceTarget(const ASimCopterGroundAgent& Vehicle, FVector& OutTarget, float& OutDistanceFromLane, bool& bOutTraversingDiagonalRoad, FVector* OutLaneDirection = nullptr) const;
 	bool IsVehicleTraversingDiagonalRoadTile(const ASimCopterGroundAgent& Vehicle) const;
 	bool DoesVehicleRouteTouchDiagonalRoadTile(int32 TargetIndex, int32 PreviousIndex, int32 NextIndex) const;
 	FVector ClampVehicleLocationToRoadNetwork(const FVector& Location) const;
