@@ -35,6 +35,9 @@ A seventh model for ordinary traffic: a low sports car with a rear wing, drawn l
 cars (flat colours, black windows, eight-sided wheels) and painted in the same random colours. About
 8% of cars, as common as the pickup. The original game has six models and none is a sports car.
 
+The Speeder always drives one. In the original game it can be any ordinary car. The burglar keeps their
+own car.
+
 **Builds on** the traffic generation fix in [FIXES.MD](FIXES.MD)
 ([PR 24](https://github.com/AKANexus/sim-copter-remake/pull/24)), which is also open.
 
