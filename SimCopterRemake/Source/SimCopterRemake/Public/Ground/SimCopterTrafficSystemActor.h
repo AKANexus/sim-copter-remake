@@ -857,8 +857,9 @@ private:
 	FIntPoint SpotlightChaseTile = FIntPoint(INDEX_NONE, INDEX_NONE);
 
 public:
-	// FUN_0049af00/FUN_0049af70: ensure one eligible ordinary traffic car carries the retail
-	// speeder flag. bForceNew is used only by the debug button to select a fresh car.
+	// FUN_0049af00/FUN_0049af70: ensure one eligible ordinary traffic car, always a sports car in
+	// this fork, carries the retail speeder flag. bForceNew is used only by the debug button
+	// to select a fresh car.
 	bool TryDesignateSpeeder(bool bForceNew = false);
 
 	// Runs one FUN_004bc680 dispatch transaction for a service and commits the result.
@@ -1260,6 +1261,8 @@ public:
 	void UpdateCriminalCars(float DeltaSeconds);
 	void UpdateSpeeders(float DeltaSeconds);
 	void UpdateSpeederDesignation();
+	// Whether a sports car that is not, and was not last, the Speeder is in traffic.
+	bool HasSpareSportsCar() const;
 
 	// FUN_004b9e40 case 0's three-ring sweep. Returns the nearest speeder within
 	// SimCopterCriminalCar::PursuitMaxTileSteps of FromTile, or null.

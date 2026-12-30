@@ -5517,7 +5517,7 @@ bool ASimCopterHelicopterPawn::DebugStartSpeeder()
 	const bool bStarted = TrafficSystem->TryDesignateSpeeder(/*bForceNew=*/true);
 	LastDebugMissionStatus = bStarted
 		? TEXT("Speeder -> designated a new ambient traffic car (no mission record)")
-		: TEXT("Speeder: no eligible ordinary traffic car is currently beamed in.");
+		: TEXT("Speeder: no eligible sports car is currently beamed in.");
 	return bStarted;
 }
 
