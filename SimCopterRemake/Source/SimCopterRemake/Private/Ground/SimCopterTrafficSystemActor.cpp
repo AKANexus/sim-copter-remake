@@ -1525,8 +1525,13 @@ void ASimCopterTrafficSystemActor::WorkOnTrafficJam(FSimCopterDispatchVehicle& V
 		// On the road only while the traffic is what holds it up.
 		const FSimCopterVehicleTrafficState* State =
 			VehicleTrafficStates.Find(TObjectKey<ASimCopterGroundAgent>(Police));
-		if (State == nullptr || State->BlockSpeedScale >= 0.5f ||
-			Police->GetCurrentVelocityCmPerSec().Size2D() > VehicleBlockedSpeedThresholdCmPerSec)
+		// A chase with no car to chase never counts as an arrival (DoesDispatchArrivalEnterOnScene):
+		// the car just waits at the spotlight, re-planning its route, so being on that tile is enough.
+		const bool bWaitingAtSpotlight =
+			Vehicle.State == ESimCopterDispatchVehicleState::Chasing && HasDispatchVehicleArrived(Vehicle);
+		const bool bHeldUpByTraffic = State != nullptr && State->BlockSpeedScale < 0.5f &&
+			Police->GetCurrentVelocityCmPerSec().Size2D() <= VehicleBlockedSpeedThresholdCmPerSec;
+		if (!bWaitingAtSpotlight && !bHeldUpByTraffic)
 		{
 			return;
 		}
