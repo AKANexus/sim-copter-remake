@@ -49,6 +49,19 @@ The ambulance also gets two red and two white lamps on its roof, because its ori
 **Builds on** the police lights fix in [FIXES.MD](FIXES.MD#police-cars-have-no-flashing-lights)
 ([PR 34](https://github.com/AKANexus/sim-copter-remake/pull/34)).
 
+### Police clear a traffic jam one car at a time
+
+[PR 37](https://github.com/AKANexus/sim-copter-remake/pull/37), open. Not built or tested in the game yet.
+
+Police at the scene (F4), at the spotlight (F5) or held up by traffic free one car every 1.5 seconds,
+within three tiles, from the front of the queue. No car disappears.
+
+In the original, police free a car only by running into it, and it is taken off the map (`FUN_0049be50`).
+Before this change, the whole jam ended when F4 police arrived, and F5 police did nothing.
+
+**Builds on** the traffic fixes in [FIXES.MD](FIXES.MD#only-one-car-is-ever-in-a-traffic-jam) and the jam
+test mode below.
+
 ### Traffic jam test mode
 
 [PR 33](https://github.com/AKANexus/sim-copter-remake/pull/33), open. Not built or tested in the game yet.

@@ -36,6 +36,8 @@ Fixes that already have code:
 | [Vehicles ignore the vehicles in front of them](#vehicles-ignore-the-vehicles-in-front-of-them) | No, PR open | No | No |
 | [Cars stop for the debug camera](#cars-stop-for-the-debug-camera) | No, PR open | No | No |
 | [Vehicles skate along the streets](#vehicles-skate-along-the-streets) | No, PR open | No | No |
+| [Only one car is ever in a traffic jam](#only-one-car-is-ever-in-a-traffic-jam) | No, PR open | No | No |
+| [Cars do not make way for police](#cars-do-not-make-way-for-police) | No, PR open | No | No |
 | [Police cars have no flashing lights](#police-cars-have-no-flashing-lights) | No, PR open | No | No |
 | [Black trees and signs](#black-trees-and-signs) | No, on hold | No | No |
 
@@ -46,7 +48,7 @@ The first sixteen compile in Unreal. Their automation tests have not been run.
 ### Vehicle driving
 
 Decided on 2026-12-30: correct the current rules one at a time instead of rewriting the vehicle AI. The
-first four corrections are in [Em andamento](#em-andamento). Intersections come next. Replacing the
+first six corrections are in [Em andamento](#em-andamento). Intersections come next. Replacing the
 rules with Unreal's own traffic system is kept as an idea in [CHANGES.MD](CHANGES.MD).
 
 #### Intersections are always chaotic
@@ -54,8 +56,7 @@ rules with Unreal's own traffic system is kept as an idea in [CHANGES.MD](CHANGE
 **Bug.** Vehicles do not take turns at intersections.
 
 **Original game, from the decompile.** A vehicle does not enter an intersection tile that another one
-holds (`FUN_0049ee30` result 1). An ordinary car that has been blocked for 20 seconds makes a U-turn or
-becomes a traffic jam (`FUN_0049be50`, `FUN_0049ea70`).
+holds (`FUN_0049ee30` result 1).
 
 #### Vehicles get too close to burning vehicles
 
@@ -64,23 +65,15 @@ becomes a traffic jam (`FUN_0049be50`, `FUN_0049ea70`).
 **Related.** With [PR 31](https://github.com/AKANexus/sim-copter-remake/pull/31) they stop behind it like
 behind any other car. Check whether that is far enough.
 
-#### Cars do not make way for emergency vehicles
-
-**Bug.** Traffic does not clear the way for dispatched police, ambulances and fire trucks.
-
-**Original game, from the decompile.** A police car, ambulance or fire truck driving to a call orders
-every ordinary car on its own tile and the eight tiles around it to stop (`FUN_0049dad0`). Cars that
-are stopping or stopped no longer block the vehicle behind them (`FUN_0049ee30`). In the remake, only getaway cars and speeders accept
-this order (`ASimCopterGroundAgent::TryOrderStop`).
-
 #### Stopped cars do not always pull over to the side
 
-**Bug.** When cars stop (megaphone order, emergency vehicle approaching, water jet), they do not
-always stop at the side of the road.
+**Bug.** Cars stopped by the megaphone or the water jet do not always stop at the side of the road.
 
 **Original game, from the decompile.** A car that is ordered to stop slides sideways, up to 13 units
-(`0xd0000`), and slides back when it leaves (`FUN_0049ed20`). It is not allowed to stop on or just
-before an intersection (`FUN_0049df60`). No port of `FUN_0049ed20` was found in the remake.
+(`FUN_0049ed20`). It is not allowed to stop on or just before an intersection (`FUN_0049df60`).
+
+**Related.** [PR 36](https://github.com/AKANexus/sim-copter-remake/pull/36) ports this for cars that make
+way for police, but not for the megaphone or water.
 
 ### Right-click menu to undispatch one vehicle is missing
 
@@ -137,9 +130,10 @@ bake.
 
 ## Em andamento
 
-The next four are meant to be tested together. The branch
+The next six are meant to be tested together. The branch
 [`claude/traffic-test`](https://github.com/AKANexus/sim-copter-remake/tree/claude/traffic-test) is this fork's `main` plus
-all of them, for testing only.
+all of them, the emergency lights and the traffic changes in [CHANGES.MD](CHANGES.MD), for testing only.
+An earlier version of it compiled and was tried in the game on 2026-12-30.
 
 ### Cars run people over
 
@@ -189,7 +183,7 @@ further along goes first.
 minutes: queues should keep dissolving.
 
 **Known limit.** Cars can still overlap at intersections, and wait for as long as the car in front is
-stopped. Dispatched vehicles and the other cars still drive through each other.
+stopped, until [the traffic jam fix](#only-one-car-is-ever-in-a-traffic-jam) is in.
 
 ### Cars stop for the debug camera
 
@@ -215,19 +209,71 @@ should still stop for the helicopter and for the pilot.
 - **Fork PR:** [PR 32](https://github.com/AKANexus/sim-copter-remake/pull/32)
 - **Branch to send:** [`claude/vehicle-steering`](https://github.com/AKANexus/sim-copter-remake/tree/claude/vehicle-steering)
 
-**Bug.** Vehicles slide too much while driving.
+**Bug.** Vehicles slide too much while driving. In the last tile before a turn they also swing to the
+left before turning right, like a truck.
 
 **Original game, from the decompile.** A car's position and rotation come from the same entry of a fixed
 path (`FUN_0049e700`), so it cannot slide.
 
 **Cause.** `ASimCopterGroundAgent::UpdateMovement` turned the body in about 0.2 seconds, but took about a
-second to turn the movement.
+second to turn the movement. In the last tile before a turn, cars aimed at the middle of the road
+instead of their lane (`MakeVehicleRouteTargetLocation`).
 
-**Fix.** Vehicles always move the way they point, and turn by driving round a curve. The remake's free
+**Fix.** Vehicles always move the way they point, stay in their lane right up to the turn, and turn by
+driving round a curve. The remake's free
 curves are kept.
 
 **How to test.** Follow cars through turns, dead ends, diagonal roads and corners close together. No car
 should slide, circle or leave the road. Check that a police car still reaches its call.
+
+### Only one car is ever in a traffic jam
+
+- **Status:** PR open. Not compiled in Unreal and not tested in the game yet.
+- **Original issue:** none known
+- **Fork PR:** [PR 38](https://github.com/AKANexus/sim-copter-remake/pull/38)
+- **Branch to send:** [`claude/traffic-jam-spread`](https://github.com/AKANexus/sim-copter-remake/tree/claude/traffic-jam-spread)
+  It sits on top of the branches from PRs 29, 31 and 32, so those go first.
+
+**Bug.** The cars behind a jammed car never join the jam. Freeing the first car ends it.
+
+**Original game, from the decompile.** A car held for 2 seconds behind a jammed one joins the jam or turns
+round. Any other blocked car may start a jam, or turns round, after 20 seconds (`FUN_0049be50`,
+`FUN_0049ea70`). Every car is freed on its own, by megaphone (`FUN_0049d7e0`), water (`FUN_0049d660`) or a
+service vehicle touching it (`FUN_004a22e0`).
+
+**Cause.** The remake jammed one car per mission and never added others.
+
+**Fix.** The rules above. The jam ends when every car has been freed.
+
+**How to test.** Wait near a jam: more cars should join. Free them one at a time with the megaphone and
+with water. The mission should end only after the last one.
+
+**Known limit.** A car that turns round can briefly clip the one in front.
+
+### Cars do not make way for police
+
+- **Status:** PR open. Not compiled in Unreal and not tested in the game yet.
+- **Original issue:** none known
+- **Fork PR:** [PR 36](https://github.com/AKANexus/sim-copter-remake/pull/36)
+- **Branch to send:** [`claude/traffic-make-way`](https://github.com/AKANexus/sim-copter-remake/tree/claude/traffic-make-way)
+  It sits on top of the branch from [the traffic jam fix](#only-one-car-is-ever-in-a-traffic-jam), so
+  that one goes first.
+
+**Bug.** Cars do not move aside for police on a call, and dispatched vehicles drive through other cars.
+
+**Original game, from the decompile.** Police on a call, getaway cars and Speeders order the cars around
+them to pull over (`FUN_0049dad0`): up to 13 units to the side (`FUN_0049ed20`), but not at a junction or
+in a queue (`FUN_0049df60`). Fire engines and ambulances give no such order.
+
+**Cause.** This was never ported, and dispatched vehicles were left out of every rule about other cars.
+
+**Fix.** Cars pull over and drive on 4 seconds later. Dispatched vehicles stop behind cars, and free a
+jammed car they reach.
+
+**How to test.** Call the police with F4 on a busy street: cars should move aside. Check that police, fire
+trucks and ambulances still reach their calls.
+
+**Known limit.** Cars standing in a queue do not make way, as in the original.
 
 ### Police cars have no flashing lights
 
@@ -306,7 +352,7 @@ capture is paid when the officer gets back in.
 the car, talk and walk back, and "Speeder Caught!" should appear only then. Check too that a burglar
 is still chased on foot.
 
-**Related.** Pulling over to the side is a separate bug: [Stopped cars do not always pull over to the
+**Related.** Pulling over for the megaphone is still open: [Stopped cars do not always pull over to the
 side](#stopped-cars-do-not-always-pull-over-to-the-side).
 
 ### Water runs out too fast in the air
