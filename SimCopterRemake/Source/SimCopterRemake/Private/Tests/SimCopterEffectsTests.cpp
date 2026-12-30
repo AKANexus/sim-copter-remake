@@ -6,6 +6,7 @@
 #include "Formats/MaxisMeshLibrary.h"
 #include "Ground/SimCopterEffectFX.h"
 #include "Ground/SimCopterEffectRasterizer.h"
+#include "Ground/SimCopterFlashingLights.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/Paths.h"
 
@@ -338,6 +339,24 @@ bool FSimCopterEffectsFireMarkerAssetsTest::RunTest(const FString& Parameters)
 	{
 		TestEqual(TEXT("CARFIRET is the fire-truck model"),
 			FireTruck->Header.ObjectName.ToLower(), FString(TEXT("firetruk")));
+	}
+
+	const TArray<FColor>* PoliceColorMap = nullptr;
+	const FMaxisMeshObject* PoliceCar = MeshLibrary.FindObjectByTableName(TEXT("CARPOLIC"), &PoliceColorMap);
+	if (TestNotNull(TEXT("finds CARPOLIC"), PoliceCar))
+	{
+		TArray<FSimCopterFlashingLightPoint> RoofLights;
+		FSimCopterFlashingLightSchedule::ExtractLightPoints(
+			*PoliceCar, PoliceColorMap, 2621.44f, 0.25f, /*bApplyCityMeshOrientation=*/false, RoofLights);
+		int32 RedCount = 0;
+		int32 BlueCount = 0;
+		for (const FSimCopterFlashingLightPoint& Light : RoofLights)
+		{
+			RedCount += Light.PaletteIndex == FSimCopterFlashingLightSchedule::RedPaletteIndex ? 1 : 0;
+			BlueCount += Light.PaletteIndex == FSimCopterFlashingLightSchedule::BluePaletteIndex ? 1 : 0;
+		}
+		TestEqual(TEXT("CARPOLIC red roof markers"), RedCount, 4);
+		TestEqual(TEXT("CARPOLIC blue roof markers"), BlueCount, 4);
 	}
 	return true;
 }

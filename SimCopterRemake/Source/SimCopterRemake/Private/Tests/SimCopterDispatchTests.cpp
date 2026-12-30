@@ -545,6 +545,28 @@ bool FSimCopterDispatchSelectionTest::RunTest(const FString& Parameters)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FSimCopterDispatchRoofLightsTest,
+	"SimCopter.Dispatch.RoofLights",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FSimCopterDispatchRoofLightsTest::RunTest(const FString& Parameters)
+{
+	using EState = ESimCopterDispatchVehicleState;
+	for (const EService Service : {EService::FireTruck, EService::Police, EService::Ambulance})
+	{
+		TestTrue(TEXT("on while driving to a call"), AreDispatchRoofLightsOn(Service, EState::Responding));
+		TestTrue(TEXT("on during a chase"), AreDispatchRoofLightsOn(Service, EState::Chasing));
+		TestTrue(TEXT("on at the scene"), AreDispatchRoofLightsOn(Service, EState::OnScene));
+		TestFalse(TEXT("an empty slot has none"), AreDispatchRoofLightsOn(Service, EState::Empty));
+	}
+	TestFalse(TEXT("police go home dark"), AreDispatchRoofLightsOn(EService::Police, EState::Returning));
+	TestFalse(TEXT("fire trucks go home dark"), AreDispatchRoofLightsOn(EService::FireTruck, EState::Returning));
+	TestTrue(TEXT("FUN_004bdb50 leaves the ambulance lit"),
+		AreDispatchRoofLightsOn(EService::Ambulance, EState::Returning));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	FSimCopterDispatchFailureTest,
 	"SimCopter.Dispatch.Failures",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)

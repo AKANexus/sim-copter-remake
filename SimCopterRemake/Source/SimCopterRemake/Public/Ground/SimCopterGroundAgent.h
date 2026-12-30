@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "Ground/SimCopterBehaviorVM.h"
+#include "Ground/SimCopterFlashingLights.h"
 #include "Ground/SimCopterPopulationFigure.h"
 #include "Replay/SimCopterReplayRecordable.h"
 #include "UObject/NoExportTypes.h"
@@ -199,6 +200,14 @@ public:
 	float GetCollisionRadiusCm() const;
 
 	void SetTrafficSpeedScale(float NewSpeedScale);
+
+	/**
+	 * Shows or hides this vehicle's roof lights: the face-type-25 blink markers authored on the
+	 * dispatched cars (CARPOLIC carries four red and four blue). Off until somebody turns them on,
+	 * and nothing happens on a model with no markers. The traffic system decides when - see
+	 * AreDispatchRoofLightsOn.
+	 */
+	void SetRoofLightsOn(bool bOn);
 	void LimitTrafficSpeedScale(float MaxSpeedScale);
 	void ApplyTrafficBrake(float MaxSpeedScale, float DeltaSeconds, float BrakeRate);
 	void AddTrafficVelocityImpulse(const FVector& ImpulseCmPerSec);
@@ -808,6 +817,11 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "SimCopter|Components")
 	TObjectPtr<USpotLightComponent> HeadlightRight;
+
+	// The roof lights' cards and point lights. Only created on a vehicle that turns them on, so the
+	// rest of the city's agents do not carry an empty component each.
+	UPROPERTY(Transient)
+	TObjectPtr<USimCopterFlashingLightsComponent> RoofLightsComponent;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "SimCopter|Ground Agent")
 	ESimCopterGroundAgentKind AgentKind = ESimCopterGroundAgentKind::Pedestrian;
@@ -1681,6 +1695,12 @@ protected:
 	void ShowOriginalMesh(bool bUseOriginalMesh);
 	void ConfigureVehicleHeadlights(const FBox& VehicleLocalBounds);
 	void DisableVehicleHeadlights();
+	void RefreshRoofLights();
+	void SyncRoofLights();
+
+	/** The current model's blink markers, in OriginalMeshComponent space. */
+	TArray<FSimCopterFlashingLightPoint> RoofLightPoints;
+	bool bRoofLightsOn = false;
 
 	/**
 	 * Shows or hides this car's two headlights from `bEnableVehicleHeadlights` and the low power
