@@ -27,6 +27,7 @@
 #include "Ground/SimCopterOrdinaryCar.h"
 #include "Ground/SimCopterSportsCar.h"
 #include "Ground/SimCopterTrafficJam.h"
+#include "Ground/SimCopterOnFootPawn.h"
 #include "Kismet/GameplayStatics.h"
 #include "Missions/SimCopterMissionSystemActor.h"
 #include "Misc/Paths.h"
@@ -666,6 +667,25 @@ FVector GetAgentTravelDirection(const ASimCopterGroundAgent& Agent)
 		return VelocityDirection;
 	}
 	return GetFlatSafeNormal(Agent.GetActorForwardVector());
+}
+
+// The body the player is playing: the helicopter they fly, or the pilot on foot.
+//
+// Not UGameplayStatics::GetPlayerPawn: while ToggleDebugCamera is on, that can answer with the
+// debug camera's own spectator pawn. The game's controller keeps its pawn the whole time, so look
+// for a controller holding one of the two bodies the game has.
+const APawn* FindPlayerBody(const UWorld& World)
+{
+	for (FConstPlayerControllerIterator It = World.GetPlayerControllerIterator(); It; ++It)
+	{
+		const APlayerController* Controller = It->Get();
+		const APawn* Pawn = Controller != nullptr ? Controller->GetPawn() : nullptr;
+		if (Cast<ASimCopterHelicopterPawn>(Pawn) != nullptr || Cast<ASimCopterOnFootPawn>(Pawn) != nullptr)
+		{
+			return Pawn;
+		}
+	}
+	return nullptr;
 }
 }
 
@@ -7257,7 +7277,8 @@ void ASimCopterTrafficSystemActor::ApplyTrafficJamQueue(const float DeltaSeconds
 
 void ASimCopterTrafficSystemActor::ApplyPlayerRoadBlocking()
 {
-	const APawn* PlayerPawn = UGameplayStatics::GetPlayerPawn(GetWorld(), 0);
+	const UWorld* World = GetWorld();
+	const APawn* PlayerPawn = World != nullptr ? FindPlayerBody(*World) : nullptr;
 	if (PlayerPawn == nullptr || PlayerRoadBlockLookAheadCm <= 0.0f)
 	{
 		return;
