@@ -27,6 +27,20 @@ timers, fuel use and so on) while the player adjusts the chase camera with the s
 
 ## Em andamento
 
+### Console, AI debug and debug camera keys
+
+[PR 26](https://github.com/AKANexus/sim-copter-remake/pull/26), open. Not tested in the game yet.
+
+| | Original project | This fork |
+| --- | --- | --- |
+| Console | `~` | `'` |
+| AI debug (Unreal's Gameplay Debugger) | `'` | `F10` |
+| Debug camera | `;` | `F11` |
+| Full screen | `F11` or `Alt+Enter` | `Alt+Enter` |
+
+**Why.** On a Brazilian keyboard, `'` is the key left of `1`, and it opened the AI debug instead of
+the console.
+
 ### Sports car in the traffic
 
 [PR 25](https://github.com/AKANexus/sim-copter-remake/pull/25), open. Not compiled or tested in the game yet.
