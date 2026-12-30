@@ -3,7 +3,11 @@
 To compile, run `RebuildUnrealCpp.bat` at the repo root. Do **not** invoke
 `C:\GameDev\UE_5.8\Engine\Build\BatchFiles\Build.bat` directly.
 
-**Why:** the wrapper pins the engine root, the project file, the
+**Engine location:** the wrapper uses the `UE_ROOT` environment variable if set, then
+`C:\GameDev\UE_5.8`, then the Epic Games Launcher's registry entry for 5.8. Set `UE_ROOT` rather
+than editing the script.
+
+**Why:** the wrapper resolves the engine root and pins the project file, the
 `SimCopterRemakeEditor Win64 Development` target and — the part that matters —
 `-NoLiveCoding`. A Live Coding session holding `UnrealEditor-SimCopterRemake.dll` makes a raw
 Build.bat run fail to link, or silently hot-patch instead of relinking, so you end up testing
@@ -15,6 +19,10 @@ hangs waiting for a keypress. From PowerShell:
 ```powershell
 cmd /c "S:\Repos\sim-copter-remake\RebuildUnrealCpp.bat < nul" 2>&1 | Select-Object -Last 35
 ```
+
+If the checkout path contains spaces, `cd` to the repo root and use the bare name instead:
+`cmd /c "RebuildUnrealCpp.bat < nul"`. The script quotes its own paths, but the one-liner above
+would split an unquoted path at the first space.
 
 (PowerShell 5.1 reserves bare `<`, hence the redirect living inside the `cmd /c` string.)
 A clean build is ~60 s and ends with `Result: Succeeded`.

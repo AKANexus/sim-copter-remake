@@ -60,11 +60,57 @@ bool FSimCopterWaterFillDumpTest::RunTest(const FString& Parameters)
 		TEXT("terrain-class gate"),
 		CanFillBucket(true, 0x100000, 0x100000, 10));
 
+	// Regression: a bucket lying on the water with the rope slack has to fill, with room to spare.
+	for (const uint8 WaterClass : { static_cast<uint8>(0), static_cast<uint8>(5) })
+	{
+		TestTrue(
+			TEXT("a bucket at rest on the water is well inside the fill tolerance"),
+			CanFillBucket(true, 0x100000 + RopeRestClearance1616(WaterClass) + FixedOne, 0x100000, WaterClass));
+	}
+	TestEqual(TEXT("land keeps the one-unit clearance"), RopeRestClearance1616(0x10), FixedOne);
+
 	TestEqual(TEXT("one fill frame adds 30 pounds"), FillBucketFrame(0, 1548, FillPoundsPerFrame), 30);
 	TestEqual(TEXT("fill caps at max load"), FillBucketFrame(1540, 1548, FillPoundsPerFrame), 1548);
 	TestEqual(TEXT("one dump frame removes 21 pounds"), DumpBucketFrame(100, DumpPoundsPerFrame), 79);
 	TestEqual(TEXT("dump clamps at empty"), DumpBucketFrame(12, DumpPoundsPerFrame), 0);
 	TestEqual(TEXT("cannon drains half the integer dump rate"), CannonPoundsPerFrame, 10);
+	return true;
+}
+
+// Regression: the pounds above are per ORIGINAL frame. Spending them on every flight substep
+// emptied a Jet Ranger in 2.6s at 60fps and 1.1s at 144fps instead of 5.2s.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FSimCopterWaterTankRateTest,
+	"SimCopter.Water.TankRateIsFrameRateIndependent",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FSimCopterWaterTankRateTest::RunTest(const FString& Parameters)
+{
+	for (const int32 FramesPerSecond : { 20, 30, 60, 90, 144, 240 })
+	{
+		FWaterTankClock Clock;
+		int32 Frames = 0;
+		for (int32 Frame = 0; Frame < FramesPerSecond * 10; ++Frame)
+		{
+			Frames += Clock.Advance(FMath::RoundToInt(static_cast<float>(FixedOne) / FramesPerSecond));
+		}
+		TestTrue(
+			*FString::Printf(TEXT("%d fps spends 10s of water in 300 frames, got %d"), FramesPerSecond, Frames),
+			FMath::Abs(Frames - 300) <= 1);
+	}
+
+	// A rendered frame a hair over 1/60s runs a second, tiny flight substep. It must cost nothing.
+	FWaterTankClock Jitter;
+	int32 JitterFrames = 0;
+	for (int32 Frame = 0; Frame < 600; ++Frame)
+	{
+		JitterFrames += Jitter.Advance(FixedOne / 60);
+		JitterFrames += Jitter.Advance(1);
+	}
+	TestTrue(TEXT("split substeps do not spend extra water"), FMath::Abs(JitterFrames - 300) <= 1);
+
+	FWaterTankClock Long;
+	TestEqual(TEXT("one long frame owes every original frame it covers"), Long.Advance(3 * TankFrame1616), 3);
+	TestEqual(TEXT("no time spends no water"), Long.Advance(0), 0);
 	return true;
 }
 
@@ -124,9 +170,25 @@ bool FSimCopterWaterImpactStrengthTest::RunTest(const FString& Parameters)
 	const FWaterImpact Bucket = ResolveImpact(EWaterEmitter::Bucket, RemainingLife, false);
 	TestTrue(TEXT("cannon land impact douses"), Cannon.bDouse);
 	TestTrue(TEXT("bucket land impact douses"), Bucket.bDouse);
-	TestEqual(TEXT("cannon strength is remaining life"), Cannon.DouseStrength1616, RemainingLife);
-	TestEqual(TEXT("bucket strength is one quarter remaining life"), Bucket.DouseStrength1616, RemainingLife >> 2);
-	TestEqual(TEXT("same-life cannon to bucket ratio is four"), Cannon.DouseStrength1616 / Bucket.DouseStrength1616, 4);
+	// FUN_004a50c0: (5.0 - life) / 5.0, with the bucket's life quartered first.
+	TestEqual(TEXT("cannon strength is the spent share of its life"),
+		Cannon.DouseStrength1616, FixedDiv(0x20000, 0x50000));
+	TestEqual(TEXT("bucket strength quarters the remaining life first"),
+		Bucket.DouseStrength1616, FixedDiv(0x50000 - 0xc000, 0x50000));
+	TestTrue(TEXT("at the same life a bucket drop is the stronger one"),
+		Bucket.DouseStrength1616 > Cannon.DouseStrength1616);
+	TestEqual(TEXT("a cannon drop fresh from the muzzle is worth nothing"),
+		ResolveImpact(EWaterEmitter::Cannon, InitialParticleLife1616, false).DouseStrength1616, 0);
+
+	// Drops needed on one flame at tier 1, with the shipped Douse Points 37.3 and Douse Mult 21.
+	auto DropsToKill = [](const int32 Strength1616)
+	{
+		return static_cast<int32>(37.3 * FixedOne) / (21 * Strength1616) + 1;
+	};
+	TestEqual(TEXT("one second out, the cannon needs nine drops"),
+		DropsToKill(ResolveImpact(EWaterEmitter::Cannon, 0x40000, false).DouseStrength1616), 9);
+	TestEqual(TEXT("one second out, the bucket needs three drops"),
+		DropsToKill(ResolveImpact(EWaterEmitter::Bucket, 0x40000, false).DouseStrength1616), 3);
 	TestEqual(TEXT("strong land impact uses class 9"), Cannon.PuffClass, static_cast<uint8>(9));
 
 	const FWaterImpact Weak = ResolveImpact(EWaterEmitter::Cannon, 0x1ffff, false);
@@ -148,12 +210,12 @@ bool FSimCopterWaterImpactStrengthTest::RunTest(const FString& Parameters)
 	const FWaterImpact TravelImpact =
 		ResolveImpact(EWaterEmitter::Cannon, Travel.Life1616, false);
 	TestEqual(
-		TEXT("impact strength follows life remaining after travel"),
+		TEXT("impact strength follows the life spent in travel"),
 		TravelImpact.DouseStrength1616,
-		Travel.Life1616);
+		FixedDiv(InitialParticleLife1616 - Travel.Life1616, InitialParticleLife1616));
 	TestTrue(
-		TEXT("longer travel produces less douse strength"),
-		TravelImpact.DouseStrength1616 < InitialParticleLife1616);
+		TEXT("longer travel produces more douse strength"),
+		TravelImpact.DouseStrength1616 < Cannon.DouseStrength1616);
 	return true;
 }
 

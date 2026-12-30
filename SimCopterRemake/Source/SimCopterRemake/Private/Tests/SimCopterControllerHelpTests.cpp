@@ -32,7 +32,7 @@ bool FSimCopterHelpContextsTest::RunTest(const FString&)
 	State.bHasTool = true;
 	State.bMegaphone = true;
 	State.Message = TEXT("Evacuate");
-	for (EContext Context : {EContext::Flight, EContext::Camera, EContext::ToolWheel,
+	for (EContext Context : {EContext::Flight, EContext::ToolWheel,
 		EContext::DispatchWheel, EContext::Passengers, EContext::ConfirmPassenger, EContext::OnFoot})
 	{
 		State.Context = Context;
@@ -46,6 +46,8 @@ bool FSimCopterHelpContextsTest::RunTest(const FString&)
 	auto Rows = BuildPrompts(State);
 	TestEqual(TEXT("Megaphone broadcast displays the actual message"), Rows[0].Label, FString(TEXT("Broadcast: Evacuate")));
 	TestEqual(TEXT("Message changes use the horizontal D-pad icon"), Rows[1].Icon, FString(TEXT("horizontal")));
+	for (const TCHAR* Icon : {TEXT("a"), TEXT("lb"), TEXT("rb")})
+		TestTrue(TEXT("Flight help shows the menu and both slides"), Rows.ContainsByPredicate([Icon](const FPrompt& Row) { return Row.Icon == Icon; }));
 	TestFalse(TEXT("Airborne help omits exit"), Rows.ContainsByPredicate([](const FPrompt& Row) { return Row.Icon == TEXT("y"); }));
 	State.bCanExit = true;
 	Rows = BuildPrompts(State);
@@ -53,10 +55,12 @@ bool FSimCopterHelpContextsTest::RunTest(const FString&)
 	State.bCanExit = false;
 	State.Context = EContext::DispatchWheel;
 	Rows = BuildPrompts(State);
-	TestFalse(TEXT("Dispatch does not show unrelated broadcast controls"), Rows.ContainsByPredicate([](const FPrompt& Row) { return Row.Icon == TEXT("x"); }));
-	State.Context = EContext::Camera;
+	TestEqual(TEXT("Wheel help shows the left stick selecting"), Rows[0].Icon, FString(TEXT("ls")));
+	TestFalse(TEXT("Dispatch does not show unrelated broadcast controls"), Rows.ContainsByPredicate([](const FPrompt& Row) { return Row.Label.Contains(TEXT("Broadcast")); }));
+	State.Context = EContext::Flight;
 	Rows = BuildPrompts(State);
-	TestFalse(TEXT("Camera help has no D-pad spotlight aim"), Rows.ContainsByPredicate([](const FPrompt& Row) { return Row.Icon.Contains(TEXT("dpad")) || Row.Icon == TEXT("vertical"); }));
+	TestTrue(TEXT("Flight help shows R3 toggling the spotlight"), Rows.ContainsByPredicate([](const FPrompt& Row) { return Row.Icon == TEXT("r3") && Row.Label == TEXT("Toggle spotlight"); }));
+	TestFalse(TEXT("Megaphone help has no D-pad spotlight aim"), Rows.ContainsByPredicate([](const FPrompt& Row) { return Row.Icon.Contains(TEXT("dpad")) || Row.Icon == TEXT("vertical"); }));
 	TestEqual(TEXT("Expanded help still ends with the same toggle"), Rows.Last().Icon, FString(TEXT("l3")));
 	return true;
 }
@@ -98,7 +102,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSimCopterHelpPresentationTest, "SimCopter.Cont
 bool FSimCopterHelpPresentationTest::RunTest(const FString&)
 {
 	for (const TCHAR* Style : {TEXT("xbox"), TEXT("playstation")})
-		for (const TCHAR* Icon : {TEXT("a"), TEXT("b"), TEXT("x"), TEXT("y"), TEXT("lb"), TEXT("rb"), TEXT("l3"), TEXT("r3"), TEXT("rs"), TEXT("vertical"), TEXT("horizontal")})
+		for (const TCHAR* Icon : {TEXT("a"), TEXT("b"), TEXT("x"), TEXT("y"), TEXT("lb"), TEXT("rb"), TEXT("l3"), TEXT("r3"), TEXT("ls"), TEXT("rs"), TEXT("vertical"), TEXT("horizontal")})
 			TestTrue(TEXT("Runtime icon file is present"), FPaths::FileExists(FPaths::ProjectContentDir() /
 				TEXT("Slate/ControllerIcons") / (FString(Style) + TEXT("_") + Icon + TEXT(".png"))));
 	if (!FParse::Param(FCommandLine::Get(), TEXT("SimControllerHelpPreview"))) return true;

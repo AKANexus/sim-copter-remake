@@ -28,6 +28,7 @@
 #include "Engine/GameViewportClient.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
 #include "InputCoreTypes.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInterface.h"
@@ -52,6 +53,16 @@ namespace
 {
 constexpr uint32 MissionRuntimeSaveMagic = 0x4d534352; // 'MSCR'
 constexpr int32 MissionRuntimeSaveVersion = 1;
+
+// Test aid, off by default: the Speeder is ambient traffic with no mission record, so it has no tag.
+static int32 GSimCopterShowSpeeder = 0;
+static FAutoConsoleVariableRef CVarSimCopterShowSpeeder(
+	TEXT("SimCopter.Speeder.Show"),
+	GSimCopterShowSpeeder,
+	TEXT("1 gives the Speeder nearest the player a floating tag like the missions have, yellow once ")
+	TEXT("the spotlight has found it. 0 turns it off."),
+	ECVF_Default);
+
 FString FormatSignedAmount(int32 Value, const TCHAR* Unit)
 {
 	return FString::Printf(TEXT("%+d %s"), Value, Unit);
@@ -112,7 +123,7 @@ FName ResolveMissionMarkerIconName(const FString& Label)
 	if (Label == TEXT("FIRE")) return TEXT("local_fire_department");
 	if (Label == TEXT("JAM")) return TEXT("traffic");
 	if (Label == TEXT("RIOT")) return TEXT("campaign");
-	if (Label == TEXT("BURGLAR")) return TEXT("directions_car");
+	if (Label == TEXT("BURGLAR") || Label == TEXT("SPEEDER")) return TEXT("directions_car");
 	if (Label == TEXT("ROBBER") || Label == TEXT("ARSONIST") || Label == TEXT("MUGGER")) return TEXT("my_location");
 	if (Label == TEXT("ROOFTOP")) return TEXT("hail");
 	return TEXT("location_on");
@@ -1930,12 +1941,10 @@ void ASimCopterMissionSystemActor::UpdateEmergencySirenAudio()
 	};
 	for (const FSirenRoute& Route : Routes)
 	{
-		const ASimCopterGroundAgent* Agent =
-			TrafficSystem->FindNearestServiceVehicleAgent(Listener, Route.Service);
-		DriveSiren(
-			Route.SoundId,
-			Agent != nullptr,
-			Agent != nullptr ? FVector::Dist(Agent->GetActorLocation(), Listener) : 0.0);
+		double DistanceCm = 0.0;
+		const bool bHasSiren =
+			TrafficSystem->TryGetNearestSirenDistance(Listener, Route.Service, DistanceCm);
+		DriveSiren(Route.SoundId, bHasSiren, DistanceCm);
 	}
 
 	// The hose loop follows whichever truck last fired its monitor. A truck sprays on a timer,
@@ -3863,6 +3872,24 @@ void ASimCopterMissionSystemActor::BuildMissionWorldMarkers(TArray<FSimCopterMis
 			HangarMarker.Color = FLinearColor(0.16f, 0.52f, 0.72f, 1.0f);
 			OutMarkers.Add(HangarMarker);
 			break;
+		}
+	}
+
+	if (GSimCopterShowSpeeder != 0 && TrafficSystem != nullptr)
+	{
+		const APawn* PlayerPawn = UGameplayStatics::GetPlayerPawn(this, 0);
+		FVector SpeederWorld = FVector::ZeroVector;
+		int32 SpotlightMark = 0;
+		if (TrafficSystem->TryGetNearestSpeederState(
+			PlayerPawn != nullptr ? PlayerPawn->GetActorLocation() : GetActorLocation(), SpeederWorld, SpotlightMark))
+		{
+			FSimCopterMissionWorldMarkerEntry Marker;
+			Marker.WorldLocation = SpeederWorld;
+			Marker.Label = TEXT("SPEEDER");
+			Marker.Color = SpotlightMark > 0
+				? FLinearColor(1.0f, 0.78f, 0.12f, 1.0f)
+				: FLinearColor(0.86f, 0.18f, 0.18f, 1.0f);
+			OutMarkers.Add(Marker);
 		}
 	}
 

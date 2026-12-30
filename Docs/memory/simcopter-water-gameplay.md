@@ -1,6 +1,6 @@
 ﻿# SimCopter water gameplay
 
-*"Water/bucket/cannon gameplay — the douse comes from particle impact (strength = remaining life), never from the bucket; plan at Docs/WaterGameplayDecompilePlan.md"*
+*"Water/bucket/cannon gameplay — the douse comes from particle impact (strength = `(5.0 - life) / 5.0`), never from the bucket; plan at Docs/WaterGameplayDecompilePlan.md"*
 
 *Recorded 2026-07-24; ported into the repo 2026-07-29.*
 
@@ -10,10 +10,14 @@ worth keeping out of band:
 
 - **The bucket never douses.** `FUN_00488060` emits ONE type-6 particle per
   frame; `FUN_00490690` (the only caller of `FUN_004a50c0`) douses when that
-  particle hits a burning cell. Strength = the particle's **remaining life**
+  particle hits a burning cell. It is handed the remaining life
   (`p[1]`, starts `0x50000` = 5.0s, decays by the frame delta), quartered for
-  bucket water (flag `0x40`) and full for cannon water (flag `0x20`). So water
-  dropped from high up extinguishes less. A per-frame douse from the bucket
+  bucket water (flag `0x40`) and full for cannon water (flag `0x20`), and uses
+  `(0x50000 - that) / 0x50000` as the strength, on the first flame in range only.
+  Only the cell the drop landed in is searched: the building's own footprint, never the street or
+  the building next door, even when they are inside Fire Radius.
+  So a drop gets **stronger** as it flies, and cannon water is weak up close. An
+  earlier note here said the opposite and the port followed it. A per-frame douse from the bucket
   position cannot reproduce any of that.
 - **There is a water cannon**, entirely absent from the remake: input action
   `0x10`, capability bit `DAT_00504060 & 0x10`, emitter `heli[0x57] = 5`, muzzle
@@ -21,12 +25,19 @@ worth keeping out of band:
   the Apache's weapons.
 - Water is **pounds** in `heli[0x74]`, capped at heli.twk Ctrl8 `Max Load`, and
   fill/dump rates are applied **per frame with no delta scaling**.
+  The remake spends them on a fixed 1/30 s clock (`FWaterTankClock`, `TankFrame1616`, one drop
+  per tick), never on the flight substep: that emptied the tank at least twice too fast. 30 fps
+  is a chosen reference: `FUN_00449850` has no frame limiter, so the original's rate followed the
+  computer. Droplet flight stays on its own 0.05 s step (`SimulationStep1616`).
 - Fill needs all three of: bucket is the deployed attachment (`heli[0x70]==0`),
   bucket Y under `FUN_004ae7a0` + `0x20000`, and `DAT_005bde80[tile] < 10`
   (that grid writes 0/5 for water+shore, `0x10`+ for land).
 - The rope is a **20-node chain** (`FUN_0046ec60(0x14,0x78,...)`) with two end
   models, GEO `0x141`/`0x142`; its swing velocity times Water Throw is what
   scatters dumped water sideways.
+- **Water is not solid to the rope.** `FUN_004883a0` stops nodes at the `FUN_004ae7a0`
+  surface and only tests placed objects. The water quads share the terrain mesh, so a sweep
+  that includes it parks the bucket two units up, exactly on the fill tolerance.
 - Scooping picks up a **person** (`FUN_004c0c40`), released with behaviour
   `0x125` when the bucket empties.
 - Blocked the same way as [[simcopter-mission-system]]'s fire damage: bucket

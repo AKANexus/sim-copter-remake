@@ -56,7 +56,9 @@ deliberate divergence, see below.
 **Sirens have no direction at all.** `FUN_004a1d50` plays each of the four emergency loops at
 `listener + (0, 0, distance)` — a synthetic point whose only job is to be the right distance away —
 then overrides the volume with that same distance anyway. There is one voice per *service*, driven
-by the nearest vehicle of that kind and nothing else. Ported as Play2D + the same volume law.
+by the nearest vehicle of that kind that is driving to a call (state 4, or 3 for a police chase).
+Vehicles parked at the scene or going home never call `FUN_004bdc20`, so they are silent. Ported as
+Play2D + the same volume law.
 
 **CESSLP1 is the plane's engine; DIVE1 is the dive.** `FUN_004b23e0` plays 0x1c whenever the plane
 is in range and layers 0x1b on top *only* while +0x07 (the crashing flag) is set. DIVE1 is not "the
@@ -262,6 +264,22 @@ unused or cut.
 **Do not copy the executable from a full install**: it is usually SimCopterX-patched (1558528 bytes
 versus the original 1521664), and SimCopterX relocates `.text`, so every address in these notes
 would be wrong. Audio only.
+
+## Subtitles (remake addition)
+
+The original has none. `Config/VoiceSubtitles.json` maps a WAV name in `sound\English\` to its text;
+`FSimCopterSubtitleTable` loads it once and `FSimCopterSubtitleTrack` holds one line per speaker
+(dispatch, megaphone, paramedic, police, told apart by file name). `USimCopterAudioSubsystem` feeds the
+track where a spoken clip can start: the dispatch queue in `Tick`, `PlayFile2D` (the megaphone) and
+`PlayVoiceEvent`'s one-shot arm. A line is shown only when its clip really started, so distance culling
+applies to subtitles too. `ASimCopterPlayerController` owns the overlay; Settings > Options > Interface
+has the switch.
+
+- The JSON is generated: edit the transcription spreadsheet and run `Tools/Subtitles/xlsx_to_json.py`.
+- A clip with no text shows nothing. `SimCopter.Subtitles.ShippedTable` requires text for every
+  dispatcher slot in the sound table.
+- `DIS094`-`DIS105` (dispatch acknowledged / not possible / no route) have text but no caller in the
+  remake, because they are not in the 0x00..0x83 table.
 
 ## Not ported
 - **The front-end sounds are not table slots.** Each screen builds its own standalone sound object

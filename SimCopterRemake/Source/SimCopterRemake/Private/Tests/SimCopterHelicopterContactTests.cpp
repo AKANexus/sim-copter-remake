@@ -1,6 +1,7 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "Flight/SimCopterHelicopterPawn.h"
+#include "Flight/SimCopterHelicopterRegistry.h"
 #include "Ground/SimCopterAmbientVehicles.h"
 #include "Ground/SimCopterGroundAgent.h"
 #include "Ground/SimCopterInteraction.h"
@@ -273,6 +274,30 @@ bool FSimCopterUfoHitCountTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Missile is interaction mode 3"), int32(ESimCopterInteractionMode::Missile), 3);
 	TestEqual(TEXT("Machine gun is interaction mode 7"), int32(ESimCopterInteractionMode::MachineGun), 7);
 
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FSimCopterUfoUnlockTest,
+	"SimCopter.Ambient.UfoUnlock",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FSimCopterUfoUnlockTest::RunTest(const FString& Parameters)
+{
+	using namespace SimCopterAmbientVehicles;
+
+	// DAT_00504084: cleared by FUN_0047bb20, set by FUN_00484790 for runtime type 2 only. An
+	// ordinary city (Cape Wells has no XBLD 0xe7) flown in an ordinary helicopter has no UFO.
+	TestFalse(TEXT("No Apache pad and no Apache means no UFO"), IsUfoUnlocked(false, false));
+	TestTrue(TEXT("The Apache pad brings the UFO"), IsUfoUnlocked(true, false));
+	TestTrue(TEXT("An Apache in play brings the UFO"), IsUfoUnlocked(false, true));
+
+	TestEqual(TEXT("The pad is FUN_0047c0c0's case 0xe7"), ApachePadXbldId, 0xe7);
+	const FSimCopterHelicopterDefinition* Apache = SimCopterHelicopterRegistry::FindByTypeIndex(2);
+	if (TestNotNull(TEXT("Runtime type 2 exists"), Apache))
+	{
+		TestTrue(TEXT("Runtime type 2 is the Apache FUN_00484790 tests for"), Apache->bApacheArmament);
+	}
 	return true;
 }
 

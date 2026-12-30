@@ -24,6 +24,8 @@
 #include "Ground/SimCopterEffectFX.h"
 #include "Ground/SimCopterGroundAgent.h"
 #include "Ground/SimCopterInteraction.h"
+#include "Ground/SimCopterOrdinaryCar.h"
+#include "Ground/SimCopterSportsCar.h"
 #include "Ground/SimCopterTrafficJam.h"
 #include "Kismet/GameplayStatics.h"
 #include "Missions/SimCopterMissionSystemActor.h"
@@ -692,17 +694,6 @@ ASimCopterTrafficSystemActor::ASimCopterTrafficSystemActor()
 	};
 	FarPedestrianInstances = MakeFarInstances(TEXT("FarPedestrianInstances"));
 	FarVehicleInstances = MakeFarInstances(TEXT("FarVehicleInstances"));
-
-	VehicleMeshNames = {
-		TEXT("AUTO"),
-		TEXT("AUTO2"),
-		TEXT("AUTO3"),
-		TEXT("AUTO4"),
-		TEXT("AUTO5"),
-		TEXT("AUTO6"),
-		TEXT("CARPOLIC"),
-		TEXT("CARAMBUL")
-	};
 
 	PedestrianMeshNames = {
 		TEXT("PEOPLE1")
@@ -3018,6 +3009,35 @@ void ASimCopterTrafficSystemActor::NotifyCrewMemberMessagedVehicle(
 		(void)MessageId; // Both BHAV 269 messages set the same veh[8] completion flag.
 		return;
 	}
+
+	const int32 PoliceIndex = static_cast<int32>(SimCopterDispatch::EService::Police);
+	for (const FSimCopterDispatchVehicle& Vehicle : DispatchVehicles[PoliceIndex])
+	{
+		if (Vehicle.Agent.Get() != StartingVehicle)
+		{
+			continue;
+		}
+
+		// SCHOOK: PoliceUpdate 0x004b9e40 case 4. BHAV 1402 rec[14] sets the police car's veh[8] as
+		// the officer gets back in, and only that raises flag 0x1000 on the stopped Speeder.
+		// SpeederTick 0x0049be50 then posts 0x26 with event id -1 and clears 0x800/0x1000. This is
+		// an ambient encounter payout, never completion of the Burglar record. The car itself
+		// leaves through the shared officer-aboard check.
+		FIntPoint PoliceTile;
+		ASimCopterGroundAgent* Speeder = TryGetDispatchVehicleTile(Vehicle, PoliceTile)
+			? FindStoppedSpeeder(PoliceTile)
+			: nullptr;
+		if (Speeder != nullptr)
+		{
+			if (ASimCopterMissionSystemActor* Missions = ResolveMissionSystem())
+			{
+				Missions->PostMissionEvent(
+					SimCopterMissions::EVT_SpeederCaught, INDEX_NONE, 1, /*bSilent=*/false);
+			}
+			Speeder->ClearSpeeder();
+		}
+		return;
+	}
 }
 
 ASimCopterGroundAgent* ASimCopterTrafficSystemActor::FindNearestServiceVehicleAgent(
@@ -3041,12 +3061,22 @@ ASimCopterGroundAgent* ASimCopterTrafficSystemActor::FindNearestServiceVehicleAg
 		}
 	};
 
-	// The cop programs' service 3 is the speeder pool, not a fourth emergency service.
+	// Service 3 is not a fourth emergency service. FUN_0049b060 case 3 scans the CARROBBR pool and
+	// then the ordinary cars, taking any that carries the Speeder flag 0x800 and has stopped (0x20).
+	// Without the second scan BHAV 1402 "Cop speeder" finds nobody and gets straight back in.
 	if (Service == 3)
 	{
 		for (const TWeakObjectPtr<ASimCopterGroundAgent>& CarPtr : CriminalCars)
 		{
 			Consider(CarPtr.Get());
+		}
+		for (const TWeakObjectPtr<ASimCopterGroundAgent>& CarPtr : VehicleAgents)
+		{
+			ASimCopterGroundAgent* Car = CarPtr.Get();
+			if (Car != nullptr && Car->IsSpeeder() && Car->IsStopped())
+			{
+				Consider(Car);
+			}
 		}
 		return Best;
 	}
@@ -3064,6 +3094,31 @@ ASimCopterGroundAgent* ASimCopterTrafficSystemActor::FindNearestServiceVehicleAg
 		Consider(Vehicle.Agent.Get());
 	}
 	return Best;
+}
+
+bool ASimCopterTrafficSystemActor::TryGetNearestSirenDistance(
+	const FVector& FromWorldLocation,
+	const int32 Service,
+	double& OutDistanceCm) const
+{
+	OutDistanceCm = TNumericLimits<double>::Max();
+	if (Service < 0 || Service >= static_cast<int32>(SimCopterDispatch::EService::Count))
+	{
+		return false;
+	}
+
+	bool bFound = false;
+	for (const FSimCopterDispatchVehicle& Vehicle : DispatchVehicles[Service])
+	{
+		const ASimCopterGroundAgent* Agent = Vehicle.Agent.Get();
+		if (Agent == nullptr || Agent->IsActorBeingDestroyed() || !DoesDispatchStateSoundSiren(Vehicle.State))
+		{
+			continue;
+		}
+		OutDistanceCm = FMath::Min(OutDistanceCm, FVector::Dist(FromWorldLocation, Agent->GetActorLocation()));
+		bFound = true;
+	}
+	return bFound;
 }
 
 int32 ASimCopterTrafficSystemActor::RemoveMissionPeople(int32 EventId)
@@ -3826,6 +3881,11 @@ SimCopterDispatch::EDispatchResult ASimCopterTrafficSystemActor::RequestEmergenc
 				Outcome.bNoRoadNearTarget
 					? TEXT("no road within 4 tiles of the target")
 					: TEXT("no unit could route to the snapped road tile"));
+			QueueDispatchReply(Service, SimCopterDispatch::EDispatchReply::CannotReach);
+		}
+		else if (Outcome.Result == SimCopterDispatch::EDispatchResult::NoUnitAvailable)
+		{
+			QueueDispatchReply(Service, SimCopterDispatch::EDispatchReply::NoUnitAvailable);
 		}
 		return Outcome.Result;
 	}
@@ -3841,6 +3901,7 @@ SimCopterDispatch::EDispatchResult ASimCopterTrafficSystemActor::RequestEmergenc
 			// The station's slot was already claimed by SimCopterDispatch::Dispatch; give it
 			// back so a later request can use it (FUN_004bc660's role on failure).
 			Stations[Outcome.StationIndex].Outstanding = FMath::Max(0, Stations[Outcome.StationIndex].Outstanding - 1);
+			QueueDispatchReply(Service, SimCopterDispatch::EDispatchReply::NoUnitAvailable);
 			return SimCopterDispatch::EDispatchResult::NoUnitAvailable;
 		}
 
@@ -3875,7 +3936,20 @@ SimCopterDispatch::EDispatchResult ASimCopterTrafficSystemActor::RequestEmergenc
 		Outcome.DestinationTile.Y,
 		bChaseSpotlight ? TEXT(" [chase]") : TEXT(""));
 
+	QueueDispatchReply(Service, SimCopterDispatch::EDispatchReply::Dispatched);
 	return SimCopterDispatch::EDispatchResult::Dispatched;
+}
+
+void ASimCopterTrafficSystemActor::QueueDispatchReply(
+	SimCopterDispatch::EService Service,
+	SimCopterDispatch::EDispatchReply Reply) const
+{
+	const TCHAR* Clip = SimCopterDispatch::GetDispatchReplyClip(Service, Reply);
+	USimCopterAudioSubsystem* Audio = USimCopterAudioSubsystem::Get(this);
+	if (Clip != nullptr && Audio != nullptr)
+	{
+		Audio->QueueRadioVoiceFile(Clip, SimCopterSound::ESoundDir::Language);
+	}
 }
 
 bool ASimCopterTrafficSystemActor::ClearEmergencyDispatch(SimCopterDispatch::EService Service, const FIntPoint& SpotlightTile)
@@ -3923,6 +3997,7 @@ bool ASimCopterTrafficSystemActor::ClearEmergencyDispatch(SimCopterDispatch::ESe
 	bool bAbort = false;
 	if (FSimCopterDispatchVehicle* Found = TestTile(Tile, bAbort))
 	{
+		QueueDispatchReply(Service, SimCopterDispatch::EDispatchReply::Cleared);
 		RecallDispatchVehicle(*Found);
 		return true;
 	}
@@ -3936,6 +4011,7 @@ bool ASimCopterTrafficSystemActor::ClearEmergencyDispatch(SimCopterDispatch::ESe
 	{
 		if (FSimCopterDispatchVehicle* Found = TestTile(Tile, bAbort))
 		{
+			QueueDispatchReply(Service, SimCopterDispatch::EDispatchReply::Cleared);
 			RecallDispatchVehicle(*Found);
 			return true;
 		}
@@ -3945,6 +4021,50 @@ bool ASimCopterTrafficSystemActor::ClearEmergencyDispatch(SimCopterDispatch::ESe
 		}
 	}
 	return false;
+}
+
+bool ASimCopterTrafficSystemActor::RecallNearestEmergencyDispatch(const FIntPoint& SpotlightTile)
+{
+	// A unit counts when it is near the light, or when the light is on the place it was sent to: that
+	// can be snapped TargetRoadSnapRadius tiles away, and the unit itself may still be across the city.
+	FSimCopterDispatchVehicle* Nearest = nullptr;
+	SimCopterDispatch::EService NearestService = SimCopterDispatch::EService::Count;
+	int32 NearestDistanceSquared = MAX_int32;
+	const auto Consider = [&](const int32 ServiceIndex, FSimCopterDispatchVehicle& Vehicle, const FIntPoint& Tile, const int32 Radius)
+	{
+		const FIntPoint Offset = Tile - SpotlightTile;
+		const int32 DistanceSquared = Offset.X * Offset.X + Offset.Y * Offset.Y;
+		if (FMath::Max(FMath::Abs(Offset.X), FMath::Abs(Offset.Y)) <= Radius &&
+			DistanceSquared < NearestDistanceSquared)
+		{
+			Nearest = &Vehicle;
+			NearestService = static_cast<SimCopterDispatch::EService>(ServiceIndex);
+			NearestDistanceSquared = DistanceSquared;
+		}
+	};
+	for (int32 ServiceIndex = 0; ServiceIndex < DispatchServiceCount; ++ServiceIndex)
+	{
+		for (FSimCopterDispatchVehicle& Vehicle : DispatchVehicles[ServiceIndex])
+		{
+			FIntPoint VehicleTile;
+			if (Vehicle.State == ESimCopterDispatchVehicleState::Empty ||
+				Vehicle.State == ESimCopterDispatchVehicleState::Idle ||
+				Vehicle.State == ESimCopterDispatchVehicleState::Returning ||
+				!TryGetDispatchVehicleTile(Vehicle, VehicleTile))
+			{
+				continue;
+			}
+			Consider(ServiceIndex, Vehicle, VehicleTile, SimCopterDispatch::ClearDispatchRadius);
+			Consider(ServiceIndex, Vehicle, Vehicle.DestinationTile, SimCopterDispatch::TargetRoadSnapRadius);
+		}
+	}
+	if (Nearest == nullptr)
+	{
+		return false;
+	}
+	QueueDispatchReply(NearestService, SimCopterDispatch::EDispatchReply::Cleared);
+	RecallDispatchVehicle(*Nearest);
+	return true;
 }
 
 int32 ASimCopterTrafficSystemActor::ClearAllEmergencyDispatches()
@@ -4113,9 +4233,8 @@ ASimCopterGroundAgent* ASimCopterTrafficSystemActor::SpawnDispatchVehicleAgent(
 	}
 
 	// FUN_0049dbb0 is the shared placement for every vehicle class, so an emergency unit draws
-	// its road speed from the same range an ambient car does. That is deliberate: a police car
-	// cannot out-run a speeder at 1.75x, which is why the player has to slow one with the
-	// searchlight before the chase can end.
+	// its road speed from the same range an ambient car does. FUN_004be6b0's multiplier for a
+	// chasing car goes on top, in UpdateOneDispatchVehicle.
 	const float ServiceSpeedCmPerSec = DrawVehicleSpeedCmPerSec();
 	FString MeshName = GetDispatchMeshName(Service);
 	Agent->ConfigureAgent(
@@ -4124,11 +4243,12 @@ ASimCopterGroundAgent* ASimCopterTrafficSystemActor::SpawnDispatchVehicleAgent(
 		ActiveOriginalGameRootPath.IsEmpty() ? ResolveOriginalGameRoot() : ActiveOriginalGameRootPath,
 		ServiceSpeedCmPerSec);
 
-	if (!Agent->IsUsingOriginalMesh() && VehicleMeshNames.Num() > 0)
+	if (!Agent->IsUsingOriginalMesh())
 	{
 		// The named service body is missing from this GEO dump; fall back to an ambient car
 		// so the dispatch is still visible and drivable.
-		MeshName = VehicleMeshNames[RandomStream.RandRange(0, VehicleMeshNames.Num() - 1)];
+		MeshName = FSimCopterOrdinaryCar::GetModelTableName(
+			RandomStream.RandRange(0, FSimCopterOrdinaryCar::ModelRollCount - 1));
 		Agent->ConfigureAgent(
 			ESimCopterGroundAgentKind::Vehicle,
 			MeshName,
@@ -4164,6 +4284,24 @@ bool ASimCopterTrafficSystemActor::TryRetargetDispatchVehicle(FSimCopterDispatch
 		}
 	}
 
+	// FUN_004be5e0 plans from the node at the end of the stretch the car is already on, so a new
+	// destination never turns it round between nodes. Planning from the tile it stands on sent it
+	// back to that tile's centre each time a chased car reached a new tile.
+	int32 PreviousNode = INDEX_NONE;
+	if (const ASimCopterGroundAgent* Agent = Vehicle.Agent.Get(); Agent != nullptr && Agent->HasMoveTarget())
+	{
+		const int32* FromNode = RoadNodeIndexByTile.Find(FromRoadTile);
+		const int32 NodeAhead = Agent->GetRouteTargetNode();
+		if (FromNode != nullptr && RoadNodes.IsValidIndex(NodeAhead) &&
+			!SimCopterTunnel::IsPortal(RoadNodes[*FromNode].BuildingId) &&
+			!SimCopterTunnel::IsPortal(RoadNodes[NodeAhead].BuildingId) &&
+			SimCopterDispatch::CanReplanFromNodeAhead(*FromNode, NodeAhead, RoadNodes[*FromNode].Neighbors))
+		{
+			FromRoadTile = FIntPoint(RoadNodes[NodeAhead].FileX, RoadNodes[NodeAhead].FileY);
+			PreviousNode = NodeAhead != *FromNode ? *FromNode : Agent->GetRoutePrevNode();
+		}
+	}
+
 	TArray<int32> Route;
 	if (!TryPlanRoadRoute(FromRoadTile, DestinationTile, Route))
 	{
@@ -4173,6 +4311,12 @@ bool ASimCopterTrafficSystemActor::TryRetargetDispatchVehicle(FSimCopterDispatch
 	Vehicle.DestinationTile = DestinationTile;
 	Vehicle.RouteNodes = MoveTemp(Route);
 	Vehicle.RouteCursor = 0;
+	if (RoadNodes.IsValidIndex(PreviousNode))
+	{
+		// AdvanceDispatchRoute reads the node behind the cursor to keep the car in its lane.
+		Vehicle.RouteNodes.Insert(PreviousNode, 0);
+		Vehicle.RouteCursor = 1;
+	}
 	AdvanceDispatchRoute(Vehicle);
 	return true;
 }
@@ -4399,8 +4543,8 @@ bool ASimCopterTrafficSystemActor::TryActivateBurglarCar(
 
 	// GEO object 0x11e is CARROBBR, table name "badguy" - the body the original loads for this
 	// class, and the id FUN_0049dab0 tests for.
-	// The speeder's base speed is drawn the same way every other car's is; the 1.75x it runs at
-	// comes from the fleeing multiplier on top, not from a different base.
+	// The burglar's base speed is drawn the same way every other car's is; what it runs at when
+	// fleeing comes from FUN_004b89e0's multiplier on top, not from a different base.
 	Car->ConfigureAgent(
 		ESimCopterGroundAgentKind::Vehicle,
 		TEXT("CARROBBR"),
@@ -4420,8 +4564,8 @@ bool ASimCopterTrafficSystemActor::TryActivateBurglarCar(
 		Car->SetRouteState(NodeIndex, INDEX_NONE);
 	}
 
-	// FUN_0049d980: a speeder runs at 1.75x until the searchlight finds it.
-	Car->SetTrafficSpeedScale(SimCopterCriminalCar::GetFleeingSpeedMultiplier(true, 0, INDEX_NONE));
+	// FUN_004b89e0: ordinary road speed until the searchlight finds it.
+	Car->SetTrafficSpeedScale(1.0f);
 
 	CriminalCars.Add(Car);
 	VehicleAgents.Add(Car);
@@ -4538,6 +4682,29 @@ ASimCopterGroundAgent* ASimCopterTrafficSystemActor::FindPursuitTarget(const FIn
 	return Best;
 }
 
+ASimCopterGroundAgent* ASimCopterTrafficSystemActor::FindStoppedSpeeder(const FIntPoint& FromTile) const
+{
+	ASimCopterGroundAgent* Best = nullptr;
+	int32 BestSteps = SimCopterCriminalCar::PursuitMaxTileSteps;
+	for (const TWeakObjectPtr<ASimCopterGroundAgent>& CarPtr : VehicleAgents)
+	{
+		ASimCopterGroundAgent* Car = CarPtr.Get();
+		int32 CarX = 0;
+		int32 CarY = 0;
+		if (Car == nullptr || !Car->IsSpeeder() || !Car->IsStopped() || !Car->TryGetTileCoordinate(CarX, CarY))
+		{
+			continue;
+		}
+		const int32 Steps = SimCopterCriminalCar::GetTileStepDistance(FromTile, FIntPoint(CarX, CarY));
+		if (Steps < BestSteps)
+		{
+			BestSteps = Steps;
+			Best = Car;
+		}
+	}
+	return Best;
+}
+
 bool ASimCopterTrafficSystemActor::TryDesignateSpeeder(const bool bForceNew)
 {
 	ASimCopterGroundAgent* Existing = nullptr;
@@ -4563,12 +4730,14 @@ bool ASimCopterTrafficSystemActor::TryDesignateSpeeder(const bool bForceNew)
 	// SCHOOK: DesignateSpeeder 0x0049af00/0x0049af70. The executable scans its ordinary
 	// 70-car pool, rejects emergency/mission cars and the previously selected slot, then sets
 	// veh[4] & 0x800. The remake's beamed traffic pool has different model identities, so the
-	// corresponding adaptation selects any live, moving ordinary car.
+	// corresponding adaptation selects any live, moving ordinary car. This fork narrows that to the
+	// sports car, which the original game does not have; TrySpawnAgent keeps one available.
 	for (const TWeakObjectPtr<ASimCopterGroundAgent>& CarPtr : VehicleAgents)
 	{
 		ASimCopterGroundAgent* Car = CarPtr.Get();
 		if (Car == nullptr || Car == LastSpeederAgent.Get() || Car->IsCriminalCar() ||
-			IsDispatchVehicle(*Car) || !Car->HasMoveTarget() || Car->IsHidden())
+			IsDispatchVehicle(*Car) || !Car->HasMoveTarget() || Car->IsHidden() ||
+			!FSimCopterSportsCar::IsTableName(Car->GetMeshTableName()))
 		{
 			continue;
 		}
@@ -4590,6 +4759,22 @@ bool ASimCopterTrafficSystemActor::TryDesignateSpeeder(const bool bForceNew)
 	return false;
 }
 
+bool ASimCopterTrafficSystemActor::HasSpareSportsCar() const
+{
+	return VehicleAgents.ContainsByPredicate([this](const TWeakObjectPtr<ASimCopterGroundAgent>& CarPtr)
+	{
+		const ASimCopterGroundAgent* Car = CarPtr.Get();
+		if (Car == nullptr || Car == LastSpeederAgent.Get() || Car->IsSpeeder() ||
+			!FSimCopterSportsCar::IsTableName(Car->GetMeshTableName()))
+		{
+			return false;
+		}
+		const FSimCopterVehicleTrafficState* TrafficState =
+			VehicleTrafficStates.Find(TObjectKey<ASimCopterGroundAgent>(Car));
+		return TrafficState == nullptr || (!TrafficState->bMissionJammed && !TrafficState->bMissionOnFire);
+	});
+}
+
 void ASimCopterTrafficSystemActor::UpdateSpeederDesignation()
 {
 	// SCHOOK: SchedulerTick 0x004a6e60. Before the first successful selection retail retries
@@ -4606,6 +4791,37 @@ void ASimCopterTrafficSystemActor::UpdateSpeederDesignation()
 	{
 		TryDesignateSpeeder();
 	}
+}
+
+bool ASimCopterTrafficSystemActor::TryGetNearestSpeederState(
+	const FVector& FromWorld,
+	FVector& OutWorldLocation,
+	int32& OutSpotlightMark) const
+{
+	const ASimCopterGroundAgent* Nearest = nullptr;
+	double NearestDistanceSq = TNumericLimits<double>::Max();
+	for (const TWeakObjectPtr<ASimCopterGroundAgent>& CarPtr : VehicleAgents)
+	{
+		const ASimCopterGroundAgent* Car = CarPtr.Get();
+		if (Car == nullptr || !Car->IsSpeeder())
+		{
+			continue;
+		}
+		const double DistanceSq = FVector::DistSquared2D(Car->GetActorLocation(), FromWorld);
+		if (DistanceSq < NearestDistanceSq)
+		{
+			NearestDistanceSq = DistanceSq;
+			Nearest = Car;
+		}
+	}
+	if (Nearest == nullptr)
+	{
+		return false;
+	}
+
+	OutWorldLocation = Nearest->GetActorLocation();
+	OutSpotlightMark = Nearest->GetSpotlightMark();
+	return true;
 }
 
 void ASimCopterTrafficSystemActor::UpdateSpeeders(const float DeltaSeconds)
@@ -4646,8 +4862,8 @@ void ASimCopterTrafficSystemActor::UpdateSpeeders(const float DeltaSeconds)
 
 			// SCHOOK: SpeederTick 0x0049be50 -> FUN_0049bc60. Once stopped, event 0x21
 			// repeats every ten seconds only while no CARPOLIC is in the local tile sweep. Police
-			// arrival posts event 0x26 from RunDispatchOnSceneAction instead; merely reaching zero
-			// speed is not a capture.
+			// arrival is not a capture either: event 0x26 waits for the officer to get back in
+			// (NotifyCrewMemberMessagedVehicle).
 			bool bPoliceNearby = false;
 			int32 CarX = 0;
 			int32 CarY = 0;
@@ -4757,7 +4973,7 @@ void ASimCopterTrafficSystemActor::RunBurglarOutsidePhase(ASimCopterGroundAgent&
 		Car.SetFleeing(true);
 		Car.SetSpotlightMark(0);
 		Car.SetCriminalState(static_cast<uint8>(SimCopterCriminalCar::EState::Cruising));
-		Car.SetTrafficSpeedScale(SimCopterCriminalCar::GetFleeingSpeedMultiplier(true, 0, INDEX_NONE));
+		Car.SetTrafficSpeedScale(1.0f);
 		UE_LOG(LogSimCopterTrafficSystem, Display,
 			TEXT("Burglar returned to event %d's car; the getaway cycle continues."),
 			Car.GetCriminalEventId());
@@ -4784,6 +5000,11 @@ void ASimCopterTrafficSystemActor::UpdateCriminalCars(const float DeltaSeconds)
 	const float MarkRadiusCm =
 		SimCopterCriminalCar::GetSpotlightMarkRadiusOriginalUnits(SpotlightMarkBand) * CmPerUnit;
 	ASimCopterMissionSystemActor* Missions = ResolveMissionSystem();
+
+	SpotlightMarkFadeSeconds += DeltaSeconds;
+	const int32 MarkFadeTicks = FMath::FloorToInt(
+		SpotlightMarkFadeSeconds / SimCopterCriminalCar::SpotlightMarkFadeTickSeconds);
+	SpotlightMarkFadeSeconds -= MarkFadeTicks * SimCopterCriminalCar::SpotlightMarkFadeTickSeconds;
 
 	for (int32 Index = CriminalCars.Num() - 1; Index >= 0; --Index)
 	{
@@ -4848,6 +5069,10 @@ void ASimCopterTrafficSystemActor::UpdateCriminalCars(const float DeltaSeconds)
 				CarLocation.Y - SpotlightMarkWorldLocation.Y);
 			bLit = Flat.SizeSquared() <= MarkRadiusCm * MarkRadiusCm;
 		}
+		if (!bLit)
+		{
+			Car->SetSpotlightMark(SimCopterCriminalCar::FadeSpotlightMark(Car->GetSpotlightMark(), MarkFadeTicks));
+		}
 		Car->SetSpotlightMark(SimCopterCriminalCar::AccumulateSpotlightMark(
 			Car->GetSpotlightMark(), bLit, bSpotlightMarkActive));
 
@@ -4861,6 +5086,14 @@ void ASimCopterTrafficSystemActor::UpdateCriminalCars(const float DeltaSeconds)
 				Car->SetCriminalState(static_cast<uint8>(SimCopterCriminalCar::EState::Fleeing));
 				Car->SetCriminalSpotlightLostSeconds(SimCopterCriminalCar::SpotlightLostCooldownSeconds);
 				State = SimCopterCriminalCar::EState::Fleeing;
+
+				// FUN_004b8630 case 0: the car revs as it bolts, unless that shared slot is already
+				// sounding. Only this arm does; case 1 (looking for a stop) enters state 2 silently.
+				USimCopterAudioSubsystem* Audio = USimCopterAudioSubsystem::Get(this);
+				if (Audio != nullptr && !Audio->IsPlaying(SimCopterSound::SND_ACCEL2))
+				{
+					Audio->Play3D(SimCopterSound::SND_ACCEL2, Car->GetActorLocation());
+				}
 			}
 			else
 			{
@@ -5013,9 +5246,9 @@ void ASimCopterTrafficSystemActor::UpdateCriminalCars(const float DeltaSeconds)
 			continue;
 		}
 
-		// FUN_0049d980: the mark decides how fast the getaway car can run.
-		Car->SetTrafficSpeedScale(SimCopterCriminalCar::GetFleeingSpeedMultiplier(
-			Car->IsFleeing(), Car->GetSpotlightMark(), SpotlightMarkBand));
+		// FUN_004b89e0: the state and the mark decide how fast the getaway car runs.
+		Car->SetTrafficSpeedScale(SimCopterCriminalCar::GetBurglarSpeedMultiplier(
+			State, Car->GetSpotlightMark(), SpotlightMarkBand));
 	}
 }
 
@@ -5088,15 +5321,17 @@ bool ASimCopterTrafficSystemActor::RunDispatchOnSceneAction(SimCopterDispatch::E
 	case SimCopterDispatch::EService::Police:
 	{
 		bool bActed = false;
+		Vehicle.bOfficerWaitingForBurglar = false;
+		Vehicle.bOfficerWaitingForSpeeder = false;
 
 		// FUN_004b9e40 case 0: sweep three rings around the car itself for a getaway car, and order
 		// the nearest one to pull over. The order only sticks against a car the player has held
 		// the searchlight on - an unmarked getaway car drives straight past.
 		ASimCopterGroundAgent* Target = FindPursuitTarget(Tile);
-		bool bTargetFleeing = false;
+		bool bTargetIsSpeeder = false;
 		if (Target != nullptr)
 		{
-			bTargetFleeing = Target->IsFleeing();
+			bTargetIsSpeeder = Target->IsSpeeder();
 			int32 TargetX = 0;
 			int32 TargetY = 0;
 			Target->TryGetTileCoordinate(TargetX, TargetY);
@@ -5113,19 +5348,26 @@ bool ASimCopterTrafficSystemActor::RunDispatchOnSceneAction(SimCopterDispatch::E
 					Tile.X, Tile.Y, TargetX, TargetY);
 			}
 
-			if (Target->IsSpeeder() && Target->IsStopped())
+			// BHAV 1402 rec[3] only finds a Speeder that has already stopped (FUN_0049b060 case 3
+			// tests 0x20), so an officer put out while it is still braking gives up at once.
+			if (!Vehicle.bActedAtScene && Target->IsSpeeder() && !Target->IsStopped())
 			{
-				// SCHOOK: PoliceUpdate 0x004b9e40 case 4 raises speeder flag 0x1000 once
-				// CARPOLIC reaches the stopped target. SpeederTick 0x0049be50 then posts 0x26
-				// with event id -1 and clears 0x800/0x1000. This is an ambient encounter payout,
-				// never completion of the Burglar record.
-				if (Missions != nullptr)
-				{
-					Missions->PostMissionEvent(
-						SimCopterMissions::EVT_SpeederCaught, INDEX_NONE, 1, /*bSilent=*/false);
-				}
-				Target->ClearSpeeder();
-				bActed = true;
+				Vehicle.bOfficerWaitingForSpeeder = true;
+				return false;
+			}
+
+			// With a target in reach, FUN_004b9e40 case 0 deploys nobody until that target can be
+			// stopped, and FUN_004bd980 then waits on the same aDrOpen slot the burglar's own door
+			// is using. An officer put out any earlier runs BHAV 1401 rec[10] with no criminal on
+			// foot, calls the search off and gets straight back in.
+			if (!Vehicle.bActedAtScene && Target->IsCriminalCar() &&
+				SimCopterCriminalCar::IsBurglarAboard(
+					static_cast<SimCopterCriminalCar::EState>(Target->GetCriminalState()),
+					static_cast<SimCopterCriminalCar::EDoorPhase>(Target->GetBurglarDoorPhase()),
+					Target->DidCriminalDriverReturn()))
+			{
+				Vehicle.bOfficerWaitingForBurglar = true;
+				return false;
 			}
 		}
 
@@ -5143,14 +5385,14 @@ bool ASimCopterTrafficSystemActor::RunDispatchOnSceneAction(SimCopterDispatch::E
 		}
 
 		// FUN_0049bd00(0xe, personState): put an officer on the ground beside the car. The state
-		// is 0xe when the car it just stopped was fleeing, 8 otherwise - and those are person
+		// is 0xe against an ambient Speeder (flag 0x800), 8 otherwise - and those are person
 		// states, not spawn modes: 8 is BHAV 1401 "Cop foot", which runs 1150 "copf - chase
 		// criminal", and 0xe is BHAV 1402 "Cop speeder", which walks up to the car it stopped.
 		// The officer wears the original's "Kopp" figure so the player can tell them from the
 		// civilians standing around.
 		if (!Vehicle.bActedAtScene)
 		{
-			const int32 OfficerState = SimCopterCriminalCar::GetOfficerPersonState(Target != nullptr, bTargetFleeing);
+			const int32 OfficerState = SimCopterCriminalCar::GetOfficerPersonState(Target != nullptr, bTargetIsSpeeder);
 			ASimCopterGroundAgent* Officer = nullptr;
 			const bool bDeployed = TrySpawnMissionPerson(
 				OfficerState,
@@ -5164,6 +5406,15 @@ bool ASimCopterTrafficSystemActor::RunDispatchOnSceneAction(SimCopterDispatch::E
 			{
 				Vehicle.DeployedOfficer = Officer;
 				Vehicle.bOfficerDeployed = true;
+				UE_LOG(LogSimCopterTrafficSystem, Display,
+					TEXT("Dispatch: police officer (state %d) got out at (%d,%d)."),
+					OfficerState, Tile.X, Tile.Y);
+				if (OfficerState == SimCopterCriminalCar::OfficerStateAgainstFleeing && Officer != nullptr)
+				{
+					// FUN_004bd980 -> FUN_0049bd00 stores the police car at person+0x170. BHAV 1402
+					// reports back to it through opcode 61, and that is what books the Speeder.
+					Officer->SetBehaviorStartingVehicle(Vehicle.Agent.Get());
+				}
 			}
 			bActed |= bDeployed;
 		}
@@ -5245,11 +5496,17 @@ void ASimCopterTrafficSystemActor::UpdateOneDispatchVehicle(SimCopterDispatch::E
 	// on, so it appears the frame the unit is dispatched and clears the frame it arrives.
 	UpdateDispatchMarker(Service, Vehicle);
 
+	Vehicle.Agent->SetChaseSpeedMultiplier(Vehicle.State == ESimCopterDispatchVehicleState::Chasing
+		? SimCopterCriminalCar::ChaseSpeedMultiplier
+		: 1.0f);
+
 	switch (Vehicle.State)
 	{
 	case ESimCopterDispatchVehicleState::Chasing:
 	case ESimCopterDispatchVehicleState::Responding:
 	{
+		bool bHaltBesideTarget = false;
+		bool bTargetHalting = false;
 		if (Vehicle.State == ESimCopterDispatchVehicleState::Chasing)
 		{
 			// FUN_004b9e40 case 2 sweeps three rings around the *spotlight* tile first: a
@@ -5275,13 +5532,29 @@ void ASimCopterTrafficSystemActor::UpdateOneDispatchVehicle(SimCopterDispatch::E
 						}
 
 						// The chase issues the same stop order an arrived unit does, so a
-						// marked speeder can be taken while the police car is still rolling.
-						if (bChasingTarget &&
-							SimCopterCriminalCar::GetTileStepDistance(Vehicle.DestinationTile, TargetTile)
-								< SimCopterCriminalCar::PursuitMaxTileSteps &&
-							CanVehicleStopOnTile(TargetTile))
+						// marked car can be taken while the police car is still rolling. The reach
+						// is measured from the police car: DestinationTile is the target's own tile
+						// by now, so measuring from there stopped a lit car from across the map.
+						FIntPoint PoliceTile;
+						if (TryGetDispatchVehicleTile(Vehicle, PoliceTile))
 						{
-							Target->TryOrderStop(SimCopterCriminalCar::PoliceCarMessageId);
+							const bool bInStopOrderRange = Target->IsCriminalCar()
+								? SimCopterCriminalCar::IsWithinChaseStopOrderRange(PoliceTile, TargetTile)
+								: FVector::Dist2D(Vehicle.Agent->GetActorLocation(), Target->GetActorLocation()) <
+									SimCopterCriminalCar::ChaseSpeederStopOrderUnits * GetPeopleWorldCmPerOriginalUnit();
+							if (bInStopOrderRange && CanVehicleStopOnTile(TargetTile))
+							{
+								Target->TryOrderStop(SimCopterCriminalCar::PoliceCarMessageId);
+							}
+
+							// FUN_004b9e40 case 2 halts the police car itself as soon as its target
+							// is halting (veh[4] & 0x30) this close, wherever it may stop.
+							bTargetHalting = Target->IsStopOrdered() || Target->IsStopped();
+							bHaltBesideTarget =
+								bTargetHalting &&
+								SimCopterCriminalCar::GetTileStepDistance(PoliceTile, TargetTile) <
+									SimCopterCriminalCar::ChaseHaltTileSteps &&
+								CanVehicleStopOnTile(PoliceTile);
 						}
 					}
 				}
@@ -5301,11 +5574,10 @@ void ASimCopterTrafficSystemActor::UpdateOneDispatchVehicle(SimCopterDispatch::E
 			}
 		}
 
-		if (HasDispatchVehicleArrived(Vehicle))
+		if (bHaltBesideTarget ||
+			(DoesDispatchArrivalEnterOnScene(Vehicle.State, bTargetHalting) && HasDispatchVehicleArrived(Vehicle)))
 		{
-			check(DoesDispatchArrivalEnterOnScene(Vehicle.State));
-			// SCHOOK: PoliceUpdate 0x004b9e40, cases 2 and 3. The F5 chase state only
-			// changes how the destination is acquired while driving. On arrival it calls
+			// SCHOOK: PoliceUpdate 0x004b9e40, cases 2 and 3. Once an F5 car has halted it calls
 			// FUN_004bd980(0xe, 8/0xe, ...), exactly like a fixed police response, so the
 			// shared on-scene pass must put the officer on foot too.
 			Vehicle.State = ESimCopterDispatchVehicleState::OnScene;
@@ -5324,6 +5596,11 @@ void ASimCopterTrafficSystemActor::UpdateOneDispatchVehicle(SimCopterDispatch::E
 			// Route exhausted without arriving (the destination sits mid-tile): re-plan.
 			if (!TryRetargetDispatchVehicle(Vehicle, Vehicle.DestinationTile))
 			{
+				// FUN_004ba930 announces a chase it can no longer route, and only a chase.
+				if (Vehicle.State == ESimCopterDispatchVehicleState::Chasing)
+				{
+					QueueDispatchReply(Service, SimCopterDispatch::EDispatchReply::CannotReach);
+				}
 				RecallDispatchVehicle(Vehicle);
 			}
 		}
@@ -5385,10 +5662,14 @@ void ASimCopterTrafficSystemActor::UpdateOneDispatchVehicle(SimCopterDispatch::E
 				// (+0x2ad) is long. Keeping the short cadence here is what lets a parked
 				// truck pick up the next fire in range - one that spread, or a second
 				// building that was already burning - instead of idling for half a minute.
-				// Police and ambulances deploy their crew once, so they keep the long gap.
-				Vehicle.ActionTimerSeconds = (Service == SimCopterDispatch::EService::FireTruck)
-					? SimCopterDispatch::JetRetargetSeconds
-					: SimCopterDispatch::OnSceneRetrySeconds;
+				// Police and ambulances deploy their crew once, so they keep the long gap -
+				// except an officer waiting for the burglar to get out or for the Speeder to stop,
+				// who looks every update.
+				Vehicle.ActionTimerSeconds = (Vehicle.bOfficerWaitingForBurglar || Vehicle.bOfficerWaitingForSpeeder)
+					? 0.0f
+					: (Service == SimCopterDispatch::EService::FireTruck)
+						? SimCopterDispatch::JetRetargetSeconds
+						: SimCopterDispatch::OnSceneRetrySeconds;
 			}
 		}
 
@@ -9129,11 +9410,21 @@ bool ASimCopterTrafficSystemActor::TrySpawnAgent(bool bVehicle, const FVector& F
 		return false;
 	}
 
-	const FString MeshName = bVehicle && VehicleMeshNames.Num() > 0
-		? VehicleMeshNames[RandomStream.RandRange(0, VehicleMeshNames.Num() - 1)]
-		: (!bVehicle && PedestrianMeshNames.Num() > 0 ? PedestrianMeshNames[RandomStream.RandRange(0, PedestrianMeshNames.Num() - 1)] : FString());
+	// Only a sports car can become the Speeder, so the next car is one when none is waiting its turn.
+	const FString MeshName = bVehicle
+		? FString(HasSpareSportsCar()
+			? FSimCopterOrdinaryCar::GetModelTableName(
+				RandomStream.RandRange(0, FSimCopterOrdinaryCar::ModelRollCount - 1))
+			: FSimCopterSportsCar::TableName)
+		: (PedestrianMeshNames.Num() > 0 ? PedestrianMeshNames[RandomStream.RandRange(0, PedestrianMeshNames.Num() - 1)] : FString());
 
-	if (!bVehicle)
+	if (bVehicle)
+	{
+		// SCHOOK: PaintVehicleBody 0x004a2060.
+		Agent->SetVehiclePaintRamp(FSimCopterOrdinaryCar::ResolvePaintRamp(
+			RandomStream.RandRange(0, 0x7fff), RandomStream.RandRange(0, 0x7fff)));
+	}
+	else
 	{
 		Agent->SetInitialBehaviorClass(InitialBehaviorClass);
 	}

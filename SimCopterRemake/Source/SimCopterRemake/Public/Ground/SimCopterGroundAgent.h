@@ -113,6 +113,11 @@ public:
 	void SetInitialBehaviorProgramId(int32 NewInitialBehaviorProgramId);
 	void SetPedestrianFigureClothesOffset(int32 NewClothesOffset);
 
+	// Palette ramp for an ordinary car's body (FSimCopterOrdinaryCar), 0 for the authored colour.
+	// Call it before ConfigureAgent, which builds the mesh. The value lives in FigureClothesOffset,
+	// the same per-agent colour roll a person wears, so saves and replays already carry it.
+	void SetVehiclePaintRamp(int32 PaintRamp);
+
 	UFUNCTION(BlueprintCallable, Category = "SimCopter|Ground Agent")
 	bool LoadOriginalMeshFromOriginalGameRoot();
 
@@ -143,6 +148,15 @@ public:
 	// original cell objects, so any BHAV 308 escape that permits a rise must permit the inverse
 	// descent too or a walker can enter a roof surface that it can never leave.
 	static bool IsPedestrianHeightTransitionAllowed(float RiseCm, float MaxStepCm, bool bMoveThroughWalls);
+
+	/**
+	 * How much of `HeadlightIntensity` a car shows at this night alpha: 0 by day, 1 at night.
+	 *
+	 * The original has only the two ends (`FUN_004a03a0`). The remake's sun moves, so the beams ride
+	 * the fade the street lamps and the lit windows do, with the lamps' own cut-off at the dim end so
+	 * a car does not keep two lights registered to draw nothing.
+	 */
+	static float ComputeHeadlightIntensityScale(float NightAlpha);
 
 	// How high a downward walk-surface probe may start: the walker's own feet plus everything they
 	// could step onto, and not one centimetre more.
@@ -209,6 +223,9 @@ public:
 	 */
 	void SetRoofLightsOn(bool bOn);
 	void LimitTrafficSpeedScale(float MaxSpeedScale);
+	// A factor of its own on top of TrafficSpeedScale, so a car the traffic stopped stays stopped.
+	// Set, never accumulated: nothing resets a dispatched car's TrafficSpeedScale between frames.
+	void SetChaseSpeedMultiplier(float NewMultiplier);
 	void ApplyTrafficBrake(float MaxSpeedScale, float DeltaSeconds, float BrakeRate);
 	void AddTrafficVelocityImpulse(const FVector& ImpulseCmPerSec);
 	void MoveByTrafficSeparation(const FVector& WorldDelta);
@@ -1171,6 +1188,7 @@ private:
 	friend class FSimCopterSafePassengerLandingTest;
 	friend class FSimCopterParamedicCabinHandoffTest;
 	friend class FSimCopterPoliceRoofBoardingTest;
+	friend class FSimCopterPoliceChaseSpeedTest;
 	FVector MoveTargetLocation = FVector::ZeroVector;
 	FVector CurrentVelocityCmPerSec = FVector::ZeroVector;
 	FVector ExternalVelocityCmPerSec = FVector::ZeroVector;
@@ -1183,6 +1201,8 @@ private:
 	float GuidanceMoveSpeedCmPerSec = 0.0f;
 	bool bHasMoveTarget = false;
 	float TrafficSpeedScale = 1.0f;
+	// Not serialised: the dispatch update sets it again every frame.
+	float ChaseSpeedMultiplier = 1.0f;
 	float AvoidanceMoveTimeRemainingSeconds = 0.0f;
 	float AvoidancePathOffsetTimeRemainingSeconds = 0.0f;
 	float GuidanceMoveTargetTimeRemainingSeconds = 0.0f;
@@ -1703,21 +1723,26 @@ protected:
 	bool bRoofLightsOn = false;
 
 	/**
-	 * Shows or hides this car's two headlights from `bEnableVehicleHeadlights` and the low power
-	 * setting, which is the only thing that moves after the lights have been placed.
+	 * Shows, hides and dims this car's two headlights from `bEnableVehicleHeadlights`, the low power
+	 * setting and the hour. The last two are what moves after the lights have been placed.
+	 *
+	 * `FUN_004a03a0` hides the face-type-11 beam cards of every ground vehicle by day and shows them
+	 * at night, off `DAT_004f9720`. See ComputeHeadlightIntensityScale for how that boolean becomes a
+	 * fade here.
 	 *
 	 * Low Power drops MegaLights, and a busy street is dozens of cars carrying two spotlights each -
 	 * exactly the case the standard deferred light loop is worst at. The beams are the one part of
 	 * the mode's local-light cut that a player is likely to notice, and it is still the right trade:
 	 * the cars keep their own emissive art either way.
 	 */
-	void RefreshHeadlightVisibility();
+	void RefreshHeadlights();
 
 	/** True between ConfigureVehicleHeadlights and DisableVehicleHeadlights - i.e. "this is a car". */
 	bool bVehicleHeadlightsConfigured = false;
 
 	/** Only cars subscribe, and only once they have headlights, so the list stays short. */
 	FDelegateHandle LowPowerChangedHandle;
+	FDelegateHandle NightAlphaChangedHandle;
 
 	/**
 	 * Re-derives EmissiveNits on the legacy PEOPLE1 pedestrian billboard from the world's key light.

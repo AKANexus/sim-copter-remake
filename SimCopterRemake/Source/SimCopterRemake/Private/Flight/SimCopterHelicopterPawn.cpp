@@ -194,29 +194,35 @@ int32 GetCameraModeIndex(ESimCopterCameraMode Mode)
 	switch (Mode)
 	{
 	case ESimCopterCameraMode::Chase: return 0;
-	case ESimCopterCameraMode::Orbit: return 1;
-	case ESimCopterCameraMode::Rescue: return 2;
+	case ESimCopterCameraMode::TopDown: return 2;
 	case ESimCopterCameraMode::Cockpit: return 3;
 	default: return 0;
 	}
 }
 
 
-// The cockpit view rides at the pilot's eye instead of on a boom, which changes how the
-// framing, zoom and collision handling below apply.
-bool CameraModeIsFirstPerson(ESimCopterCameraMode Mode)
+// Cockpit and Top down are cameras bolted to the airframe instead of flown on a boom, which
+// changes how the framing, zoom and collision handling below apply.
+bool CameraModeIsOnboard(ESimCopterCameraMode Mode)
 {
-	return Mode == ESimCopterCameraMode::Cockpit;
+	return Mode == ESimCopterCameraMode::Cockpit || Mode == ESimCopterCameraMode::TopDown;
 }
+
+// Top down at rest. One degree short of vertical keeps the heading well defined.
+constexpr float TopDownRestPitchDeg = -89.0f;
+
+// How far in front of the Cockpit camera shots have to start. The camera hangs ahead of the real
+// muzzle, and a spray card or tracer passing right by the lens would fill the screen.
+constexpr float CockpitMuzzleLeadCm = 50.0f;
 
 const TCHAR* GetCameraModeConfigName(ESimCopterCameraMode Mode)
 {
 	switch (Mode)
 	{
 	case ESimCopterCameraMode::Chase: return TEXT("Chase");
-	case ESimCopterCameraMode::Orbit: return TEXT("Orbit");
-	case ESimCopterCameraMode::Rescue: return TEXT("Rescue");
-	case ESimCopterCameraMode::Cockpit: return TEXT("Cockpit");
+	case ESimCopterCameraMode::TopDown: return TEXT("TopDown");
+	// Not "Cockpit": offsets stored under that name were measured from the pilot's seat.
+	case ESimCopterCameraMode::Cockpit: return TEXT("CockpitNose");
 	default: return TEXT("Chase");
 	}
 }
@@ -230,25 +236,21 @@ FSimCopterCameraViewDebugOffset GetDefaultCameraViewDebugOffset(ESimCopterCamera
 		Offset.TranslationCm = FVector(197.0, 0.0, -126.0);
 		Offset.RotationDeg = FRotator(-6.0, 0.0, 0.0);
 		break;
-	case ESimCopterCameraMode::Orbit:
-		Offset.TranslationCm = FVector(124.0, 0.0, -234.0);
-		Offset.RotationDeg = FRotator(3.5, 0.0, 0.0);
-		break;
-	case ESimCopterCameraMode::Rescue:
-		Offset.TranslationCm = FVector(-59.0, 0.0, -440.0);
-		Offset.RotationDeg = FRotator(-24.5, 0.0, 0.0);
+	case ESimCopterCameraMode::TopDown:
+		// The mount under the belly comes from the airframe's own bounds; see UpdateCamera.
+		Offset.ZoomVerticalFramingStrength = 0.0f;
 		break;
 	case ESimCopterCameraMode::Cockpit:
-		// The pilot's seat, measured off CameraAnchor (which sits on the cabin roof). 45 cm
-		// down puts the eye level with the cabin; the CANNON object occupies X 27..58 at
-		// Z ~8 in the same body frame, about 69 cm below the roof, so from here it sits just
-		// under the crosshair. Tune from the debug panel's POSITION CM row.
-		Offset.TranslationCm = FVector(10.0, 0.0, -45.0);
+		// Height below CameraAnchor (which sits on the cabin roof); how far forward comes from the
+		// airframe's own bounds, see UpdateCamera. 45 cm down is level with the cabin, and the
+		// CANNON object is about 69 cm below the roof, so it sits just under the crosshair. Tune
+		// from the debug panel's POSITION CM row.
+		Offset.TranslationCm = FVector(0.0, 0.0, -45.0);
 		// Level with the nose: the crosshair then marks the model's forward axis, which is the
 		// direction every tool fires along (EmitWaterCannonFrame and friends).
 		Offset.RotationDeg = FRotator::ZeroRotator;
-		// Framing compensation swings the eye point around when you look; a seat should stay
-		// put, so the cockpit opts out.
+		// Framing compensation swings the eye point around when you look; a fixed mount should
+		// stay put, so the onboard views opt out.
 		Offset.ZoomVerticalFramingStrength = 0.0f;
 		break;
 	default:
@@ -523,15 +525,33 @@ void ReadFloatControl(const FSimCopterTweakSection& Section, const TCHAR* LabelP
 
 }
 
-// Views that draw the aiming crosshair: Cockpit and Rescue normally, plus Chase and Orbit
-// for the Apache so its missiles and gun can be aimed from behind the airframe.
+// FUN_004796c0 (input action 0x15) steps DAT_00503aa0 through three views as well: Chase (0),
+// Cockpit (1), Overhead (2). The order here is a remake choice.
+ESimCopterCameraMode GetNextCameraMode(const ESimCopterCameraMode Mode)
+{
+	switch (Mode)
+	{
+	case ESimCopterCameraMode::Chase: return ESimCopterCameraMode::TopDown;
+	case ESimCopterCameraMode::TopDown: return ESimCopterCameraMode::Cockpit;
+	default: return ESimCopterCameraMode::Chase;
+	}
+}
+
+ESimCopterCameraMode CameraModeFromSavedValue(const uint8 SavedValue)
+{
+	switch (SavedValue)
+	{
+	case static_cast<uint8>(ESimCopterCameraMode::TopDown): return ESimCopterCameraMode::TopDown;
+	case static_cast<uint8>(ESimCopterCameraMode::Cockpit): return ESimCopterCameraMode::Cockpit;
+	default: return ESimCopterCameraMode::Chase;
+	}
+}
+
+// Views that draw the aiming crosshair: Cockpit and Top down normally, plus Chase for the
+// Apache so its missiles and gun can be aimed from behind the airframe.
 bool CameraModeShowsCrosshair(ESimCopterCameraMode Mode, bool bIsApache)
 {
-	if (bIsApache && (Mode == ESimCopterCameraMode::Chase || Mode == ESimCopterCameraMode::Orbit))
-	{
-		return true;
-	}
-	return Mode == ESimCopterCameraMode::Cockpit || Mode == ESimCopterCameraMode::Rescue;
+	return Mode != ESimCopterCameraMode::Chase || bIsApache;
 }
 
 ASimCopterHelicopterPawn::ASimCopterHelicopterPawn()
@@ -540,10 +560,8 @@ ASimCopterHelicopterPawn::ASimCopterHelicopterPawn()
 	AutoPossessPlayer = EAutoReceiveInput::Disabled;
 	CameraViewDebugOffsets[GetCameraModeIndex(ESimCopterCameraMode::Chase)] =
 		GetDefaultCameraViewDebugOffset(ESimCopterCameraMode::Chase);
-	CameraViewDebugOffsets[GetCameraModeIndex(ESimCopterCameraMode::Orbit)] =
-		GetDefaultCameraViewDebugOffset(ESimCopterCameraMode::Orbit);
-	CameraViewDebugOffsets[GetCameraModeIndex(ESimCopterCameraMode::Rescue)] =
-		GetDefaultCameraViewDebugOffset(ESimCopterCameraMode::Rescue);
+	CameraViewDebugOffsets[GetCameraModeIndex(ESimCopterCameraMode::TopDown)] =
+		GetDefaultCameraViewDebugOffset(ESimCopterCameraMode::TopDown);
 	CameraViewDebugOffsets[GetCameraModeIndex(ESimCopterCameraMode::Cockpit)] =
 		GetDefaultCameraViewDebugOffset(ESimCopterCameraMode::Cockpit);
 
@@ -641,11 +659,9 @@ ASimCopterHelicopterPawn::ASimCopterHelicopterPawn()
 	HeliCannonMeshComponent->SetCanEverAffectNavigation(false);
 	HeliCannonMeshComponent->SetVisibility(false);
 
-	// Cockpit view model: the same CANNON geometry, camera-parented for an exact positional
-	// lock. Its rotation is absolute because user look pitch must sweep past the cannon rather
-	// than tilt the aircraft-mounted barrel.
+	// Cockpit view model: the same CANNON geometry, camera-parented for an exact lock, because
+	// the cannon turns with the Cockpit camera.
 	CockpitCannonMeshComponent = CreateDefaultSubobject<UProceduralMeshComponent>(TEXT("CockpitCannon"));
-	CockpitCannonMeshComponent->SetUsingAbsoluteRotation(true);
 	CockpitCannonMeshComponent->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	CockpitCannonMeshComponent->SetCanEverAffectNavigation(false);
 	CockpitCannonMeshComponent->SetCastShadow(false);
@@ -994,7 +1010,7 @@ void ASimCopterHelicopterPawn::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
-	UpdateControllerInput(DeltaSeconds);
+	UpdateControllerInput();
 	UpdateToolDispatch(DeltaSeconds);
 
 	float RemainingSeconds = FMath::Clamp(DeltaSeconds, 0.0f, MaxTickSeconds);
@@ -1069,21 +1085,20 @@ void ASimCopterHelicopterPawn::SetupPlayerInputComponent(UInputComponent* Player
 	PlayerInputComponent->BindKey(EKeys::Equals, IE_Pressed, this, &ASimCopterHelicopterPawn::MapZoomIn);
 	PlayerInputComponent->BindKey(EKeys::Hyphen, IE_Pressed, this, &ASimCopterHelicopterPawn::MapZoomOut);
 
-	// Controller contexts are direct key bindings rather than static action mappings: LB/LT/R3
-	// deliberately change what A/X/B, the right stick, RB/RT, and the D-pad mean.
-	PlayerInputComponent->BindKey(EKeys::Gamepad_RightShoulder, IE_Pressed, this, &ASimCopterHelicopterPawn::ControllerDispatchWheelPressed);
-	PlayerInputComponent->BindKey(EKeys::Gamepad_RightShoulder, IE_Released, this, &ASimCopterHelicopterPawn::ControllerDispatchWheelReleased);
-	PlayerInputComponent->BindKey(EKeys::Gamepad_LeftShoulder, IE_Pressed, this, &ASimCopterHelicopterPawn::ControllerToolWheelPressed);
-	PlayerInputComponent->BindKey(EKeys::Gamepad_LeftShoulder, IE_Released, this, &ASimCopterHelicopterPawn::ControllerToolWheelReleased);
-	PlayerInputComponent->BindKey(EKeys::Gamepad_RightThumbstick, IE_Pressed, this, &ASimCopterHelicopterPawn::ControllerCameraAdjustPressed);
-	PlayerInputComponent->BindKey(EKeys::Gamepad_RightThumbstick, IE_Released, this, &ASimCopterHelicopterPawn::ControllerCameraAdjustReleased);
+	// Controller contexts are direct key bindings rather than static action mappings: an open
+	// wheel and passenger mode deliberately change what A/B/X/Y, the left stick and the
+	// D-pad mean. LB/RB are always the original's dedicated slide-left/slide-right controls.
+	PlayerInputComponent->BindKey(EKeys::Gamepad_RightShoulder, IE_Pressed, this, &ASimCopterHelicopterPawn::ControllerSlideRightPressed);
+	PlayerInputComponent->BindKey(EKeys::Gamepad_RightShoulder, IE_Released, this, &ASimCopterHelicopterPawn::ControllerSlideRightReleased);
+	PlayerInputComponent->BindKey(EKeys::Gamepad_LeftShoulder, IE_Pressed, this, &ASimCopterHelicopterPawn::ControllerSlideLeftPressed);
+	PlayerInputComponent->BindKey(EKeys::Gamepad_LeftShoulder, IE_Released, this, &ASimCopterHelicopterPawn::ControllerSlideLeftReleased);
+	// Like L on the keyboard, R3 works in every context.
+	PlayerInputComponent->BindKey(EKeys::Gamepad_RightThumbstick, IE_Pressed, this, &ASimCopterHelicopterPawn::ToggleSearchLight);
 
 	PlayerInputComponent->BindKey(EKeys::Gamepad_FaceButton_Bottom, IE_Pressed, this, &ASimCopterHelicopterPawn::ControllerPrimaryPressed);
-	PlayerInputComponent->BindKey(EKeys::Gamepad_FaceButton_Bottom, IE_Released, this, &ASimCopterHelicopterPawn::ControllerPrimaryReleased);
-	PlayerInputComponent->BindKey(EKeys::Gamepad_FaceButton_Left, IE_Pressed, this, &ASimCopterHelicopterPawn::ControllerPassengerPressed);
+	PlayerInputComponent->BindKey(EKeys::Gamepad_FaceButton_Left, IE_Pressed, this, &ASimCopterHelicopterPawn::ControllerUsePressed);
 	PlayerInputComponent->BindKey(EKeys::Gamepad_FaceButton_Left, IE_Released, this, &ASimCopterHelicopterPawn::StopPrimaryToolUse);
 	PlayerInputComponent->BindKey(EKeys::Gamepad_FaceButton_Right, IE_Pressed, this, &ASimCopterHelicopterPawn::ControllerCancelPressed);
-	PlayerInputComponent->BindKey(EKeys::Gamepad_FaceButton_Right, IE_Released, this, &ASimCopterHelicopterPawn::ControllerCancelReleased);
 	PlayerInputComponent->BindKey(EKeys::Gamepad_FaceButton_Top, IE_Pressed, this, &ASimCopterHelicopterPawn::ControllerEnterExitPressed);
 	PlayerInputComponent->BindKey(EKeys::Gamepad_Special_Left, IE_Pressed, this, &ASimCopterHelicopterPawn::ControllerBackPressed);
 	// L3 is owned by the player controller: show/hide contextual help.
@@ -1913,9 +1928,8 @@ void ASimCopterHelicopterPawn::ResetAircraft()
 	bControllerEngineStartHeld = false;
 	bControllerEngineShutdownHeld = false;
 	ControllerLeftTriggerInput = 0.0f;
-	bControllerClimbHeld = false;
-	bControllerDescendHeld = false;
-	bControllerCameraAdjustHeld = false;
+	bControllerSlideLeftHeld = false;
+	bControllerSlideRightHeld = false;
 	bControllerDPadUpHeld = false;
 	bControllerDPadDownHeld = false;
 	bControllerDPadLeftHeld = false;
@@ -2345,7 +2359,7 @@ bool ASimCopterHelicopterPawn::RestoreRuntimeSaveState(const TArray<uint8>& Data
 		return false;
 	}
 
-	CameraMode = static_cast<ESimCopterCameraMode>(SavedCameraMode);
+	CameraMode = CameraModeFromSavedValue(SavedCameraMode);
 	SelectedTool = static_cast<ESimCopterHelicopterTool>(Tool);
 	SelectedMegaphoneMessage = static_cast<ESimCopterMegaphoneMessage>(Megaphone);
 	WinchState.RopeEnd = static_cast<SimCopterWinch::ERopeEnd>(RopeEnd);
@@ -2694,9 +2708,8 @@ void ASimCopterHelicopterPawn::ResetTransientInputState()
 	bControllerEngineStartHeld = false;
 	bControllerEngineShutdownHeld = false;
 	ControllerLeftTriggerInput = 0.0f;
-	bControllerClimbHeld = false;
-	bControllerDescendHeld = false;
-	bControllerCameraAdjustHeld = false;
+	bControllerSlideLeftHeld = false;
+	bControllerSlideRightHeld = false;
 	bControllerDPadUpHeld = false;
 	bControllerDPadDownHeld = false;
 	bControllerDPadLeftHeld = false;
@@ -2709,6 +2722,8 @@ void ASimCopterHelicopterPawn::ResetTransientInputState()
 	EngineStartHoldAlpha = 0.0f;
 	EngineShutdownHoldElapsed = 0.0f;
 	EngineShutdownHoldAlpha = 0.0f;
+	// An open wheel does not survive a possession change.
+	ControllerMode = ESimCopterControllerMode::None;
 
 	PitchInput = 0.0f;
 	RollInput = 0.0f;
@@ -2723,6 +2738,8 @@ void ASimCopterHelicopterPawn::ResetTransientInputState()
 	ControllerRightXInput = 0.0f;
 	ControllerRightYInput = 0.0f;
 	ControllerRightTriggerInput = 0.0f;
+	bControllerLeftStickSelects = false;
+	ControllerLeftStickHeldAtRoleChange = FVector2D::ZeroVector;
 	LastClimbCommand = 0;
 }
 
@@ -3555,7 +3572,7 @@ bool ASimCopterHelicopterPawn::ShouldShowTakeoffPrompt(
 FText ASimCopterHelicopterPawn::GetCollectiveUpKeyDisplayName(const bool bGamepad)
 {
 	// List every live positive binding, not just the first keyboard key. Controller collective
-	// has its own routing; RT's remappable axis and the fixed A shortcut must be named too.
+	// has its own routing, so RT's remappable axis must be named too.
 	TArray<FString> Names;
 	if (const UInputSettings* Settings = UInputSettings::GetInputSettings())
 	{
@@ -3568,7 +3585,6 @@ FText ASimCopterHelicopterPawn::GetCollectiveUpKeyDisplayName(const bool bGamepa
 			}
 		}
 	}
-	if (bGamepad) Names.AddUnique(TEXT("A"));
 	if (Names.IsEmpty()) return NSLOCTEXT("SimCopter", "NoClimbBinding", "[climb unbound]");
 	return FText::FromString(FString::Join(Names, TEXT(" / ")));
 }
@@ -3774,21 +3790,41 @@ void ASimCopterHelicopterPawn::UpdateCrosshairWorldLocation()
 
 	const float OffsetCm = FMath::Max(1.0f, CrosshairWorldOffsetCm);
 	FVector AimPoint = GetActorLocation();
-	if (CameraMode == ESimCopterCameraMode::Rescue)
+	if (CameraMode == ESimCopterCameraMode::TopDown)
 	{
-		// The overhead mark denotes the point directly beneath the airframe, independent of
-		// helicopter bank and of any orbit/look adjustment.
-		AimPoint -= FVector::UpVector * OffsetCm;
+		// The surface plumb below the cable, independent of helicopter bank and of where the camera
+		// is looking. It has to be the surface itself: the camera sits ahead of the cable, so a mark
+		// at any other depth would cover a different spot on the ground.
+		constexpr float PlumbReachCm = 200000.0f;
+		const FVector Anchor = GetRopeAnchorWorldLocation();
+		AimPoint = Anchor - FVector::UpVector * OffsetCm;
+		FHitResult Hit;
+		const FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(SimCopterPlumbCrosshair), false, this);
+		if (GetWorld() != nullptr &&
+			GetWorld()->LineTraceSingleByChannel(
+				Hit,
+				Anchor,
+				Anchor - FVector::UpVector * PlumbReachCm,
+				ECC_Visibility,
+				QueryParams))
+		{
+			AimPoint = Hit.ImpactPoint;
+		}
 	}
-	else if (CameraMode == ESimCopterCameraMode::Cockpit ||
-		(IsApacheHelicopter() && (CameraMode == ESimCopterCameraMode::Chase || CameraMode == ESimCopterCameraMode::Orbit)))
+	else if (CameraMode == ESimCopterCameraMode::Cockpit || IsApacheHelicopter())
 	{
 		// Orient crosshair along the exact tool/weapon firing vector (Muzzle + Direction * Offset).
-		// Used for first-person cockpit view on all helicopters, and also for behind-airframe
-		// views (Chase & Orbit) on the Apache.
+		// Used for the cockpit view on all helicopters, and also for Chase on the Apache.
 		FVector Muzzle = FVector::ZeroVector;
 		FVector Direction = FVector::ForwardVector;
-		ResolveToolMuzzle(Muzzle, Direction);
+		if (GetActiveTool() == ESimCopterHelicopterTool::WaterCannon)
+		{
+			ResolveWaterCannonMuzzle(Muzzle, Direction);
+		}
+		else
+		{
+			ResolveToolMuzzle(Muzzle, Direction);
+		}
 		AimPoint = Muzzle + Direction * OffsetCm;
 	}
 
@@ -4310,11 +4346,13 @@ void ASimCopterHelicopterPawn::ControllerRightTrigger(float Value)
 	ControllerRightTriggerInput = FMath::Clamp(Value, 0.0f, 1.0f);
 }
 
-void ASimCopterHelicopterPawn::ControllerDispatchWheelPressed()
+void ASimCopterHelicopterPawn::OpenControllerDispatchWheel()
 {
 	CloseControllerMode();
 	ControllerMode = ESimCopterControllerMode::DispatchWheel;
 	ControllerRadialIndex = INDEX_NONE;
+	bControllerLeftStickSelects = false; // Coming back from another wheel is a new role too.
+	UpdateControllerLeftStickRole();
 	RefreshControllerOverlayRadials();
 	RefreshDashboardSeats();
 }
@@ -4328,7 +4366,7 @@ void ASimCopterHelicopterPawn::DispatchControllerSelection()
 	}
 }
 
-void ASimCopterHelicopterPawn::ControllerDispatchWheelReleased()
+void ASimCopterHelicopterPawn::CommitControllerDispatchWheel()
 {
 	if (ControllerMode == ESimCopterControllerMode::DispatchWheel)
 	{
@@ -4341,16 +4379,18 @@ void ASimCopterHelicopterPawn::ControllerDispatchWheelReleased()
 	}
 }
 
-void ASimCopterHelicopterPawn::ControllerToolWheelPressed()
+void ASimCopterHelicopterPawn::OpenControllerToolWheel()
 {
 	CloseControllerMode();
 	RebuildControllerToolWheel();
 	ControllerMode = ESimCopterControllerMode::ToolWheel;
+	bControllerLeftStickSelects = false; // The direction that pointed at a service picks no tool.
+	UpdateControllerLeftStickRole();
 	RefreshControllerOverlayRadials();
 	RefreshDashboardSeats();
 }
 
-void ASimCopterHelicopterPawn::ControllerToolWheelReleased()
+void ASimCopterHelicopterPawn::CommitControllerToolWheel()
 {
 	if (ControllerMode != ESimCopterControllerMode::ToolWheel)
 	{
@@ -4358,129 +4398,115 @@ void ASimCopterHelicopterPawn::ControllerToolWheelReleased()
 	}
 
 	UpdateControllerRadialSelection();
-	if (ControllerToolWheelTools.IsValidIndex(ControllerRadialIndex))
+	if (!ControllerToolWheelTools.IsValidIndex(ControllerRadialIndex))
 	{
-		SetSelectedTool(ControllerToolWheelTools[ControllerRadialIndex]);
+		// With no option highlighted, A is the same as B: close with the tool unchanged.
+		ControllerCancelPressed();
+		return;
 	}
+	SetSelectedTool(ControllerToolWheelTools[ControllerRadialIndex]);
 	if (ControllerOverlayPanel.IsValid())
-		ControllerOverlayPanel->ReleaseRadial(false, ControllerToolWheelTools.IsValidIndex(ControllerRadialIndex) ? ControllerRadialIndex : INDEX_NONE);
+		ControllerOverlayPanel->ReleaseRadial(false, ControllerRadialIndex);
 	ControllerMode = ESimCopterControllerMode::None;
 	RefreshDashboardSeats();
-}
-
-void ASimCopterHelicopterPawn::ControllerCameraAdjustPressed()
-{
-	bControllerCameraAdjustHeld = true;
-}
-
-void ASimCopterHelicopterPawn::ControllerCameraAdjustReleased()
-{
-	bControllerCameraAdjustHeld = false;
 }
 
 void ASimCopterHelicopterPawn::ControllerPrimaryPressed()
 {
 	switch (ControllerMode)
 	{
-	case ESimCopterControllerMode::DispatchWheel:
-		// Commit on RB release so the thumb can stay on the selection stick.
+	case ESimCopterControllerMode::None:
+		OpenControllerDispatchWheel();
 		break;
+	case ESimCopterControllerMode::DispatchWheel:
+		CommitControllerDispatchWheel();
+		break;
+	case ESimCopterControllerMode::ToolWheel:
+		CommitControllerToolWheel();
+		break;
+	case ESimCopterControllerMode::PassengerConfirm:
+		ConfirmControllerPassengerAction();
+		break;
+	default:
+		// Passenger selection acts on Y, so a stray A never drops anyone.
+		break;
+	}
+}
+
+void ASimCopterHelicopterPawn::ControllerSlideLeftPressed()
+{
+	bControllerSlideLeftHeld = true;
+}
+
+void ASimCopterHelicopterPawn::ControllerSlideLeftReleased()
+{
+	bControllerSlideLeftHeld = false;
+}
+
+void ASimCopterHelicopterPawn::ControllerSlideRightPressed()
+{
+	bControllerSlideRightHeld = true;
+}
+
+void ASimCopterHelicopterPawn::ControllerSlideRightReleased()
+{
+	bControllerSlideRightHeld = false;
+}
+
+void ASimCopterHelicopterPawn::ControllerUsePressed()
+{
+	if (ControllerMode == ESimCopterControllerMode::DispatchWheel)
+	{
+		RecallDispatchAtSpotlight();
+		CloseControllerMode();
+		RefreshDashboardSeats();
+	}
+	else if (ControllerMode == ESimCopterControllerMode::None)
+	{
+		StartPrimaryToolUse();
+	}
+}
+
+void ASimCopterHelicopterPawn::OpenControllerPassengers()
+{
+	CloseControllerMode();
+	NormalizeControllerPassengerSelection();
+	ControllerMode = ESimCopterControllerMode::PassengerSelect;
+	RefreshDashboardSeats();
+}
+
+void ASimCopterHelicopterPawn::ControllerCancelPressed()
+{
+	// B closes the menu from any page; the D-pad moves between pages. Outside the menu it does nothing.
+	switch (ControllerMode)
+	{
+	case ESimCopterControllerMode::DispatchWheel:
+	case ESimCopterControllerMode::ToolWheel:
 	case ESimCopterControllerMode::PassengerSelect:
+		CloseControllerMode();
+		RefreshDashboardSeats();
+		break;
+	case ESimCopterControllerMode::PassengerConfirm:
+		ControllerMode = ESimCopterControllerMode::PassengerSelect;
+		RefreshDashboardSeats();
+		break;
+	default:
+		break;
+	}
+}
+
+void ASimCopterHelicopterPawn::ControllerEnterExitPressed()
+{
+	if (ControllerMode == ESimCopterControllerMode::PassengerSelect)
+	{
 		if (MissionPassengerSlots.IsValidIndex(ControllerPassengerSlot))
 		{
 			ControllerPassengerConfirmChoice = 0;
 			ControllerMode = ESimCopterControllerMode::PassengerConfirm;
 			RefreshDashboardSeats();
 		}
-		break;
-	case ESimCopterControllerMode::PassengerConfirm:
-		ConfirmControllerPassengerAction();
-		break;
-	case ESimCopterControllerMode::ToolWheel:
-		// A belongs to the open wheel and must never leak through as collective input.
-		break;
-	default:
-		bControllerClimbHeld = true;
-		break;
 	}
-}
-
-void ASimCopterHelicopterPawn::ControllerPrimaryReleased()
-{
-	bControllerClimbHeld = false;
-}
-
-void ASimCopterHelicopterPawn::ControllerPassengerPressed()
-{
-	if (ControllerMode == ESimCopterControllerMode::None && bControllerCameraAdjustHeld)
-	{
-		ToggleSearchLight();
-		return;
-	}
-
-	if (ControllerMode == ESimCopterControllerMode::DispatchWheel)
-	{
-		return;
-	}
-	if (ControllerMode == ESimCopterControllerMode::ToolWheel)
-	{
-		CloseControllerMode();
-		NormalizeControllerPassengerSelection();
-		ControllerMode = ESimCopterControllerMode::PassengerSelect;
-		RefreshDashboardSeats();
-		return;
-	}
-	if (ControllerMode == ESimCopterControllerMode::PassengerSelect ||
-		ControllerMode == ESimCopterControllerMode::PassengerConfirm)
-	{
-		ControllerMode = ESimCopterControllerMode::None;
-		RefreshDashboardSeats();
-		return;
-	}
-
-	StartPrimaryToolUse();
-}
-
-void ASimCopterHelicopterPawn::ControllerCancelPressed()
-{
-	switch (ControllerMode)
-	{
-	case ESimCopterControllerMode::DispatchWheel:
-		CloseControllerMode();
-		break;
-	case ESimCopterControllerMode::ToolWheel:
-		SetSelectedTool(ControllerToolWheelOriginal);
-		ControllerMode = ESimCopterControllerMode::None;
-		RefreshDashboardSeats();
-		break;
-	case ESimCopterControllerMode::PassengerConfirm:
-		ControllerMode = ESimCopterControllerMode::PassengerSelect;
-		RefreshDashboardSeats();
-		break;
-	case ESimCopterControllerMode::PassengerSelect:
-		ControllerMode = ESimCopterControllerMode::None;
-		RefreshDashboardSeats();
-		break;
-	default:
-		bControllerDescendHeld = true;
-		break;
-	}
-}
-
-void ASimCopterHelicopterPawn::ControllerCancelReleased()
-{
-	bControllerDescendHeld = false;
-}
-
-void ASimCopterHelicopterPawn::ControllerEnterExitPressed()
-{
-	if (ControllerMode == ESimCopterControllerMode::DispatchWheel)
-	{
-		ClearAllDispatchVehicles();
-		CloseControllerMode();
-		return;
-	}
-	if (ControllerMode == ESimCopterControllerMode::None)
+	else if (ControllerMode == ESimCopterControllerMode::None)
 	{
 		Interact();
 	}
@@ -4497,7 +4523,11 @@ void ASimCopterHelicopterPawn::ControllerBackPressed()
 void ASimCopterHelicopterPawn::ControllerDPadUpPressed()
 {
 	bControllerDPadUpHeld = true;
-	if (ControllerMode == ESimCopterControllerMode::PassengerConfirm)
+	if (ControllerMode == ESimCopterControllerMode::PassengerSelect)
+	{
+		StepControllerPassengerSelection(-1);
+	}
+	else if (ControllerMode == ESimCopterControllerMode::PassengerConfirm)
 	{
 		ControllerPassengerConfirmChoice = 0;
 	}
@@ -4511,7 +4541,11 @@ void ASimCopterHelicopterPawn::ControllerDPadUpReleased()
 void ASimCopterHelicopterPawn::ControllerDPadDownPressed()
 {
 	bControllerDPadDownHeld = true;
-	if (ControllerMode == ESimCopterControllerMode::PassengerConfirm)
+	if (ControllerMode == ESimCopterControllerMode::PassengerSelect)
+	{
+		StepControllerPassengerSelection(1);
+	}
+	else if (ControllerMode == ESimCopterControllerMode::PassengerConfirm)
 	{
 		ControllerPassengerConfirmChoice = 1;
 	}
@@ -4525,9 +4559,13 @@ void ASimCopterHelicopterPawn::ControllerDPadDownReleased()
 void ASimCopterHelicopterPawn::ControllerDPadLeftPressed()
 {
 	bControllerDPadLeftHeld = true;
-	if (ControllerMode == ESimCopterControllerMode::PassengerSelect)
+	if (ControllerMode == ESimCopterControllerMode::DispatchWheel)
 	{
-		StepControllerPassengerSelection(-1);
+		OpenControllerPassengers();
+	}
+	else if (ControllerMode == ESimCopterControllerMode::ToolWheel)
+	{
+		OpenControllerDispatchWheel();
 	}
 	else if (ControllerMode == ESimCopterControllerMode::PassengerConfirm)
 	{
@@ -4535,7 +4573,6 @@ void ASimCopterHelicopterPawn::ControllerDPadLeftPressed()
 			(ControllerPassengerConfirmChoice + 1) % 2;
 	}
 	else if (ControllerMode == ESimCopterControllerMode::None &&
-		!bControllerCameraAdjustHeld &&
 		GetActiveTool() == ESimCopterHelicopterTool::Megaphone)
 	{
 		CycleMegaphoneMessage(-1);
@@ -4550,9 +4587,13 @@ void ASimCopterHelicopterPawn::ControllerDPadLeftReleased()
 void ASimCopterHelicopterPawn::ControllerDPadRightPressed()
 {
 	bControllerDPadRightHeld = true;
-	if (ControllerMode == ESimCopterControllerMode::PassengerSelect)
+	if (ControllerMode == ESimCopterControllerMode::DispatchWheel)
 	{
-		StepControllerPassengerSelection(1);
+		OpenControllerToolWheel();
+	}
+	else if (ControllerMode == ESimCopterControllerMode::PassengerSelect)
+	{
+		OpenControllerDispatchWheel();
 	}
 	else if (ControllerMode == ESimCopterControllerMode::PassengerConfirm)
 	{
@@ -4560,7 +4601,6 @@ void ASimCopterHelicopterPawn::ControllerDPadRightPressed()
 			(ControllerPassengerConfirmChoice + 1) % 2;
 	}
 	else if (ControllerMode == ESimCopterControllerMode::None &&
-		!bControllerCameraAdjustHeld &&
 		GetActiveTool() == ESimCopterHelicopterTool::Megaphone)
 	{
 		CycleMegaphoneMessage(1);
@@ -4572,57 +4612,66 @@ void ASimCopterHelicopterPawn::ControllerDPadRightReleased()
 	bControllerDPadRightHeld = false;
 }
 
-void ASimCopterHelicopterPawn::UpdateControllerInput(const float DeltaSeconds)
+void ASimCopterHelicopterPawn::UpdateControllerInput()
 {
+	// Releases are not delivered while a menu has the game paused; never let a slide stick.
+	if (const APlayerController* PlayerController = Cast<APlayerController>(GetController()))
+	{
+		bControllerSlideLeftHeld &= PlayerController->IsInputKeyDown(EKeys::Gamepad_LeftShoulder);
+		bControllerSlideRightHeld &= PlayerController->IsInputKeyDown(EKeys::Gamepad_RightShoulder);
+	}
 	UpdateControllerRadialSelection();
 
-	const bool bRadialOwnsRightStick =
-		ControllerMode == ESimCopterControllerMode::DispatchWheel ||
-		ControllerMode == ESimCopterControllerMode::ToolWheel;
-	const bool bCameraAdjust = bControllerCameraAdjustHeld && !bRadialOwnsRightStick;
+	const FVector2D FlightStick = GetControllerLeftStick(/*bForWheel=*/false);
 	const SimCopterControllerInput::FFlightRouting Routing =
 		SimCopterControllerInput::ResolveFlightRouting(
-			ControllerLeftXInput,
-			ControllerLeftYInput,
-			ControllerRightYInput,
-			bCameraAdjust,
+			static_cast<float>(FlightStick.X),
+			static_cast<float>(FlightStick.Y),
 			ControllerLeftTriggerInput,
 			ControllerRightTriggerInput,
-			bControllerClimbHeld && ControllerMode == ESimCopterControllerMode::None,
-			bControllerDescendHeld && ControllerMode == ESimCopterControllerMode::None);
+			bControllerSlideLeftHeld,
+			bControllerSlideRightHeld);
 
 	bControllerEngineStartHeld = Routing.CollectiveCommand > 0;
 	bControllerEngineShutdownHeld = Routing.CollectiveCommand < 0;
 
-	if (bCameraAdjust)
-	{
-		if (!FMath::IsNearlyZero(Routing.CameraZoomCommand))
-		{
-			CameraZoomAlpha = FMath::Clamp(
-				CameraZoomAlpha -
-					Routing.CameraZoomCommand * ControllerCameraZoomAlphaPerSecond * DeltaSeconds,
-				0.0f,
-				1.0f);
-		}
-
-		if (!CameraModeIsFirstPerson(CameraMode) && Routing.CameraVerticalCommand != 0)
-		{
-			float& PanOffset = CameraViewPanOffsetsCm[GetCameraModeIndex(CameraMode)];
-			PanOffset = FMath::Clamp(
-				PanOffset -
-					static_cast<float>(Routing.CameraVerticalCommand) *
-						ControllerCameraPanCmPerSecond *
-						DeltaSeconds,
-				-CameraPanMaxOffsetCm,
-				CameraPanMaxOffsetCm);
-		}
-	}
-
 	UpdateControllerToolManipulation();
+}
+
+bool ASimCopterHelicopterPawn::IsControllerWheelOpen() const
+{
+	return ControllerMode == ESimCopterControllerMode::DispatchWheel ||
+		ControllerMode == ESimCopterControllerMode::ToolWheel;
+}
+
+void ASimCopterHelicopterPawn::UpdateControllerLeftStickRole()
+{
+	// Flying forward must not highlight the top segment as a wheel opens, and the direction that
+	// chose a segment must not jerk the aircraft as it closes.
+	const FVector2D Stick(ControllerLeftXInput, ControllerLeftYInput);
+	const bool bSelects = IsControllerWheelOpen();
+	if (bSelects != bControllerLeftStickSelects)
+	{
+		bControllerLeftStickSelects = bSelects;
+		ControllerLeftStickHeldAtRoleChange = Stick;
+	}
+	if (!SimCopterControllerInput::IsStickStillHeld(ControllerLeftStickHeldAtRoleChange, Stick))
+	{
+		ControllerLeftStickHeldAtRoleChange = FVector2D::ZeroVector;
+	}
+}
+
+FVector2D ASimCopterHelicopterPawn::GetControllerLeftStick(const bool bForWheel) const
+{
+	return IsControllerWheelOpen() == bForWheel && ControllerLeftStickHeldAtRoleChange.IsZero()
+		? FVector2D(ControllerLeftXInput, ControllerLeftYInput)
+		: FVector2D::ZeroVector;
 }
 
 void ASimCopterHelicopterPawn::UpdateControllerRadialSelection()
 {
+	UpdateControllerLeftStickRole();
+
 	int32 SlotCount = 0;
 	if (ControllerMode == ESimCopterControllerMode::DispatchWheel)
 	{
@@ -4637,8 +4686,11 @@ void ASimCopterHelicopterPawn::UpdateControllerRadialSelection()
 		return;
 	}
 
+	// Gamepad_LeftY arrives with up positive. Only Gamepad_RightY is negated by
+	// FSceneViewport::OnAnalogValueChanged, so flip it here into the wheel's screen space.
+	const FVector2D Stick = GetControllerLeftStick(/*bForWheel=*/true);
 	const int32 NewIndex = SimCopterControllerInput::ResolveRadialIndex(
-		FVector2D(ControllerRightXInput, ControllerRightYInput),
+		FVector2D(Stick.X, -Stick.Y),
 		SlotCount,
 		ControllerRadialIndex);
 	if (NewIndex == ControllerRadialIndex)
@@ -4658,7 +4710,7 @@ void ASimCopterHelicopterPawn::UpdateControllerToolManipulation()
 	int32 WinchDirection = 0;
 	bool bHarness = false;
 	// Controller D-pad belongs only to tool manipulation and menu selection, never spotlight aim.
-	if (ControllerMode == ESimCopterControllerMode::None && !bControllerCameraAdjustHeld)
+	if (ControllerMode == ESimCopterControllerMode::None)
 	{
 		const ESimCopterHelicopterTool Tool = GetActiveTool();
 		if (Tool == ESimCopterHelicopterTool::WaterBucket || Tool == ESimCopterHelicopterTool::RescueHarness)
@@ -4696,8 +4748,6 @@ void ASimCopterHelicopterPawn::RebuildControllerToolWheel()
 
 void ASimCopterHelicopterPawn::CloseControllerMode()
 {
-	bControllerClimbHeld = false;
-	bControllerDescendHeld = false;
 	if (ControllerMode == ESimCopterControllerMode::ToolWheel)
 	{
 		SetSelectedTool(ControllerToolWheelOriginal);
@@ -4763,9 +4813,8 @@ void ASimCopterHelicopterPawn::ToggleGamePause()
 		bControllerEngineStartHeld = false;
 		bControllerEngineShutdownHeld = false;
 		ControllerLeftTriggerInput = 0.0f;
-		bControllerClimbHeld = false;
-		bControllerDescendHeld = false;
-		bControllerCameraAdjustHeld = false;
+		bControllerSlideLeftHeld = false;
+		bControllerSlideRightHeld = false;
 		bControllerDPadUpHeld = false;
 		bControllerDPadDownHeld = false;
 		bControllerDPadLeftHeld = false;
@@ -4778,8 +4827,6 @@ void ASimCopterHelicopterPawn::ToggleGamePause()
 		// held inputs that affect flight immediately so a release during pause cannot stick.
 		ControllerLeftTriggerInput = PlayerController->GetInputAnalogKeyState(EKeys::Gamepad_LeftTriggerAxis);
 		ControllerRightTriggerInput = PlayerController->GetInputAnalogKeyState(EKeys::Gamepad_RightTriggerAxis);
-		bControllerCameraAdjustHeld =
-			PlayerController->IsInputKeyDown(EKeys::Gamepad_RightThumbstick);
 	}
 	PlayerController->SetPause(bShouldPause);
 }
@@ -5255,6 +5302,27 @@ void ASimCopterHelicopterPawn::RequestDispatch(int32 ServiceIndex, bool bChaseSp
 	UE_LOG(LogSimCopterHelicopterPawn, Display, TEXT("Dispatch: %s"), *LastDispatchStatus);
 }
 
+void ASimCopterHelicopterPawn::RecallDispatchAtSpotlight()
+{
+	ASimCopterTrafficSystemActor* TrafficSystem = Cast<ASimCopterTrafficSystemActor>(
+		UGameplayStatics::GetActorOfClass(GetWorld(), ASimCopterTrafficSystemActor::StaticClass()));
+	if (TrafficSystem == nullptr)
+	{
+		LastDispatchStatus = TEXT("No traffic system in this map - dispatch unavailable.");
+	}
+	else if (!SpotlightTarget.HasTile())
+	{
+		LastDispatchStatus = TEXT("Spotlight has no ground target.");
+	}
+	else
+	{
+		LastDispatchStatus = TrafficSystem->RecallNearestEmergencyDispatch(SpotlightTarget.Tile)
+			? TEXT("Dispatch vehicle recalled.")
+			: TEXT("No dispatch vehicle at or bound for the spotlight to recall.");
+	}
+	UE_LOG(LogSimCopterHelicopterPawn, Display, TEXT("Dispatch: %s"), *LastDispatchStatus);
+}
+
 void ASimCopterHelicopterPawn::ClearAllDispatchVehicles()
 {
 	ASimCopterTrafficSystemActor* TrafficSystem = Cast<ASimCopterTrafficSystemActor>(
@@ -5449,7 +5517,7 @@ bool ASimCopterHelicopterPawn::DebugStartSpeeder()
 	const bool bStarted = TrafficSystem->TryDesignateSpeeder(/*bForceNew=*/true);
 	LastDebugMissionStatus = bStarted
 		? TEXT("Speeder -> designated a new ambient traffic car (no mission record)")
-		: TEXT("Speeder: no eligible ordinary traffic car is currently beamed in.");
+		: TEXT("Speeder: no eligible sports car is currently beamed in.");
 	return bStarted;
 }
 
@@ -5633,21 +5701,56 @@ bool ASimCopterHelicopterPawn::ResolveToolMuzzle(FVector& OutWorld, FVector& Out
 			? ModelPivot->GetForwardVector().GetSafeNormal()
 			: GetActorForwardVector());
 
+	// Only slides the start along the firing line, so the aim is the same in every view.
+	auto StartAheadOfCockpitCamera = [this, &OutDirection](const FVector& MuzzleWorld)
+	{
+		if (CameraMode != ESimCopterCameraMode::Cockpit || ModelPivot == nullptr)
+		{
+			return MuzzleWorld;
+		}
+		const double MuzzleForwardCm =
+			ModelPivot->GetComponentTransform().InverseTransformPosition(MuzzleWorld).X;
+		return MuzzleWorld + OutDirection *
+			FMath::Max(0.0, GetCockpitCameraForwardCm() + CockpitMuzzleLeadCm - MuzzleForwardCm);
+	};
+
 	if (bUseOriginalBarrel)
 	{
-		OutWorld = HeliCannonMeshComponent->GetComponentTransform().TransformPosition(
-			CannonBarrelTipLocalCm);
+		OutWorld = StartAheadOfCockpitCamera(
+			HeliCannonMeshComponent->GetComponentTransform().TransformPosition(CannonBarrelTipLocalCm));
 		return true;
 	}
 	if (bHasNoseMuzzle && ModelPivot != nullptr)
 	{
-		OutWorld = ModelPivot->GetComponentTransform().TransformPosition(NoseMuzzleLocalCm);
+		OutWorld = StartAheadOfCockpitCamera(
+			ModelPivot->GetComponentTransform().TransformPosition(NoseMuzzleLocalCm));
 		return true;
 	}
 
 	OutWorld = (ModelPivot != nullptr ? ModelPivot->GetComponentLocation() : GetActorLocation()) +
 		GetActorUpVector() * (3.0f * OriginalUnitToCm);
 	return false;
+}
+
+void ASimCopterHelicopterPawn::ResolveWaterCannonMuzzle(FVector& OutWorld, FVector& OutDirection) const
+{
+	if (!ShouldWaterCannonFollowCamera() || CameraBoom == nullptr)
+	{
+		ResolveToolMuzzle(OutWorld, OutDirection);
+		return;
+	}
+
+	// Read the eye from the boom: the camera component only catches up when the boom itself ticks,
+	// so taking it from there would make the crosshair trail the view by a frame.
+	const FQuat ViewRotation = CameraBoom->GetComponentQuat();
+	const FVector EyeWorld = CameraBoom->GetComponentLocation() +
+		ViewRotation.RotateVector(
+			CameraBoom->SocketOffset - FVector(CameraBoom->TargetArmLength, 0.0f, 0.0f));
+	const FVector MuzzleInViewCm = bUsingOriginalCannonMesh && bHasCannonBarrelTip
+		? CockpitCannonViewModelOffsetCm + CannonBarrelTipLocalCm
+		: FVector(CockpitMuzzleLeadCm, 0.0f, 0.0f);
+	OutWorld = EyeWorld + ViewRotation.RotateVector(MuzzleInViewCm);
+	OutDirection = ViewRotation.GetForwardVector();
 }
 
 // SCHOOK: TearGasLaunch 0x00484d20
@@ -5873,7 +5976,7 @@ bool ASimCopterHelicopterPawn::TryBeginToolUse(ESimCopterHelicopterTool Tool)
 
 void ASimCopterHelicopterPawn::CycleCameraMode()
 {
-	// While the replay panel is up, C belongs to the replay's own view list - the same four views
+	// While the replay panel is up, C belongs to the replay's own view list - the same three views
 	// plus Free on the end. The player controller drives that (its binding is the one that still
 	// fires with the sim paused), so this must not also cycle or one press would move two.
 	if (const USimCopterReplaySubsystem* Replay = USimCopterReplaySubsystem::Get(this);
@@ -5882,24 +5985,7 @@ void ASimCopterHelicopterPawn::CycleCameraMode()
 		return;
 	}
 
-	switch (CameraMode)
-	{
-	case ESimCopterCameraMode::Chase:
-		CameraMode = ESimCopterCameraMode::Orbit;
-		break;
-	case ESimCopterCameraMode::Orbit:
-		CameraMode = ESimCopterCameraMode::Rescue;
-		break;
-	case ESimCopterCameraMode::Rescue:
-		CameraMode = ESimCopterCameraMode::Cockpit;
-		break;
-	default:
-		CameraMode = ESimCopterCameraMode::Chase;
-		CameraYawOffsetDeg = 0.0f;
-		CameraPitchOffsetDeg = 0.0f;
-		break;
-	}
-	UpdateCrosshairVisibility();
+	SetCameraMode(GetNextCameraMode(CameraMode));
 }
 
 void ASimCopterHelicopterPawn::SetCameraMode(const ESimCopterCameraMode NewMode)
@@ -5909,13 +5995,10 @@ void ASimCopterHelicopterPawn::SetCameraMode(const ESimCopterCameraMode NewMode)
 		return;
 	}
 	CameraMode = NewMode;
-	// Returning to Chase clears the drag offsets, exactly as cycling round to it does - otherwise
-	// the panel's camera button and the C key leave the view in two different places.
-	if (CameraMode == ESimCopterCameraMode::Chase)
-	{
-		CameraYawOffsetDeg = 0.0f;
-		CameraPitchOffsetDeg = 0.0f;
-	}
+	// Every view opens at its own rest direction. The onboard gimbals stay wherever the player
+	// leaves them, so coming back to a view is also how it is centred again.
+	CameraYawOffsetDeg = 0.0f;
+	CameraPitchOffsetDeg = 0.0f;
 	UpdateCrosshairVisibility();
 }
 
@@ -5934,6 +6017,8 @@ void ASimCopterHelicopterPawn::ResetStartupCamera()
 
 void ASimCopterHelicopterPawn::UpdateCameraForReplay(const float DeltaSeconds)
 {
+	// Tick is off during a review, so nothing else hides the hull when the view changes.
+	UpdateAirframeVisibilityForView();
 	UpdateCamera(DeltaSeconds);
 
 	// The boom's own lag interpolation runs in USpringArmComponent::TickComponent, which is handed
@@ -6189,10 +6274,8 @@ float ASimCopterHelicopterPawn::GetCameraViewMinZoomDistanceCm(
 	switch (Mode)
 	{
 	case ESimCopterCameraMode::Chase: return ChaseCameraMinDistance;
-	case ESimCopterCameraMode::Orbit: return 640.0f;
-	// First person has no boom to zoom along.
-	case ESimCopterCameraMode::Cockpit: return 0.0f;
-	default: return 860.0f;
+	// The onboard views have no boom to zoom along.
+	default: return 0.0f;
 	}
 }
 
@@ -6209,7 +6292,7 @@ bool ASimCopterHelicopterPawn::ShouldUseRopeAutoZoom(
 float ASimCopterHelicopterPawn::GetCameraViewMaxZoomDistanceCm(
 	ESimCopterCameraMode Mode) const
 {
-	if (CameraModeIsFirstPerson(Mode))
+	if (CameraModeIsOnboard(Mode))
 	{
 		return 0.0f;
 	}
@@ -6222,19 +6305,7 @@ float ASimCopterHelicopterPawn::GetCameraViewMaxZoomDistanceCm(
 		return FMath::Max(MinDistanceCm + 1.0f, OverrideDistance);
 	}
 
-	float AuthoredDistance = ChaseCameraMaxDistance;
-	switch (Mode)
-	{
-	case ESimCopterCameraMode::Orbit:
-		AuthoredDistance = OrbitCameraMaxDistance;
-		break;
-	case ESimCopterCameraMode::Rescue:
-		AuthoredDistance = RescueCameraMaxDistance;
-		break;
-	default:
-		break;
-	}
-	return FMath::Max(MinDistanceCm + 1.0f, AuthoredDistance);
+	return FMath::Max(MinDistanceCm + 1.0f, ChaseCameraMaxDistance);
 }
 
 void ASimCopterHelicopterPawn::SetCameraViewMaxZoomDistanceCm(
@@ -6276,8 +6347,7 @@ void ASimCopterHelicopterPawn::LoadCameraViewDebugOffsets()
 
 	const ESimCopterCameraMode Modes[] = {
 		ESimCopterCameraMode::Chase,
-		ESimCopterCameraMode::Orbit,
-		ESimCopterCameraMode::Rescue,
+		ESimCopterCameraMode::TopDown,
 		ESimCopterCameraMode::Cockpit
 	};
 	for (const ESimCopterCameraMode Mode : Modes)
@@ -6738,6 +6808,28 @@ void ASimCopterHelicopterPawn::ResetSpotlightAim()
 // pitched 36 degrees down plus the accumulated aim, expressed in the banking model frame.
 FVector ASimCopterHelicopterPawn::GetSpotlightAimDirection() const
 {
+	if (ShouldSpotlightFollowCamera() && CameraComponent != nullptr)
+	{
+		// REMAKE-ONLY. Aim at the point in the middle of the screen, not merely parallel to the
+		// view: the camera and the light are in different places, and in a boom view far apart.
+		const FVector LightOrigin = ModelPivot != nullptr
+			? ModelPivot->GetComponentLocation()
+			: GetActorLocation();
+		const FVector ViewOrigin = CameraComponent->GetComponentLocation();
+		const FVector ViewDirection = CameraComponent->GetForwardVector();
+		const float ReachCm = SimCopterFixed::ToFloat(SimCopterSpotlight::MarchStep1616) *
+			SimCopterSpotlight::MaxMarchSteps * FMath::Max(OriginalUnitToCm, 0.01f);
+		FVector LookPoint = ViewOrigin + ViewDirection * ReachCm;
+		FHitResult Hit;
+		const FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(SimCopterSpotlightCameraAim), false, this);
+		if (GetWorld() != nullptr &&
+			GetWorld()->LineTraceSingleByChannel(Hit, ViewOrigin, LookPoint, ECC_Visibility, QueryParams))
+		{
+			LookPoint = Hit.ImpactPoint;
+		}
+		return (LookPoint - LightOrigin).GetSafeNormal(SMALL_NUMBER, -FVector::UpVector);
+	}
+
 	const float PitchDeg =
 		SimCopterFixed::ToFloat(SpotlightAimPitch1616 - SimCopterSpotlight::BasePitch1616) / 10.0f;
 	const float YawDeg = SimCopterFixed::ToFloat(SpotlightAimYaw1616) / 10.0f;
@@ -6763,7 +6855,8 @@ void ASimCopterHelicopterPawn::UpdateSpotlightTarget(float DeltaSeconds)
 		SpotlightAimYawInput,
 		-1.0f,
 		1.0f);
-	if (!FMath::IsNearlyZero(CombinedPitchInput) || !FMath::IsNearlyZero(CombinedYawInput))
+	if (!ShouldSpotlightFollowCamera() &&
+		(!FMath::IsNearlyZero(CombinedPitchInput) || !FMath::IsNearlyZero(CombinedYawInput)))
 	{
 		AddSpotlightAim(
 			FMath::RoundToInt(CombinedPitchInput * SimCopterSpotlight::AimStep1616),
@@ -7181,22 +7274,21 @@ FSimCopterFlightInputs ASimCopterHelicopterPawn::BuildFlightInputs() const
 	Inputs.bTurnLeftKey = RollInput < -KeyThreshold;
 	Inputs.bSlideRightKey = YawInput > KeyThreshold;
 	Inputs.bSlideLeftKey = YawInput < -KeyThreshold;
-	const bool bRadialOwnsRightStick =
-		ControllerMode == ESimCopterControllerMode::DispatchWheel ||
-		ControllerMode == ESimCopterControllerMode::ToolWheel;
+	// Centred while a wheel is open: the stick is choosing a segment. The triggers and LB/RB still fly.
+	const FVector2D FlightStick = GetControllerLeftStick(/*bForWheel=*/false);
 	const SimCopterControllerInput::FFlightRouting ControllerRouting =
 		SimCopterControllerInput::ResolveFlightRouting(
-			ControllerLeftXInput,
-			ControllerLeftYInput,
-			ControllerRightYInput,
-			bControllerCameraAdjustHeld && !bRadialOwnsRightStick,
+			static_cast<float>(FlightStick.X),
+			static_cast<float>(FlightStick.Y),
 			ControllerLeftTriggerInput,
 			ControllerRightTriggerInput,
-			bControllerClimbHeld && ControllerMode == ESimCopterControllerMode::None,
-			bControllerDescendHeld && ControllerMode == ESimCopterControllerMode::None);
+			bControllerSlideLeftHeld,
+			bControllerSlideRightHeld);
 	Inputs.PitchAxis = ControllerRouting.PitchAxisPercent;
 	Inputs.TurnAxis = ControllerRouting.TurnAxisPercent;
-	Inputs.SlideAxis = ControllerRouting.SlideAxisPercent;
+	// LB/RB are digital, so they take the original's slide-key ramp rather than its joystick seek.
+	Inputs.bSlideRightKey |= ControllerRouting.SlideCommand > 0;
+	Inputs.bSlideLeftKey |= ControllerRouting.SlideCommand < 0;
 	if (CollectiveInput > KeyThreshold)
 	{
 		Inputs.ClimbCommand = 1;
@@ -7828,7 +7920,7 @@ void ASimCopterHelicopterPawn::UpdateForwardProbe()
 void ASimCopterHelicopterPawn::UpdateRopeAndBucket(float DeltaSeconds)
 {
 	InitializeRopeState();
-	const bool bCollisionSpill = StepRopeState();
+	bPendingCollisionSpill |= StepRopeState();
 	UpdateRopeVisuals(DeltaSeconds);
 
 	const FVector BucketWorld = RopeNodeWorldPositions.Last();
@@ -7836,6 +7928,29 @@ void ASimCopterHelicopterPawn::UpdateRopeAndBucket(float DeltaSeconds)
 		(RopeNodeWorldPositions.Last() - RopeNodeWorldPositions[SimCopterWaterGameplay::RopeNodeCount - 2])
 		.GetSafeNormal(SMALL_NUMBER, -FVector::UpVector);
 
+	for (int32 FramesDue = WaterTankClock.Advance(SimCopterFixed::FromFloat(DeltaSeconds));
+		FramesDue > 0;
+		--FramesDue)
+	{
+		StepWaterTankFrame(BucketWorld, EndDirection);
+	}
+	EmitApacheMachineGunFrame();
+
+	BucketWaterFraction = HelicopterTuning.MaxLoadPounds > 0
+		? FMath::Clamp(
+			static_cast<float>(BucketWaterPounds) /
+				static_cast<float>(HelicopterTuning.MaxLoadPounds),
+			0.0f,
+			1.0f)
+		: 0.0f;
+	RefreshWaterControlsWidget();
+}
+
+// One original game frame of water: fill, dump and cannon, in FUN_00484d20's own units.
+void ASimCopterHelicopterPawn::StepWaterTankFrame(
+	const FVector& BucketWorld,
+	const FVector& EndDirection)
+{
 	// SCHOOK: BucketFill 0x00487bb0
 	// Filling is automatic while the active attachment is at a class-0..9 surface - but only when
 	// the thing on the end of the rope is the bucket. Dunking the rescue harness was scooping
@@ -7905,23 +8020,17 @@ void ASimCopterHelicopterPawn::UpdateRopeAndBucket(float DeltaSeconds)
 	if (bRopeDeployed &&
 		(bBucketDumpHeld ||
 			(bPrimaryToolUseHeld && ActiveTool == ESimCopterHelicopterTool::WaterBucket) ||
-			bCollisionSpill))
+			bPendingCollisionSpill))
 	{
-		EmitBucketWaterFrame(bCollisionSpill);
+		EmitBucketWaterFrame();
 	}
 	EmitWaterCannonFrame();
-	EmitApacheMachineGunFrame();
 
-	BucketWaterFraction = HelicopterTuning.MaxLoadPounds > 0
-		? FMath::Clamp(
-			static_cast<float>(BucketWaterPounds) /
-				static_cast<float>(HelicopterTuning.MaxLoadPounds),
-			0.0f,
-			1.0f)
-		: 0.0f;
+	// The swing that scatters dumped water is the bucket's travel over one original frame, so it
+	// is sampled here rather than on every flight substep.
+	bPendingCollisionSpill = false;
 	PreviousBucketWorld = BucketWorld;
 	PreviousRopeEndDirection = EndDirection;
-	RefreshWaterControlsWidget();
 }
 
 FVector ASimCopterHelicopterPawn::GetRopeAnchorWorldLocation() const
@@ -7929,12 +8038,15 @@ FVector ASimCopterHelicopterPawn::GetRopeAnchorWorldLocation() const
 	// Only the HARNESS hangs off BRACKET (heli[0x31]). The bucket keeps the belly point: it is
 	// lowered to scoop water and dropped on fires straight below, so swinging it out to the door
 	// puts it off the aircraft's centre for no reason. FUN_00487bb0 swaps which rope-end object
-	// is drawn, and that same flag decides which anchor the cable leaves from here.
+	// is drawn, and that same flag decides which anchor the cable leaves from here. Ask whether the
+	// bracket is aboard, not whether it is drawn: the onboard views hide it, and changing the view
+	// must not move the cable.
 	if (bHarnessRopeEndSelected &&
+		bUsingOriginalMesh &&
 		bUsingOriginalBracketMesh &&
 		bHasBracketRopeAnchor &&
 		HeliBracketMeshComponent != nullptr &&
-		HeliBracketMeshComponent->IsVisible())
+		IsToolAvailable(ESimCopterHelicopterTool::RescueHarness))
 	{
 		return HeliBracketMeshComponent->GetComponentTransform().TransformPosition(
 			BracketRopeAnchorLocalCm);
@@ -8071,6 +8183,15 @@ bool ASimCopterHelicopterPawn::StepRopeState()
 	UWorld* World = GetWorld();
 	FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(SimCopterRope), false, this);
 	const float CollisionRadiusCm = SimCopterEffectFX::OriginalUnitToCm;
+	ASimCity2000CityActor* City = ResolveCityActor();
+	// Water is not solid to the rope. FUN_004883a0 only tests nodes against placed objects and
+	// stops them at the FUN_004ae7a0 surface below. The water quads share the terrain mesh, so
+	// sweeping against it held the bucket two units up, exactly on the fill tolerance.
+	FCollisionQueryParams OverWaterQueryParams = QueryParams;
+	if (City != nullptr)
+	{
+		OverWaterQueryParams.AddIgnoredComponent(City->GetTerrainCollisionComponent());
+	}
 	for (int32 NodeIndex = RopeFirstActiveNode + 1;
 		NodeIndex < SimCopterWaterGameplay::RopeNodeCount;
 		++NodeIndex)
@@ -8092,6 +8213,12 @@ bool ASimCopterHelicopterPawn::StepRopeState()
 
 		FVector Desired = Anchor + CurrentOffset;
 		bool bNodeCollision = false;
+		float SurfaceZ = 0.0f;
+		uint8 TerrainClass = 0xff;
+		const bool bOverWater =
+			City != nullptr &&
+			City->TryGetWaterGameplaySurface(Desired, SurfaceZ, TerrainClass) &&
+			SimCopterWaterGameplay::IsWaterTerrainClass(TerrainClass);
 		if (World != nullptr)
 		{
 			FHitResult Hit;
@@ -8102,22 +8229,25 @@ bool ASimCopterHelicopterPawn::StepRopeState()
 				FQuat::Identity,
 				ECC_Visibility,
 				FCollisionShape::MakeSphere(CollisionRadiusCm),
-				QueryParams))
+				bOverWater ? OverWaterQueryParams : QueryParams))
 			{
 				Desired = Hit.Location + Hit.Normal * CollisionRadiusCm;
 				bNodeCollision = true;
 			}
 		}
 
-		float SurfaceZ = 0.0f;
-		uint8 TerrainClass = 0xff;
-		if (ASimCity2000CityActor* City = ResolveCityActor();
-			City != nullptr &&
-			City->TryGetWaterGameplaySurface(Desired, SurfaceZ, TerrainClass) &&
-			Desired.Z < SurfaceZ + CollisionRadiusCm)
+		if (City != nullptr &&
+			City->TryGetWaterGameplaySurface(Desired, SurfaceZ, TerrainClass))
 		{
-			Desired.Z = SurfaceZ + CollisionRadiusCm;
-			bNodeCollision = true;
+			const float RestZ = SurfaceZ +
+				static_cast<float>(SimCopterWaterGameplay::RopeRestClearance1616(TerrainClass)) *
+				SimCopterEffectFX::Fixed1616ToCm;
+			if (Desired.Z < RestZ)
+			{
+				Desired.Z = RestZ;
+				// Only a strike on something solid spills the bucket; dipping it does not.
+				bNodeCollision |= !SimCopterWaterGameplay::IsWaterTerrainClass(TerrainClass);
+			}
 		}
 
 		// The original resolves terrain/object penetration first, then normalizes this node back
@@ -8248,7 +8378,7 @@ void ASimCopterHelicopterPawn::UpdateRopeVisuals(float DeltaSeconds)
 	}
 }
 
-void ASimCopterHelicopterPawn::EmitBucketWaterFrame(bool)
+void ASimCopterHelicopterPawn::EmitBucketWaterFrame()
 {
 	if (BucketWaterPounds <= 0 || WaterFXComponent == nullptr)
 	{
@@ -8306,11 +8436,15 @@ void ASimCopterHelicopterPawn::EmitWaterCannonFrame()
 	// SCHOOK: WaterCannonEmitter 0x00484d20
 	FVector SpawnWorld = FVector::ZeroVector;
 	FVector Direction = FVector::ForwardVector;
-	ResolveToolMuzzle(SpawnWorld, Direction);
-	const float ForwardSpeedOriginal =
-		SimCopterFixed::ToFloat(FlightModel.ForwardSpeed);
-	const float EmissionSpeedCmPerSec =
-		(ForwardSpeedOriginal + RopeTuning.CannonForce) * OriginalUnitToCm;
+	ResolveWaterCannonMuzzle(SpawnWorld, Direction);
+	// The original has one axis for both: (heli[0x4e] + CannonForce) along the body's forward. They
+	// are separate here because the cannon can point away from the way the helicopter is flying.
+	FVector AirframeMuzzle = FVector::ZeroVector;
+	FVector AirframeForward = FVector::ForwardVector;
+	ResolveToolMuzzle(AirframeMuzzle, AirframeForward);
+	const FVector EmissionVelocityCmPerSec =
+		(AirframeForward * SimCopterFixed::ToFloat(FlightModel.ForwardSpeed) +
+			Direction * RopeTuning.CannonForce) * OriginalUnitToCm;
 
 	BucketWaterPounds = SimCopterWaterGameplay::DumpBucketFrame(
 		BucketWaterPounds,
@@ -8318,7 +8452,7 @@ void ASimCopterHelicopterPawn::EmitWaterCannonFrame()
 	WaterFXComponent->SpawnEffect(
 		ESimCopterEffectType::Spray,
 		SpawnWorld,
-		Direction * EmissionSpeedCmPerSec);
+		EmissionVelocityCmPerSec);
 }
 
 // SCHOOK: ApacheMachineGunEmitter 0x00485f50 action 0x10
@@ -8982,7 +9116,6 @@ void ASimCopterHelicopterPawn::UpdateVisuals(float DeltaSeconds)
 	if (TailRotorMeshComponent != nullptr)
 	{
 		TailRotorMeshComponent->SetRelativeRotation(TailRotorRotation);
-		TailRotorMeshComponent->SetVisibility(!FlightModel.Tuning.bNoTailRotor && !bUsingOriginalMesh);
 	}
 	if (HeliMainRotorMeshComponent != nullptr)
 	{
@@ -8993,18 +9126,70 @@ void ASimCopterHelicopterPawn::UpdateVisuals(float DeltaSeconds)
 			HeliMainRotorMeshComponent->SetMeshSectionVisible(MainRotorDiscSectionIndex, FlightModel.bRotorBlurDisc);
 		}
 	}
-	// From the pilot's seat the eye is inside a closed fuselage shell - the GEO has no
-	// windscreen - so the cockpit view hides the fuselage itself. Visibility is per component
-	// and does not cascade unless asked to, so the rotors and the cannon still draw, which is
-	// what makes the equipment visible from in here.
-	const bool bHideFuselageForView = CameraModeIsFirstPerson(CameraMode);
+	if (HeliTailRotorMeshComponent != nullptr)
+	{
+		HeliTailRotorMeshComponent->SetRelativeRotation(TailRotorRotation);
+		if (TailRotorDiscSectionIndex != INDEX_NONE)
+		{
+			HeliTailRotorMeshComponent->SetMeshSectionVisible(TailRotorDiscSectionIndex, FlightModel.bRotorBlurDisc);
+		}
+	}
+
+	UpdateAirframeVisibilityForView();
+	UpdateSearchLightEffect();
+}
+
+bool ASimCopterHelicopterPawn::IsPlayerViewTarget() const
+{
+	const UWorld* World = GetWorld();
+	const APlayerController* PlayerController = World != nullptr ? World->GetFirstPlayerController() : nullptr;
+	return PlayerController != nullptr && PlayerController->GetViewTarget() == this;
+}
+
+void ASimCopterHelicopterPawn::UpdateAirframeVisibilityForView()
+{
+	// The original hides the fuselage node (heli[0x29]) on entering the Cockpit view (FUN_004796c0)
+	// but goes on drawing the cannon whenever it is fitted (FUN_00484d20), which is what makes the
+	// cannon visible from in there. Top down hides the rotors as well: that camera must never see the helicopter, and
+	// looking out level still shows what is just above the horizon. Visibility is per component and
+	// does not cascade unless asked to.
+	//
+	// Whatever Top down hides still casts its shadow: on the ground it is both the height cue and the
+	// one sign of the aircraft that view has. Every hidden part needs the flag on its own component.
+	const bool bOnboardView = CameraModeIsOnboard(CameraMode) && IsPlayerViewTarget();
+	const bool bTopDownView = bOnboardView && CameraMode == ESimCopterCameraMode::TopDown;
+	const bool bHasTailRotor = !FlightModel.Tuning.bNoTailRotor;
 	if (HeliBodyMeshComponent != nullptr)
 	{
-		HeliBodyMeshComponent->SetVisibility(bUsingOriginalMesh && !bHideFuselageForView, false);
+		HeliBodyMeshComponent->SetVisibility(bUsingOriginalMesh && !bOnboardView, false);
+		HeliBodyMeshComponent->SetCastHiddenShadow(bUsingOriginalMesh && bTopDownView);
 	}
 	if (BodyMeshComponent != nullptr)
 	{
-		BodyMeshComponent->SetVisibility(!bUsingOriginalMesh && !bHideFuselageForView, false);
+		BodyMeshComponent->SetVisibility(!bUsingOriginalMesh && !bOnboardView, false);
+		BodyMeshComponent->SetCastHiddenShadow(!bUsingOriginalMesh && bTopDownView);
+	}
+	if (MainRotorMeshComponent != nullptr)
+	{
+		MainRotorMeshComponent->SetVisibility(!bUsingOriginalMesh && !bTopDownView);
+		MainRotorMeshComponent->SetCastHiddenShadow(!bUsingOriginalMesh && bTopDownView);
+	}
+	if (TailRotorMeshComponent != nullptr)
+	{
+		TailRotorMeshComponent->SetVisibility(!bUsingOriginalMesh && bHasTailRotor && !bTopDownView);
+		TailRotorMeshComponent->SetCastHiddenShadow(!bUsingOriginalMesh && bHasTailRotor && bTopDownView);
+	}
+	if (HeliMainRotorMeshComponent != nullptr)
+	{
+		HeliMainRotorMeshComponent->SetVisibility(bUsingOriginalMesh && !bTopDownView);
+		HeliMainRotorMeshComponent->SetCastHiddenShadow(bUsingOriginalMesh && bTopDownView);
+	}
+	if (HeliTailRotorMeshComponent != nullptr)
+	{
+		HeliTailRotorMeshComponent->SetVisibility(
+			bUsingOriginalMesh && bShowSeparateTailRotor && bHasTailRotor && !bTopDownView);
+		HeliTailRotorMeshComponent->SetCastHiddenShadow(
+			bUsingOriginalMesh && bShowSeparateTailRotor && bHasTailRotor && bTopDownView);
 	}
 
 	// The cannon is bolted on with the equipment, so it appears the moment the tool is fitted
@@ -9012,42 +9197,60 @@ void ASimCopterHelicopterPawn::UpdateVisuals(float DeltaSeconds)
 	// cockpit the camera-carried view model stands in for it, so the world one steps aside.
 	if (HeliCannonMeshComponent != nullptr)
 	{
-		const bool bShowCannon =
+		const bool bCannonFitted =
 			bUsingOriginalMesh &&
 			bUsingOriginalCannonMesh &&
-			!CameraModeIsFirstPerson(CameraMode) &&
 			IsToolAvailable(ESimCopterHelicopterTool::WaterCannon);
+		const bool bShowCannon = bCannonFitted && !bOnboardView;
 		HeliCannonMeshComponent->SetVisibility(bShowCannon);
 		HeliCannonMeshComponent->SetHiddenInGame(!bShowCannon);
+		HeliCannonMeshComponent->SetCastHiddenShadow(bCannonFitted && bTopDownView);
 	}
 
-	// Same rule for the harness bracket: bolted on with the equipment, gone in the cockpit view
+	// Same rule for the harness bracket: bolted on with the equipment, gone in the onboard views
 	// where the fuselage itself is hidden. It is what the winched Sim is brought up alongside, so
 	// it belongs to the harness rather than to the rope being out.
 	if (HeliBracketMeshComponent != nullptr)
 	{
-		const bool bShowBracket =
+		const bool bBracketFitted =
 			bUsingOriginalMesh &&
 			bUsingOriginalBracketMesh &&
-			!CameraModeIsFirstPerson(CameraMode) &&
 			IsToolAvailable(ESimCopterHelicopterTool::RescueHarness);
+		const bool bShowBracket = bBracketFitted && !bOnboardView;
 		HeliBracketMeshComponent->SetVisibility(bShowBracket);
 		HeliBracketMeshComponent->SetHiddenInGame(!bShowBracket);
+		HeliBracketMeshComponent->SetCastHiddenShadow(bBracketFitted && bTopDownView);
 	}
-	if (HeliTailRotorMeshComponent != nullptr)
+}
+
+float ASimCopterHelicopterPawn::GetCockpitCameraForwardCm() const
+{
+	FBox AirframeCm(ForceInit);
+	const double NoseCm = TryGetAirframeLocalBoundsCm(AirframeCm) ? AirframeCm.Max.X : 0.0;
+	return static_cast<float>(NoseCm) + CockpitCameraNoseClearanceCm +
+		static_cast<float>(
+			CameraViewDebugOffsets[GetCameraModeIndex(ESimCopterCameraMode::Cockpit)].TranslationCm.X);
+}
+
+FVector ASimCopterHelicopterPawn::KeepTopDownEyeAboveGround(const FVector& EyeWorld) const
+{
+	const UWorld* World = GetWorld();
+	if (World == nullptr || ModelPivot == nullptr)
 	{
-		HeliTailRotorMeshComponent->SetRelativeRotation(TailRotorRotation);
-		if (bUsingOriginalMesh)
-		{
-			HeliTailRotorMeshComponent->SetVisibility(bShowSeparateTailRotor && !FlightModel.Tuning.bNoTailRotor);
-		}
-		if (TailRotorDiscSectionIndex != INDEX_NONE)
-		{
-			HeliTailRotorMeshComponent->SetMeshSectionVisible(TailRotorDiscSectionIndex, FlightModel.bRotorBlurDisc);
-		}
+		return EyeWorld;
 	}
 
-	UpdateSearchLightEffect();
+	// Start inside the airframe, over the eye: from the eye itself the ground may be above it.
+	const FVector Start(EyeWorld.X, EyeWorld.Y, ModelPivot->GetComponentLocation().Z);
+	const FVector End = EyeWorld - FVector::UpVector * TopDownCameraMinGroundHeightCm;
+	FHitResult Hit;
+	const FCollisionQueryParams QueryParams(SCENE_QUERY_STAT(SimCopterTopDownEye), false, this);
+	FVector Eye = EyeWorld;
+	if (Start.Z > End.Z && World->LineTraceSingleByChannel(Hit, Start, End, ECC_Camera, QueryParams))
+	{
+		Eye.Z = FMath::Max(Eye.Z, Hit.ImpactPoint.Z + TopDownCameraMinGroundHeightCm);
+	}
+	return Eye;
 }
 
 void ASimCopterHelicopterPawn::UpdateCamera(float DeltaSeconds)
@@ -9057,52 +9260,43 @@ void ASimCopterHelicopterPawn::UpdateCamera(float DeltaSeconds)
 		return;
 	}
 
-	// The cockpit is a fixed station: the pilot may look up and down, but the seat neither
-	// swivels nor slides. Yaw look and the middle-drag height pan are therefore off in that
-	// view, which also keeps the crosshair on the aircraft's heading - the line the tools
-	// actually fire along.
-	const bool bFirstPersonView = CameraModeIsFirstPerson(CameraMode);
+	// The onboard cameras turn on a gimbal but their mounts do not slide, so the middle-drag
+	// height pan is off in those views.
+	const bool bOnboardView = CameraModeIsOnboard(CameraMode);
+	const bool bCockpitView = CameraMode == ESimCopterCameraMode::Cockpit;
 	const USimCopterSettings* Settings = USimCopterSettings::Get(this);
 	const float MouseSensitivityX = Settings != nullptr ? Settings->GetMouseSensitivityX() : 1.0f;
 	const float MouseSensitivityY = Settings != nullptr ? Settings->GetMouseSensitivityY() : 1.0f;
 	const float ControllerSensitivityX = Settings != nullptr ? Settings->GetControllerSensitivityX() : 1.0f;
 	const float ControllerSensitivityY = Settings != nullptr ? Settings->GetControllerSensitivityY() : 1.0f;
 	CameraComponent->SetFieldOfView(Settings != nullptr
-		? (bFirstPersonView ? Settings->GetCockpitFov() : Settings->GetHelicopterFov())
-		: (bFirstPersonView
+		? (bCockpitView ? Settings->GetCockpitFov() : Settings->GetHelicopterFov())
+		: (bCockpitView
 			? USimCopterSettings::DefaultCockpitFov
 			: USimCopterSettings::DefaultFov));
-	// A cockpit eye has no boom to soften. Leaving the spring arm's own lag enabled meant
+	// An onboard eye has no boom to soften. Leaving the spring arm's own lag enabled meant
 	// camera-parented props followed a different transform from the camera calculations below.
-	CameraBoom->bEnableCameraLag = !bFirstPersonView;
-	CameraBoom->bEnableCameraRotationLag = !bFirstPersonView;
+	CameraBoom->bEnableCameraLag = !bOnboardView;
+	CameraBoom->bEnableCameraRotationLag = !bOnboardView;
 
 	// Gamepad look drives the camera continuously; mouse look only contributes while a mouse
 	// button is held (a click-drag). Dragging, then the CameraRecenterDelaySeconds window
 	// after release, holds the offset; gamepad look recenters immediately on release.
-	const bool bControllerRightStickLooks =
-		!bControllerCameraAdjustHeld &&
-		ControllerMode != ESimCopterControllerMode::DispatchWheel &&
-		ControllerMode != ESimCopterControllerMode::ToolWheel;
-	const float ControllerYawLookInput =
-		bControllerRightStickLooks ? ControllerRightXInput * ControllerSensitivityX : 0.0f;
-	// Match right-mouse drag in boom views: stick-up drags the world down. The cockpit's
-	// PitchLookSign below reverses it into ordinary head-look behavior.
+	const float ControllerYawLookInput = ControllerRightXInput * ControllerSensitivityX;
+	// The viewport negates the right stick, so up arrives as -1. The onboard views want stick up to
+	// look up, as on foot, and PitchLookSign below reverses the input there; the boom keeps its own
+	// sense.
 	const float ControllerPitchLookInput =
-		bControllerRightStickLooks ? -ControllerRightYInput * ControllerSensitivityY : 0.0f;
-	float YawLookInput =
-		bFirstPersonView ? 0.0f : CameraYawInput + ControllerYawLookInput;
+		(bOnboardView ? ControllerRightYInput : -ControllerRightYInput) * ControllerSensitivityY;
+	float YawLookInput = CameraYawInput + ControllerYawLookInput;
 	float PitchLookInput = CameraPitchInput + ControllerPitchLookInput;
 	if (bCameraDragActive)
 	{
-		if (!bFirstPersonView)
-		{
-			YawLookInput += MouseLookYawInput * MouseSensitivityX;
-		}
+		YawLookInput += MouseLookYawInput * MouseSensitivityX;
 		// A middle-drag in progress owns vertical mouse travel, so holding both buttons pans
-		// instead of doing both at once - except in the cockpit, where there is no pan for it
+		// instead of doing both at once - except onboard, where there is no pan for it
 		// to own and the look should keep working.
-		if (!bCameraPanDragActive || bFirstPersonView)
+		if (!bCameraPanDragActive || bOnboardView)
 		{
 			PitchLookInput += MouseLookPitchInput * MouseSensitivityY;
 		}
@@ -9118,7 +9312,7 @@ void ASimCopterHelicopterPawn::UpdateCamera(float DeltaSeconds)
 	// by DeltaSeconds; the result is left exactly where the player dropped it (no recenter),
 	// separately per camera view and only for this session.
 	float& CameraViewPanOffsetCm = CameraViewPanOffsetsCm[GetCameraModeIndex(CameraMode)];
-	if (!bFirstPersonView && bCameraPanDragActive && !FMath::IsNearlyZero(MouseLookPitchInput))
+	if (!bOnboardView && bCameraPanDragActive && !FMath::IsNearlyZero(MouseLookPitchInput))
 	{
 		CameraViewPanOffsetCm = FMath::Clamp(
 			CameraViewPanOffsetCm + MouseLookPitchInput * MouseSensitivityY * CameraPanCmPerMouseUnit,
@@ -9126,20 +9320,29 @@ void ASimCopterHelicopterPawn::UpdateCamera(float DeltaSeconds)
 			CameraPanMaxOffsetCm);
 	}
 
-	// Zeroed rather than merely frozen, so a yaw carried in from a boom view cannot leave the
-	// cockpit staring off the nose.
-	CameraYawOffsetDeg = bFirstPersonView
-		? 0.0f
-		: CameraYawOffsetDeg + YawLookInput * CameraYawSpeedDegPerSec * DeltaSeconds;
 	// The boom views drag the world: pulling the mouse up swings the camera down over the
-	// helicopter. From inside the cockpit that reads backwards - you are turning your head,
-	// not the scene - so the vertical sense is inverted for that view only.
-	const float PitchLookSign = CameraModeIsFirstPerson(CameraMode) ? -1.0f : 1.0f;
-	const float MinPitchLookDeg = bFirstPersonView ? -89.0f : -28.0f;
-	CameraPitchOffsetDeg = FMath::Clamp(
-		CameraPitchOffsetDeg + PitchLookSign * PitchLookInput * CameraPitchSpeedDegPerSec * DeltaSeconds,
-		MinPitchLookDeg,
-		18.0f);
+	// helicopter. On an onboard camera that reads backwards - you are turning the camera,
+	// not the scene - so the vertical sense is inverted there.
+	const float PitchLookSign = bOnboardView ? -1.0f : 1.0f;
+	CameraYawOffsetDeg += YawLookInput * CameraYawSpeedDegPerSec * DeltaSeconds;
+	CameraPitchOffsetDeg += PitchLookSign * PitchLookInput * CameraPitchSpeedDegPerSec * DeltaSeconds;
+	switch (CameraMode)
+	{
+	case ESimCopterCameraMode::Cockpit:
+		CameraYawOffsetDeg = FMath::Clamp(
+			CameraYawOffsetDeg, -CockpitGimbalYawLimitDeg, CockpitGimbalYawLimitDeg);
+		CameraPitchOffsetDeg = FMath::Clamp(
+			CameraPitchOffsetDeg, -CockpitGimbalPitchLimitDeg, CockpitGimbalPitchLimitDeg);
+		break;
+	case ESimCopterCameraMode::TopDown:
+		// All the way round, and from straight down up to the horizon.
+		CameraYawOffsetDeg = FRotator::NormalizeAxis(CameraYawOffsetDeg);
+		CameraPitchOffsetDeg = FMath::Clamp(CameraPitchOffsetDeg, 0.0f, -TopDownRestPitchDeg);
+		break;
+	default:
+		CameraPitchOffsetDeg = FMath::Clamp(CameraPitchOffsetDeg, -28.0f, 18.0f);
+		break;
+	}
 
 	const bool bHoldOffset = bCameraDragActive || CameraRecenterDelayRemaining > 0.0f;
 	const bool bRecenterYaw =
@@ -9177,7 +9380,9 @@ void ASimCopterHelicopterPawn::UpdateCamera(float DeltaSeconds)
 		0.0f,
 		0.0f,
 		ChaseCameraTargetHeightCm + SpeedAlpha * ChaseCameraSpeedTargetLiftCm);
-	// Non-zero only for the cockpit: the boom views stay level with the horizon.
+	// Where an onboard camera is mounted, in the aircraft's frame. Zero for the boom.
+	FVector MountOffsetCm = FVector::ZeroVector;
+	// Non-zero only for the cockpit: the other views stay level with the horizon.
 	FRotator ViewAttitudeTiltDeg = FRotator::ZeroRotator;
 
 	if (CameraMode == ESimCopterCameraMode::Chase)
@@ -9189,41 +9394,38 @@ void ASimCopterHelicopterPawn::UpdateCamera(float DeltaSeconds)
 			CameraYawOffsetDeg = FMath::FInterpTo(CameraYawOffsetDeg, 0.0f, DeltaSeconds, 1.35f);
 		}
 	}
-	else if (CameraMode == ESimCopterCameraMode::Orbit)
+	else
 	{
-		ViewYaw = ActorYaw;
-		ViewPitch = -18.0f;
-		ZoomArmLength = FMath::Lerp(640.0f, MaxZoomDistanceCmForView, EffectiveCameraZoomAlpha);
-		ReferenceZoomArmLength = FMath::Lerp(640.0f, MaxZoomDistanceCmForView, CameraDefaultZoomAlpha);
-		ArmLength = ZoomArmLength;
-		CameraTranslationWorld = FVector(0.0f, 0.0f, 120.0f);
-	}
-	else if (CameraMode == ESimCopterCameraMode::Cockpit)
-	{
-		// No boom at all: the eye sits wherever the view offset puts it, looking straight ahead
-		// down the nose. That is also what makes the crosshair line up with the tools, which
-		// all fire along the model's forward axis.
-		ViewYaw = ActorYaw;
-		ViewPitch = 0.0f;
+		// No boom at all: the eye sits on its mount. Neither gimbal recenters itself; the player
+		// leaves it pointing at something and flies.
 		ZoomArmLength = 0.0f;
 		ReferenceZoomArmLength = 0.0f;
 		ArmLength = 0.0f;
-		CameraTranslationWorld = FVector::ZeroVector;
-		// Bolt the eye to the airframe (as stabilized above) so the cockpit banks and pitches
-		// with it instead of hanging level behind the nose.
-		ViewAttitudeTiltDeg = CockpitStabilizedAttitudeDeg;
-	}
-	else
-	{
-		ViewYaw = ActorYaw;
-		ViewPitch = RescueCameraPitch;
-		ZoomArmLength = FMath::Lerp(860.0f, MaxZoomDistanceCmForView, EffectiveCameraZoomAlpha);
-		ReferenceZoomArmLength = FMath::Lerp(860.0f, MaxZoomDistanceCmForView, CameraDefaultZoomAlpha);
-		ArmLength = ZoomArmLength;
-		CameraTranslationWorld = FVector(0.0f, 0.0f, 30.0f);
-		if (bRecenterYaw)
+		FBox AirframeCm(ForceInit);
+		const bool bHasAirframeBounds = TryGetAirframeLocalBoundsCm(AirframeCm);
+		if (bCockpitView)
 		{
-			CameraYawOffsetDeg = FMath::FInterpTo(CameraYawOffsetDeg, 0.0f, DeltaSeconds, 0.8f);
+			// Just ahead of the nose, looking down it at rest. That is also what makes the
+			// crosshair line up with the tools, which all fire along the model's forward axis.
+			ViewPitch = 0.0f;
+			CameraTranslationWorld = FVector::ZeroVector;
+			MountOffsetCm.X = (bHasAirframeBounds ? AirframeCm.Max.X : 0.0) + CockpitCameraNoseClearanceCm;
+			// Bolt the eye to the airframe (as stabilized above) so the cockpit banks and pitches
+			// with it instead of hanging level behind the nose.
+			ViewAttitudeTiltDeg = CockpitStabilizedAttitudeDeg;
+		}
+		else
+		{
+			// Hangs level below the airframe whatever the bank, which is what keeps the pitch
+			// limit on the real horizon. Measured from ModelPivot: the anchor is on the roof and
+			// swings out sideways as the helicopter banks.
+			ViewPitch = TopDownRestPitchDeg;
+			CameraTranslationWorld = ModelPivot != nullptr && CameraAnchor != nullptr
+				? ModelPivot->GetComponentLocation() - CameraAnchor->GetComponentLocation()
+				: FVector::ZeroVector;
+			MountOffsetCm.X = TopDownCameraForwardCm;
+			MountOffsetCm.Z =
+				(bHasAirframeBounds ? AirframeCm.Min.Z : 0.0) - TopDownCameraBellyClearanceCm;
 		}
 	}
 
@@ -9236,13 +9438,13 @@ void ASimCopterHelicopterPawn::UpdateCamera(float DeltaSeconds)
 	const FQuat ViewFrameQuat =
 		FQuat(FRotator(0.0f, ActorYaw, 0.0f)) * FQuat(ViewAttitudeTiltDeg);
 	const FVector DebugTranslationWorld =
-		ViewFrameQuat.RotateVector(ViewDebugOffset.TranslationCm);
+		ViewFrameQuat.RotateVector(MountOffsetCm + ViewDebugOffset.TranslationCm);
 	CameraTranslationWorld += DebugTranslationWorld;
 
 	// Scaling the complete framing translation by distance preserves its projected screen
 	// offset. At strength 1 the helicopter therefore stays at the same vertical position as
 	// zoom changes, leaving the extra pulled-back area available primarily for more ground.
-	// A boomless view (cockpit) has no reference distance to scale against, and dividing into
+	// A boomless (onboard) view has no reference distance to scale against, and dividing into
 	// its zero-length arm would collapse the offset that positions the eye.
 	const float ZoomDistanceRatio = ReferenceZoomArmLength > 1.0f
 		? ZoomArmLength / ReferenceZoomArmLength
@@ -9257,8 +9459,9 @@ void ASimCopterHelicopterPawn::UpdateCamera(float DeltaSeconds)
 		ViewYaw - ActorYaw + ViewDebugOffset.RotationDeg.Yaw);
 	const float TargetRelativeYaw = FRotator::NormalizeAxis(
 		BaselineRelativeYaw + CameraYawOffsetDeg);
-	const float MinCameraPitchDeg = bFirstPersonView ? -89.0f : -78.0f;
-	constexpr float MaxCameraPitchDeg = 2.0f;
+	const float MinCameraPitchDeg = bOnboardView ? -89.0f : -78.0f;
+	const float MaxCameraPitchDeg =
+		bCockpitView ? CockpitGimbalPitchLimitDeg : (bOnboardView ? 0.0f : 2.0f);
 	const float BaselinePitchDeg = FRotator::NormalizeAxis(
 		FMath::Clamp(
 			ViewPitch,
@@ -9271,15 +9474,18 @@ void ASimCopterHelicopterPawn::UpdateCamera(float DeltaSeconds)
 			MinCameraPitchDeg,
 			MaxCameraPitchDeg) +
 		ViewDebugOffset.RotationDeg.Pitch);
-	// The airframe tilt is composed in the view's own frame, so roll turns the horizon about
-	// the direction of sight and pitch rides on top of the view pitch, which is what makes the
-	// cockpit feel bolted to the model. It also keeps the tilt outside the level-view pitch
-	// clamp above, so a steep nose-up attitude is not flattened.
-	auto ApplyViewAttitudeTilt = [&ViewAttitudeTiltDeg](const FRotator& LevelRotation)
+	// The gimbal turns inside the tilted airframe, so banking while looking to the side raises or
+	// lowers the view the way a camera bolted to the model would. It also keeps the tilt outside
+	// the level-view pitch clamp above, so a steep nose-up attitude is not flattened.
+	auto ApplyViewAttitudeTilt = [&ViewAttitudeTiltDeg, &ViewFrameQuat, ActorYaw](const FRotator& LevelRotation)
 	{
-		return ViewAttitudeTiltDeg.IsNearlyZero()
-			? LevelRotation
-			: (FQuat(LevelRotation) * FQuat(ViewAttitudeTiltDeg)).Rotator();
+		if (ViewAttitudeTiltDeg.IsNearlyZero())
+		{
+			return LevelRotation;
+		}
+		const FRotator GimbalRotation(
+			LevelRotation.Pitch, LevelRotation.Yaw - ActorYaw, LevelRotation.Roll);
+		return (ViewFrameQuat * FQuat(GimbalRotation)).Rotator();
 	};
 	const FRotator TargetCameraWorldRotation = ApplyViewAttitudeTilt(FRotator(
 		TargetPitchDeg,
@@ -9308,14 +9514,22 @@ void ASimCopterHelicopterPawn::UpdateCamera(float DeltaSeconds)
 	// The pan offset is authored in camera space, so it needs no look compensation -- rotating
 	// it out of the view frame is what keeps it fixed on screen while the view turns. Scaling
 	// by the zoom ratio holds the same screen offset as the arm length changes.
-	CameraTranslationWorld += TargetCameraWorldRotation.RotateVector(
-		FVector(0.0f, 0.0f, CameraViewPanOffsetCm * ZoomDistanceRatio));
+	if (!bOnboardView)
+	{
+		CameraTranslationWorld += TargetCameraWorldRotation.RotateVector(
+			FVector(0.0f, 0.0f, CameraViewPanOffsetCm * ZoomDistanceRatio));
+	}
+	else if (!bCockpitView)
+	{
+		CameraTranslationWorld =
+			KeepTopDownEyeAboveGround(CameraAnchorWorld + CameraTranslationWorld) - CameraAnchorWorld;
+	}
 
 	// A rigidly mounted eye must not ease toward anything: easing is lag, and lag against a
 	// helicopter that is already moving reads as the aircraft sliding around the view. The only
 	// softening the cockpit gets is the attitude stabilization, which is already baked into the
 	// target here and consumed by the cockpit presentation props, so they stay locked.
-	if (!bCameraViewSmoothingInitialized || bFirstPersonView)
+	if (!bCameraViewSmoothingInitialized || bOnboardView)
 	{
 		SmoothedCameraArmLengthCm = ArmLength;
 		SmoothedCameraTranslationWorld = CameraTranslationWorld;
@@ -9350,16 +9564,16 @@ void ASimCopterHelicopterPawn::UpdateCamera(float DeltaSeconds)
 	const float DesiredRollDeg = DesiredCameraWorldRotation.Roll;
 	const FVector UnliftedBoomOrigin = CameraAnchorWorld + CameraTranslationWorld;
 	// Ground lift and the obstruction pull-in exist to keep a trailing boom out of the scenery.
-	// A cockpit eye has no boom, and letting either ease the eye up or in would move the pilot
+	// An onboard eye has no boom, and letting either ease the eye up or in would move it
 	// relative to the airframe - exactly the drift this view must not have.
-	const float DesiredGroundLiftCm = bFirstPersonView
+	const float DesiredGroundLiftCm = bOnboardView
 		? 0.0f
 		: ResolveCameraGroundLift(
 			UnliftedBoomOrigin,
 			ArmLength,
 			DesiredCameraWorldRotation);
 	const float PreviousGroundLiftCm = CurrentCameraGroundLiftCm;
-	const float PreliminaryGroundLiftCm = bFirstPersonView
+	const float PreliminaryGroundLiftCm = bOnboardView
 		? 0.0f
 		: FMath::FInterpTo(
 			CurrentCameraGroundLiftCm,
@@ -9369,8 +9583,14 @@ void ASimCopterHelicopterPawn::UpdateCamera(float DeltaSeconds)
 	CameraTranslationWorld.Z += PreliminaryGroundLiftCm;
 
 	const FVector BoomOrigin = CameraAnchorWorld + CameraTranslationWorld;
-	const FRotator TargetAvoidanceOffset =
-		FindCameraAvoidanceOffset(BoomOrigin, ArmLength, DesiredCameraWorldRotation);
+	// With no boom to swing clear, avoidance would only turn the gimbal off its aim.
+	const FRotator TargetAvoidanceOffset = bOnboardView
+		? FRotator::ZeroRotator
+		: FindCameraAvoidanceOffset(BoomOrigin, ArmLength, DesiredCameraWorldRotation);
+	if (bOnboardView)
+	{
+		CurrentCameraAvoidanceOffsetDeg = FRotator::ZeroRotator;
+	}
 	const bool bAvoiding =
 		!TargetAvoidanceOffset.IsNearlyZero(0.01f);
 	const float AvoidanceLerpSpeed =
@@ -9389,7 +9609,7 @@ void ASimCopterHelicopterPawn::UpdateCamera(float DeltaSeconds)
 
 	const float AvoidedPitchDeg = FMath::Clamp(
 		DesiredPitchDeg + CurrentCameraAvoidanceOffsetDeg.Pitch,
-		bFirstPersonView ? -89.0f : -88.0f,
+		bOnboardView ? -89.0f : -88.0f,
 		60.0f);
 	const float AvoidedRelativeYaw = FRotator::NormalizeAxis(
 		DesiredRelativeYaw + CurrentCameraAvoidanceOffsetDeg.Yaw);
@@ -9400,13 +9620,13 @@ void ASimCopterHelicopterPawn::UpdateCamera(float DeltaSeconds)
 
 	// Re-evaluate the height response at the smoothed avoidance angle. The proximity range
 	// starts this correction early enough that both raising and settling can remain smooth.
-	const float AvoidedDesiredGroundLiftCm = bFirstPersonView
+	const float AvoidedDesiredGroundLiftCm = bOnboardView
 		? 0.0f
 		: ResolveCameraGroundLift(
 			UnliftedBoomOrigin,
 			ArmLength,
 			CameraWorldRotation);
-	CurrentCameraGroundLiftCm = bFirstPersonView
+	CurrentCameraGroundLiftCm = bOnboardView
 		? 0.0f
 		: FMath::FInterpTo(
 			PreviousGroundLiftCm,
@@ -9423,14 +9643,14 @@ void ASimCopterHelicopterPawn::UpdateCamera(float DeltaSeconds)
 		CameraAnchorWorld +
 		CameraTranslationWorld -
 		CameraWorldRotation.Vector() * ArmLength;
-	const float TargetPullInAlpha = bFirstPersonView
+	const float TargetPullInAlpha = bOnboardView
 		? 1.0f
 		: ResolveCameraPullInAlpha(CameraAnchorWorld, DesiredCameraLocation);
 	const float PullInLerpSpeed =
 		TargetPullInAlpha < CurrentCameraPullInAlpha
 			? CameraObstructionPullInLerpSpeed
 			: CameraObstructionReleaseLerpSpeed;
-	CurrentCameraPullInAlpha = bFirstPersonView
+	CurrentCameraPullInAlpha = bOnboardView
 		? 1.0f
 		: FMath::FInterpTo(
 			CurrentCameraPullInAlpha,
@@ -9446,14 +9666,10 @@ void ASimCopterHelicopterPawn::UpdateCamera(float DeltaSeconds)
 		CameraWorldRotation.UnrotateVector(PulledInTranslation);
 	CameraBoom->SetWorldRotation(CameraWorldRotation);
 
-	// BaselineCameraWorldRotation contains the same damped cockpit attitude as the camera but
-	// precedes CameraPitchOffsetDeg. The cannon therefore follows aircraft stabilization while
-	// user look pitch sweeps the view past it.
-	UpdateCockpitCannonViewModel(BaselineCameraWorldRotation);
+	UpdateCockpitCannonViewModel();
 }
 
-void ASimCopterHelicopterPawn::UpdateCockpitCannonViewModel(
-	const FRotator& MountWorldRotation)
+void ASimCopterHelicopterPawn::UpdateCockpitCannonViewModel()
 {
 	if (CockpitCannonMeshComponent == nullptr)
 	{
@@ -9461,7 +9677,8 @@ void ASimCopterHelicopterPawn::UpdateCockpitCannonViewModel(
 	}
 
 	const bool bShowViewModel =
-		CameraModeIsFirstPerson(CameraMode) &&
+		CameraMode == ESimCopterCameraMode::Cockpit &&
+		IsPlayerViewTarget() &&
 		bUsingOriginalCannonMesh &&
 		IsToolAvailable(ESimCopterHelicopterTool::WaterCannon);
 	CockpitCannonMeshComponent->SetVisibility(bShowViewModel);
@@ -9471,13 +9688,9 @@ void ASimCopterHelicopterPawn::UpdateCockpitCannonViewModel(
 		return;
 	}
 
-	// Position is truly camera-local, so spring-arm/component tick order cannot create drift.
+	// A child of the camera, so a fixed offset keeps it in the same place on screen.
+	// ResolveWaterCannonMuzzle uses the same offset to start the jet at this barrel's tip.
 	CockpitCannonMeshComponent->SetRelativeLocation(CockpitCannonViewModelOffsetCm);
-
-	// Absolute rotation follows the stabilized cockpit mount rather than reconstructing a
-	// pitchless rotator from final camera Euler angles. That removes only dynamic look pitch,
-	// retaining the camera's damped airframe pitch and roll without cross-axis coupling.
-	CockpitCannonMeshComponent->SetWorldRotation(MountWorldRotation);
 }
 
 float ASimCopterHelicopterPawn::ResolveCameraGroundLift(

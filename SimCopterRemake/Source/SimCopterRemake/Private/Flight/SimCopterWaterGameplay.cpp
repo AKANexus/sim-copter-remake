@@ -53,6 +53,14 @@ namespace SimCopterWaterGameplay
 			static_cast<float>(Direction1616.Z) / static_cast<float>(FixedOne)).GetSafeNormal();
 	}
 
+	int32 FWaterTankClock::Advance(const int32 Delta1616)
+	{
+		Carry1616 += FMath::Max(0, Delta1616);
+		const int32 Frames = Carry1616 / TankFrame1616;
+		Carry1616 -= Frames * TankFrame1616;
+		return Frames;
+	}
+
 	FWaterParticleFrame AdvanceParticleFrame(
 		FWaterParticleMotion& InOutMotion,
 		const EWaterEmitter Emitter,
@@ -103,9 +111,15 @@ namespace SimCopterWaterGameplay
 		Result.bDouse = true;
 		Result.PuffClass = RemainingLife1616 < 0x20000 ? 8 : 9;
 		Result.SoundId = 10;
-		Result.DouseStrength1616 = Emitter == EWaterEmitter::Cannon
-			? FMath::Max(0, RemainingLife1616)
-			: FMath::Max(0, RemainingLife1616) >> 2;
+
+		// FUN_00490690 hands FUN_004a50c0 the remaining life (a quarter of it for bucket water),
+		// and that function uses fixdiv(5.0 - life, 5.0): a drop gains strength as it flies.
+		const int32 PassedLife1616 = Emitter == EWaterEmitter::Cannon
+			? RemainingLife1616
+			: RemainingLife1616 >> 2;
+		Result.DouseStrength1616 = PassedLife1616 < 1
+			? 0
+			: FMath::Max(0, FixedDiv(InitialParticleLife1616 - PassedLife1616, InitialParticleLife1616));
 		return Result;
 	}
 
@@ -146,6 +160,11 @@ namespace SimCopterWaterGameplay
 	bool IsWaterTerrainClass(const uint8 TerrainClass)
 	{
 		return TerrainClass < 10;
+	}
+
+	int32 RopeRestClearance1616(const uint8 TerrainClass)
+	{
+		return IsWaterTerrainClass(TerrainClass) ? 0 : FixedOne;
 	}
 
 	bool CanFillBucket(

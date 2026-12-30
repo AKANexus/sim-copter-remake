@@ -40,6 +40,17 @@ constexpr int32 CapsizedBoatObjectId = 0x163;  // CAPBOAT1 - the boat-rescue boa
 constexpr int32 TrainLocoObjectId = 0x12d;     // TRAIN1
 constexpr int32 TrainCarObjectIds[2] = { 0x14c, 0x14d }; // TRAIN2 / TRAIN3
 
+// FUN_0047c0c0 case 0xe7: the first military parking tile (XBLD 0xe7) in the city becomes the
+// Apache's own pad and sets DAT_00504080. A military zone (XZON 7) without that tile does not
+// count - the original never looks at the zone for this.
+constexpr int32 ApachePadXbldId = 0xe7;
+
+// The UFO only exists in a city where an Apache has been placed. FUN_0047bb20 clears
+// DAT_00504084 as a city loads, and FUN_00484790 (put a helicopter on the ground) sets it when
+// the helicopter is runtime type 2. That happens for an Apache pad (FUN_0047a240 parks one on
+// it), for an Apache the career already owns, and for one handed out in the hangar.
+SIMCOPTERREMAKE_API bool IsUfoUnlocked(bool bCityHasApachePad, bool bApachePlaced);
+
 // FUN_004b3a10 / FUN_004af6f0 / FUN_004b4250 pool sizes.
 constexpr int32 PlaneSlots = 2;
 constexpr int32 BoatSlots = 3;
@@ -237,7 +248,8 @@ public:
 	// FUN_004b3ba0's ten-hit retirement (`9 < +0x50`), exposed pure so it can be tested.
 	static bool IsPlaneDownedByHitCount(int32 HitCount) { return HitCount > 9; }
 
-	// The UFO only flies when this is on; the original gated it on DAT_00504084.
+	// Tuning switch over the UFO as a whole. On is not enough to make it fly: the city also has to
+	// pass IsUfoUnlocked, the port of DAT_00504084.
 	UPROPERTY(EditAnywhere, Category = "SimCopter|Ambient Vehicles")
 	bool bEnableUfo = true;
 
@@ -307,6 +319,11 @@ private:
 	TArray<FIntPoint> WaterTiles;
 	bool bRailScanned = false;
 
+	// DAT_00504080 and DAT_00504084. This actor lives as long as its city, so both start clear on
+	// every city load the way FUN_0047bb20 clears them; the second latches and never drops.
+	bool bCityHasApachePad = false;
+	bool bUfoUnlocked = false;
+
 	// --- resolution helpers ---
 	ASimCopterTrafficSystemActor* ResolveTrafficSystem() const;
 	ASimCity2000CityActor* ResolveCityActor() const;
@@ -326,6 +343,8 @@ private:
 	// Midpoint of the edge between two tiles - the point the train actually drives to.
 	bool TryGetTrainWaypoint(const FIntPoint& FromTile, const FIntPoint& ToTile, FVector& OutWorld) const;
 	void EnsureRailScan();
+	void UpdateUfoUnlock();
+	bool IsAnyApachePlaced() const;
 	int32 TileDistanceToCamera(const FIntPoint& Tile) const;
 
 	// --- mesh plumbing ---

@@ -72,15 +72,14 @@ constexpr int32 MaxEventsPerFrame = 96;
  */
 constexpr float ReviewTimeDilation = 0.0001f;
 
-// The first four replay views ARE the helicopter's four camera modes, and they are converted by
-// value so the panel's camera button and the C key stay one control. Free is the fifth and has no
+// The first three replay views ARE the helicopter's three camera modes, and they are converted by
+// value so the panel's camera button and the C key stay one control. Free is the fourth and has no
 // counterpart on the pawn.
 static_assert(
 	static_cast<uint8>(ESimCopterReplayCameraView::Chase) == static_cast<uint8>(ESimCopterCameraMode::Chase)
-	&& static_cast<uint8>(ESimCopterReplayCameraView::Orbit) == static_cast<uint8>(ESimCopterCameraMode::Orbit)
-	&& static_cast<uint8>(ESimCopterReplayCameraView::Rescue) == static_cast<uint8>(ESimCopterCameraMode::Rescue)
+	&& static_cast<uint8>(ESimCopterReplayCameraView::TopDown) == static_cast<uint8>(ESimCopterCameraMode::TopDown)
 	&& static_cast<uint8>(ESimCopterReplayCameraView::Cockpit) == static_cast<uint8>(ESimCopterCameraMode::Cockpit),
-	"ESimCopterReplayCameraView's first four entries must line up with ESimCopterCameraMode.");
+	"ESimCopterReplayCameraView's first three entries must line up with ESimCopterCameraMode.");
 
 FString SanitizeForFileSystem(const FString& In)
 {
@@ -1519,13 +1518,12 @@ void USimCopterReplaySubsystem::SetCameraView(const ESimCopterReplayCameraView V
 
 void USimCopterReplaySubsystem::CycleCameraView()
 {
-	// Free is on the end of the existing four rather than replacing one of them, so the C key keeps
+	// Free is on the end of the existing three rather than replacing one of them, so the C key keeps
 	// doing what it always did and the extra view is simply one more press away.
 	switch (CameraView)
 	{
-	case ESimCopterReplayCameraView::Chase:   SetCameraView(ESimCopterReplayCameraView::Orbit); break;
-	case ESimCopterReplayCameraView::Orbit:   SetCameraView(ESimCopterReplayCameraView::Rescue); break;
-	case ESimCopterReplayCameraView::Rescue:  SetCameraView(ESimCopterReplayCameraView::Cockpit); break;
+	case ESimCopterReplayCameraView::Chase:   SetCameraView(ESimCopterReplayCameraView::TopDown); break;
+	case ESimCopterReplayCameraView::TopDown: SetCameraView(ESimCopterReplayCameraView::Cockpit); break;
 	case ESimCopterReplayCameraView::Cockpit: SetCameraView(ESimCopterReplayCameraView::Free); break;
 	default:                                  SetCameraView(ESimCopterReplayCameraView::Chase); break;
 	}

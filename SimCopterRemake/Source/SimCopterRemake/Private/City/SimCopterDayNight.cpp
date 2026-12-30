@@ -443,6 +443,7 @@ void USimCopterDayNightSubsystem::Refresh()
 
 	PublishScalar(SimCopterDayNight::NightBlendParameterName, NightAlpha);
 	PublishedNightBlend = NightAlpha;
+	NightAlphaChanged.Broadcast(NightAlpha);
 }
 
 void USimCopterDayNightSubsystem::PublishScalar(const TCHAR* ParameterName, const float Value)

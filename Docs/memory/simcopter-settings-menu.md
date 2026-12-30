@@ -104,7 +104,7 @@ indexes volume linearly in [0,10000], so the port is linear over the original's 
   Length are per-save session state and reset for a new game. The three FOV values and four X/Y
   sensitivities are profile-wide `GameUserSettings` config and survive independently of saves.
   Mouse multipliers layer over Unreal's existing mouse axis calibration; controller multipliers
-  are applied only to camera look, leaving the raw right stick unchanged for radial menus, tool
+  are applied only to camera look, leaving the raw sticks unchanged for radial menus, tool
   selection and flight routing.
 - **The Controls page lists bindings instead of drawing a keyboard.** `keyboard.bmp` (506x188) is
   hit-tested key by key and tinted with `keylight.bmp`; **that per-key rect table is not in the

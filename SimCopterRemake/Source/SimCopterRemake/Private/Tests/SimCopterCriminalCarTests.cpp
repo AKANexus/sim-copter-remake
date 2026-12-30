@@ -1,7 +1,10 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
 #include "CoreMinimal.h"
+#include "Engine/World.h"
 #include "Ground/SimCopterCriminalCar.h"
+#include "Ground/SimCopterGroundAgent.h"
+#include "Ground/SimCopterTrafficSystemActor.h"
 #include "Misc/AutomationTest.h"
 
 using namespace SimCopterCriminalCar;
@@ -20,9 +23,9 @@ bool FSimCopterCriminalCarTargetTest::RunTest(const FString& Parameters)
 
 	// FUN_004b9e40: the officer's state depends on what the car was doing.
 	TestEqual(TEXT("No target deploys the plain officer"), GetOfficerPersonState(false, false), 8);
-	TestEqual(TEXT("A stopped non-fleeing target still deploys the plain officer"),
+	TestEqual(TEXT("A burglar, moving or not, deploys the officer who chases on foot"),
 		GetOfficerPersonState(true, false), 8);
-	TestEqual(TEXT("A fleeing target deploys the 0xe officer"), GetOfficerPersonState(true, true), 0xe);
+	TestEqual(TEXT("An ambient Speeder deploys the 0xe officer"), GetOfficerPersonState(true, true), 0xe);
 	TestEqual(TEXT("Every deployed officer uses retail behavior class 0xe"), OfficerBehaviorClass, 0xe);
 
 	// FUN_004a6e60 / FUN_0049be50: the ambient Speeder is maintained independently of the
@@ -95,8 +98,8 @@ bool FSimCopterCriminalCarSpeedTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("...even one that has somehow been marked"),
 		GetFleeingSpeedMultiplier(false, SpotlightMarkMax, 0), 1.0f, Tolerance);
 
-	// An unmarked getaway car runs flat out.
-	TestEqual(TEXT("An unmarked getaway car runs at 1.75x"), GetFleeingSpeedMultiplier(true, 0, 1), 1.75f, Tolerance);
+	// An unmarked Speeder runs flat out.
+	TestEqual(TEXT("An unmarked Speeder runs at 1.75x"), GetFleeingSpeedMultiplier(true, 0, 1), 1.75f, Tolerance);
 
 	// Marked, the beam drags it down - and the tighter the band the more it drags.
 	const float Band0 = GetFleeingSpeedMultiplier(true, 2, 0);
@@ -176,6 +179,127 @@ bool FSimCopterCriminalCarStopOrderTest::RunTest(const FString& Parameters)
 		AcceptsStopOrder(EState::Fleeing, 0, PoliceCarMessageId, false));
 	TestTrue(TEXT("...but one tick of searchlight is enough to make it stoppable"),
 		AcceptsStopOrder(EState::Fleeing, SpotlightMarkStep, PoliceCarMessageId, false));
+
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FSimCopterCriminalCarChaseRangeTest,
+	"SimCopter.Crime.ChaseRange",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FSimCopterCriminalCarChaseRangeTest::RunTest(const FString& Parameters)
+{
+	// FUN_0049dad0: FUN_004beda0(1) around the police car, diagonals included.
+	const FIntPoint Police(10, 82);
+	TestTrue(TEXT("Same tile"), IsWithinChaseStopOrderRange(Police, Police));
+	TestTrue(TEXT("Next tile along"), IsWithinChaseStopOrderRange(Police, FIntPoint(11, 82)));
+	TestTrue(TEXT("Diagonal neighbour"), IsWithinChaseStopOrderRange(Police, FIntPoint(9, 81)));
+	TestFalse(TEXT("Two tiles off is too far"), IsWithinChaseStopOrderRange(Police, FIntPoint(12, 82)));
+	TestFalse(TEXT("Across the map is too far"), IsWithinChaseStopOrderRange(Police, FIntPoint(78, 70)));
+
+	// Every tile an order can be given from is also close enough for the police car to halt.
+	TestTrue(TEXT("A police car that gave the order halts there"),
+		GetTileStepDistance(Police, FIntPoint(9, 81)) < ChaseHaltTileSteps);
+	TestTrue(TEXT("A chasing car outpaces a lit getaway car"),
+		ChaseSpeedMultiplier > GetBurglarSpeedMultiplier(EState::Fleeing, SpotlightMarkMax, 2));
+	TestTrue(TEXT("...but not one that has lost the light"),
+		ChaseSpeedMultiplier < GetBurglarSpeedMultiplier(EState::Fleeing, 0, 2));
+
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FSimCopterBurglarSpeedTest,
+	"SimCopter.Crime.BurglarSpeed",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FSimCopterBurglarSpeedTest::RunTest(const FString& Parameters)
+{
+	// FUN_004b89e0: only state 2 is faster than ordinary traffic.
+	TestEqual(TEXT("Cruising is road speed"), GetBurglarSpeedMultiplier(EState::Cruising, 0, 0), 1.0f);
+	TestEqual(TEXT("Looking for a stop is road speed"),
+		GetBurglarSpeedMultiplier(EState::SeekingBurglaryStop, 0, 0), 1.0f);
+	TestEqual(TEXT("Lit from band 0"), GetBurglarSpeedMultiplier(EState::Fleeing, 2, 0), 1.2048f, 0.001f);
+	TestEqual(TEXT("Lit from band 1"), GetBurglarSpeedMultiplier(EState::Fleeing, 2, 1), 1.5038f, 0.001f);
+	TestEqual(TEXT("Lit from band 2"), GetBurglarSpeedMultiplier(EState::Fleeing, 2, 2), 1.7391f, 0.001f);
+	TestEqual(TEXT("Out of the light"), GetBurglarSpeedMultiplier(EState::Fleeing, 0, 0), 2.0f);
+
+	// FUN_0049be50: the mark runs down once the light is off the car.
+	TestEqual(TEXT("One tick takes one off"), FadeSpotlightMark(SpotlightMarkMax, 1), SpotlightMarkMax - 1);
+	TestEqual(TEXT("Ten ticks clear a full mark"), FadeSpotlightMark(SpotlightMarkMax, 10), 0);
+	TestEqual(TEXT("It stops at zero"), FadeSpotlightMark(1, 5), 0);
+	TestEqual(TEXT("No tick, no fade"), FadeSpotlightMark(4, 0), 4);
+
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FSimCopterPoliceChaseSpeedTest,
+	"SimCopter.Crime.ChaseSpeed",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FSimCopterPoliceChaseSpeedTest::RunTest(const FString& Parameters)
+{
+	const UWorld::InitializationValues Init = UWorld::InitializationValues()
+		.AllowAudioPlayback(false).CreatePhysicsScene(false).CreateNavigation(false).CreateAISystem(false);
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false, NAME_None, nullptr, true, ERHIFeatureLevel::Num, &Init);
+	ASimCopterTrafficSystemActor* Traffic = World->SpawnActor<ASimCopterTrafficSystemActor>();
+	ASimCopterGroundAgent* Car = World->SpawnActor<ASimCopterGroundAgent>();
+	Car->AgentKind = ESimCopterGroundAgentKind::Vehicle;
+	Car->MovementSpeedCmPerSec = 400.0f;
+	Car->SetMoveTarget(FVector(1000000.0f, 0.0f, 0.0f));
+
+	auto& Fleet = Traffic->DispatchVehicles[static_cast<int32>(SimCopterDispatch::EService::Police)];
+	Fleet.SetNum(1);
+	Fleet[0].Agent = Car;
+	Fleet[0].State = ESimCopterDispatchVehicleState::Chasing;
+	Fleet[0].DestinationTile = FIntPoint(INDEX_NONE, INDEX_NONE);
+
+	// A dispatched car is outside the traffic pool, so nothing resets its speed scale between
+	// frames. Ten seconds of chase must hold 1.8x, not reach 1.8 to the power of the frame count.
+	const float FrameSeconds = 1.0f / 60.0f;
+	const auto Drive = [&]()
+	{
+		for (int32 Frame = 0; Frame < 600; ++Frame)
+		{
+			Traffic->UpdateOneDispatchVehicle(SimCopterDispatch::EService::Police, 0, FrameSeconds);
+			Car->UpdateMovement(FrameSeconds);
+		}
+	};
+	Drive();
+	TestEqual(TEXT("A long chase holds 1.8x"),
+		static_cast<float>(Car->GetCurrentVelocityCmPerSec().Size()), 400.0f * ChaseSpeedMultiplier, 1.0f);
+	TestFalse(TEXT("The chasing car stays on the map"), Car->GetActorLocation().ContainsNaN());
+
+	Fleet[0].State = ESimCopterDispatchVehicleState::Returning;
+	Drive();
+	TestEqual(TEXT("A recalled car drops back to its road speed"),
+		static_cast<float>(Car->GetCurrentVelocityCmPerSec().Size()), 400.0f, 1.0f);
+
+	World->DestroyWorld(false);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FSimCopterCriminalCarBurglarAboardTest,
+	"SimCopter.Crime.BurglarAboard",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FSimCopterCriminalCarBurglarAboardTest::RunTest(const FString& Parameters)
+{
+	// The officer waits through all of these...
+	TestTrue(TEXT("Driving"), IsBurglarAboard(EState::Cruising, EDoorPhase::None, false));
+	TestTrue(TEXT("Pulling over"), IsBurglarAboard(EState::Stopping, EDoorPhase::None, false));
+	TestTrue(TEXT("Door opening"), IsBurglarAboard(EState::Stopping, EDoorPhase::OpeningForBurglary, false));
+	TestTrue(TEXT("Just back"), IsBurglarAboard(EState::BurglarOutside, EDoorPhase::None, true));
+	TestTrue(TEXT("Back, door closing"),
+		IsBurglarAboard(EState::BurglarOutside, EDoorPhase::ClosingForReturn, true));
+
+	// ...and gets out for these.
+	TestFalse(TEXT("Out, door closing behind them"),
+		IsBurglarAboard(EState::Stopping, EDoorPhase::ClosingForBurglary, false));
+	TestFalse(TEXT("On foot"), IsBurglarAboard(EState::BurglarOutside, EDoorPhase::None, false));
 
 	return true;
 }

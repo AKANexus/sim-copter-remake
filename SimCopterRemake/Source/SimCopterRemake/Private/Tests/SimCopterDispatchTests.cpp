@@ -617,6 +617,28 @@ bool FSimCopterDispatchFailureTest::RunTest(const FString& Parameters)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FSimCopterDispatchReplyClipTest,
+	"SimCopter.Dispatch.ReplyClips",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FSimCopterDispatchReplyClipTest::RunTest(const FString& Parameters)
+{
+	// FUN_004bcc80's four names per manager.
+	const auto TestReplies = [this](EService Service, const TCHAR* NoUnit, const TCHAR* Sent, const TCHAR* NoRoute, const TCHAR* Cleared)
+	{
+		TestEqual(TEXT("no unit"), FString(GetDispatchReplyClip(Service, EDispatchReply::NoUnitAvailable)), FString(NoUnit));
+		TestEqual(TEXT("dispatched"), FString(GetDispatchReplyClip(Service, EDispatchReply::Dispatched)), FString(Sent));
+		TestEqual(TEXT("no route"), FString(GetDispatchReplyClip(Service, EDispatchReply::CannotReach)), FString(NoRoute));
+		TestEqual(TEXT("cleared"), FString(GetDispatchReplyClip(Service, EDispatchReply::Cleared)), FString(Cleared));
+	};
+	TestReplies(EService::Police, TEXT("dis094"), TEXT("dis100"), TEXT("dis103"), TEXT("dis097"));
+	TestReplies(EService::FireTruck, TEXT("dis095"), TEXT("dis101"), TEXT("dis104"), TEXT("dis098"));
+	TestReplies(EService::Ambulance, TEXT("dis096"), TEXT("dis102"), TEXT("dis105"), TEXT("dis099"));
+	TestNull(TEXT("an invalid service has no clip"), GetDispatchReplyClip(EService::Count, EDispatchReply::Dispatched));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	FSimCopterDispatchArrivalActionTest,
 	"SimCopter.Dispatch.ArrivalAction",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -624,13 +646,37 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 bool FSimCopterDispatchArrivalActionTest::RunTest(const FString& Parameters)
 {
 	TestTrue(TEXT("a normal response enters the on-scene action"),
-		DoesDispatchArrivalEnterOnScene(ESimCopterDispatchVehicleState::Responding));
-	TestTrue(TEXT("an F5 chase response also enters the on-scene action"),
-		DoesDispatchArrivalEnterOnScene(ESimCopterDispatchVehicleState::Chasing));
+		DoesDispatchArrivalEnterOnScene(ESimCopterDispatchVehicleState::Responding, false));
+	TestTrue(TEXT("an F5 chase enters it once its target is stopping"),
+		DoesDispatchArrivalEnterOnScene(ESimCopterDispatchVehicleState::Chasing, true));
+	TestFalse(TEXT("an F5 chase with nobody stopping keeps following the light"),
+		DoesDispatchArrivalEnterOnScene(ESimCopterDispatchVehicleState::Chasing, false));
 	TestFalse(TEXT("an on-scene vehicle does not arrive a second time"),
-		DoesDispatchArrivalEnterOnScene(ESimCopterDispatchVehicleState::OnScene));
+		DoesDispatchArrivalEnterOnScene(ESimCopterDispatchVehicleState::OnScene, true));
 	TestFalse(TEXT("a returning vehicle does not run a scene action at its station"),
-		DoesDispatchArrivalEnterOnScene(ESimCopterDispatchVehicleState::Returning));
+		DoesDispatchArrivalEnterOnScene(ESimCopterDispatchVehicleState::Returning, true));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FSimCopterDispatchSirenTest,
+	"SimCopter.Dispatch.Siren",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FSimCopterDispatchSirenTest::RunTest(const FString& Parameters)
+{
+	TestTrue(TEXT("on while driving to a call"),
+		DoesDispatchStateSoundSiren(ESimCopterDispatchVehicleState::Responding));
+	TestTrue(TEXT("on during an F5 chase"),
+		DoesDispatchStateSoundSiren(ESimCopterDispatchVehicleState::Chasing));
+	TestFalse(TEXT("off once the vehicle has parked at the scene"),
+		DoesDispatchStateSoundSiren(ESimCopterDispatchVehicleState::OnScene));
+	TestFalse(TEXT("off on the way back"),
+		DoesDispatchStateSoundSiren(ESimCopterDispatchVehicleState::Returning));
+	TestFalse(TEXT("off at the station"),
+		DoesDispatchStateSoundSiren(ESimCopterDispatchVehicleState::Idle));
+	TestFalse(TEXT("an empty slot is silent"),
+		DoesDispatchStateSoundSiren(ESimCopterDispatchVehicleState::Empty));
 	return true;
 }
 
@@ -660,6 +706,21 @@ bool FSimCopterDispatchSpiralTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("the radius-2 spiral reaches ring 2"), MaxRing >= ClearDispatchRadius);
 	TestTrue(TEXT("the whole 3x3 around the origin is covered"), Seen.Num() >= 9);
 
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FSimCopterDispatchReplanTest,
+	"SimCopter.Dispatch.ReplanFromNodeAhead",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FSimCopterDispatchReplanTest::RunTest(const FString& Parameters)
+{
+	const TArray<int32> Neighbors = {4, 6};
+	TestTrue(TEXT("a car keeps driving to the next node"), CanReplanFromNodeAhead(5, 6, Neighbors));
+	TestTrue(TEXT("a car still short of its own tile's node keeps it"), CanReplanFromNodeAhead(5, 5, Neighbors));
+	TestFalse(TEXT("a car knocked off its route plans from where it stands"), CanReplanFromNodeAhead(5, 9, Neighbors));
+	TestFalse(TEXT("a car with no node plans from where it stands"), CanReplanFromNodeAhead(5, INDEX_NONE, Neighbors));
 	return true;
 }
 

@@ -396,8 +396,8 @@ bool FSimCopterMissionSystemMarkerCoordinateTest::RunTest(const FString& Paramet
 	TestNotNull(TEXT("Transport record should exist"), TransportRecord);
 	if (TransportRecord != nullptr)
 	{
-		TestTrue(TEXT("Transport destination X should be set"), TransportRecord->SecondaryX >= 0 && TransportRecord->SecondaryX < 128);
-		TestTrue(TEXT("Transport destination Y should be set"), TransportRecord->SecondaryY >= 0 && TransportRecord->SecondaryY < 128);
+		TestEqual(TEXT("Transport destination X is the requested tile"), TransportRecord->SecondaryX, 10);
+		TestEqual(TEXT("Transport destination Y is the requested tile"), TransportRecord->SecondaryY, 20);
 		TestFalse(TEXT("Transport destination should differ from pickup"), TransportRecord->SecondaryX == TransportRecord->TileX && TransportRecord->SecondaryY == TransportRecord->TileY);
 	}
 
@@ -433,8 +433,28 @@ bool FSimCopterMissionSystemFireDouseTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Dousing an empty tile reports no flames in range"), System.DouseAtTile(0, 0), 0);
 	TestEqual(TEXT("Flames unchanged after dousing empty tile"), System.GetActiveFlameCount(), InitialFlames);
 
-	// The first douse over the fire tile should report the flames in range.
-	TestTrue(TEXT("Dousing the fire tile reports flames in range"), System.DouseAtTile(30, 40) >= InitialFlames);
+	// FUN_004a50c0 stops at the first flame in range, however many share the tile.
+	auto TotalDouseHealth = [&System]()
+	{
+		int64 Total = 0;
+		for (const FSimCopterFlame& Flame : System.GetFlames())
+		{
+			Total += Flame.bActive ? Flame.DouseHealth1616 : 0;
+		}
+		return Total;
+	};
+	const int64 HealthBefore = TotalDouseHealth();
+	TestEqual(TEXT("One drop on the fire tile hits one flame"), System.DouseAtTile(30, 40), 1);
+	TestTrue(TEXT("One drop drains one flame's worth of Douse Mult"),
+		HealthBefore - TotalDouseHealth() ==
+			static_cast<int64>((1 - System.GetDifficultyTier()) * 3 + System.Tuning.FireDouseMult) * 0x10000);
+
+	// The flame sits at (0, +16) in a one-tile cell. Both drops are inside Fire Radius, but only the
+	// first is still on the burning tile.
+	TestEqual(TEXT("A drop at the edge of the burning tile reaches the flame"),
+		System.DouseAtLocalOffset(30, 40, 0x1f0000, 0x100000, 1), 1);
+	TestEqual(TEXT("A drop just past the burning tile does nothing"),
+		System.DouseAtLocalOffset(30, 40, 0x210000, 0x100000, 1), 0);
 
 	// Sustained water extinguishes every flame and credits them as doused (not expired).
 	int32 Guard = 0;
@@ -488,17 +508,24 @@ bool FSimCopterMissionSystemFootprintFireDouseTest::RunTest(const FString& Param
 		return false;
 	}
 
-	const int32 InitialHealth = Flames[OuterFlameIndex].DouseHealth1616;
+	auto TotalDouseHealth = [&System]()
+	{
+		int64 Total = 0;
+		for (const FSimCopterFlame& Flame : System.GetFlames())
+		{
+			Total += Flame.bActive ? Flame.DouseHealth1616 : 0;
+		}
+		return Total;
+	};
+	const int64 InitialHealth = TotalDouseHealth();
 	// The visible point is +80 source X and +64 source Z from anchor tile (30, 40).
 	// That same world location belongs to tile (29, 41), at local (+16, 0).
 	const int32 FlamesHit =
 		System.DouseAtLocalOffset(29, 41, 0x100000, 0, 1);
-	TestTrue(TEXT("Water landing on an outer visible flame reaches its anchor-tile record"), FlamesHit >= 1);
+	TestEqual(TEXT("Water landing on an outer visible flame reaches its anchor-tile record"), FlamesHit, 1);
 
-	const FSimCopterFlame& OuterFlameAfter = System.GetFlames()[OuterFlameIndex];
-	TestTrue(
-		TEXT("The outer visible flame takes douse damage"),
-		!OuterFlameAfter.bActive || OuterFlameAfter.DouseHealth1616 < InitialHealth);
+	// A second flame can share this corner and take the drop instead, so check the pool.
+	TestTrue(TEXT("The outer corner takes douse damage"), TotalDouseHealth() < InitialHealth);
 	return true;
 }
 
@@ -1434,6 +1461,77 @@ bool FSimCopterTransportBuildingSpawnTest::RunTest(const FString& Parameters)
 			FSimCopterMissionSystem::IsMissionBuildingTile(City.GetXbldTileId(Record->TileX, Record->TileY)));
 	}
 
+	return true;
+}
+
+// FUN_004a7a10's 0x40 arm puts BOTH ends of a transport on a building. The remake used to invent
+// the destination and could fall back to an unchecked tile, sending the player out to sea on a
+// coastal city whose buildings are all small ones without property bit 2.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FSimCopterTransportDestinationTest,
+	"SimCopter.Missions.TransportDestinationIsNeverWater",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FSimCopterTransportDestinationTest::RunTest(const FString& Parameters)
+{
+	// A town of 0x70 houses in one corner of the map; everything else is water.
+	struct FCoastalWorld : public FSimCopterTestMissionWorld
+	{
+		TArray<FIntPoint> SpawnedTiles;
+
+		virtual int32 GetXbldTileId(int32 TileX, int32 TileY) const override
+		{
+			return (TileX >= 0 && TileX < 48 && TileY >= 0 && TileY < 48) ? 0x70 : 0;
+		}
+
+		virtual bool GetCameraTile(int32& OutTileX, int32& OutTileY) const override
+		{
+			OutTileX = 24;
+			OutTileY = 24;
+			return true;
+		}
+
+		virtual bool TrySpawnMissionPerson(int32 PersonState, int32 BehaviorClass, int32 TileX, int32 TileY, int32 EventId) override
+		{
+			SpawnedTiles.Add(FIntPoint(TileX, TileY));
+			return true;
+		}
+	};
+
+	int32 Created = 0;
+	for (uint32 Seed = 1; Seed <= 100; ++Seed)
+	{
+		FCoastalWorld City;
+		FSimCopterMissionSystem System;
+		System.Initialize(&City, 1);
+		System.GetRand().Seed(Seed);
+
+		const FSimCopterMissionRecord* Record = System.FindRecord(System.CreateEventOfType(TYPE_Transport));
+		if (Record == nullptr)
+		{
+			continue; // Five unlucky placements create nothing, exactly as FUN_004a92f0 does.
+		}
+		++Created;
+		TestTrue(TEXT("The destination is a building"),
+			FSimCopterMissionSystem::IsMissionBuildingTile(City.GetXbldTileId(Record->SecondaryX, Record->SecondaryY)));
+		TestTrue(TEXT("The pickup is a building"),
+			FSimCopterMissionSystem::IsMissionBuildingTile(City.GetXbldTileId(Record->TileX, Record->TileY)));
+		for (const FIntPoint& Tile : City.SpawnedTiles)
+		{
+			TestTrue(TEXT("Passengers wait at the pickup"), Tile == FIntPoint(Record->TileX, Record->TileY));
+		}
+	}
+	TestTrue(TEXT("Transports are still created"), Created > 50);
+
+	// With no second building to wait at, the creator fails and hands the record back.
+	struct FOpenSea : public FSimCopterTestMissionWorld
+	{
+		virtual int32 GetXbldTileId(int32, int32) const override { return 0; }
+	} OpenSea;
+	FSimCopterMissionSystem SeaSystem;
+	SeaSystem.Initialize(&OpenSea, 1);
+	TestEqual(TEXT("No building, no transport"), SeaSystem.CreateEventAt(10, 10, TYPE_Transport), -1);
+	TestEqual(TEXT("The failed record is released"), SeaSystem.GetActiveMissionCount(), 0);
 	return true;
 }
 

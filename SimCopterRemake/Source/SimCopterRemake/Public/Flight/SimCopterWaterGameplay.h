@@ -40,6 +40,22 @@ namespace SimCopterWaterGameplay
 	// steps water on that clock.
 	static constexpr int32 SimulationStep1616 = 0xccc;                  // 0.05 s
 
+	// FUN_00484d20 (cannon), FUN_00488060 (dump) and FUN_00487bb0 (fill) each move a flat number of
+	// pounds per game frame with no delta term, and the first two emit one drop with it. The main
+	// loop (FUN_00449850) has no frame limiter, so the original's rate followed the computer; 30fps
+	// is a chosen reference, not a recovered figure. It is separate from SimulationStep1616, which
+	// sets how far a droplet carries. Running the tank on the flight substep emptied it at least
+	// twice too fast, and faster still above 60fps.
+	static constexpr int32 TankFrame1616 = 0x888;                       // 1/30 s
+
+	struct SIMCOPTERREMAKE_API FWaterTankClock
+	{
+		int32 Carry1616 = 0;
+
+		// Adds elapsed time and returns how many whole original frames of water are now due.
+		int32 Advance(int32 Delta1616);
+	};
+
 	enum class EWaterEmitter : uint8
 	{
 		Cannon,
@@ -62,7 +78,7 @@ namespace SimCopterWaterGameplay
 	struct SIMCOPTERREMAKE_API FWaterImpact
 	{
 		bool bDouse = false;
-		int32 DouseStrength1616 = 0;
+		int32 DouseStrength1616 = 0; // 0..1.0, the fraction of "Douse Mult" this drop is worth
 		uint8 PuffClass = 8;
 		uint8 SoundId = 0;
 	};
@@ -113,6 +129,11 @@ namespace SimCopterWaterGameplay
 		int32 SpeedRoll);
 
 	SIMCOPTERREMAKE_API bool IsWaterTerrainClass(uint8 TerrainClass);
+
+	// How far above the surface a rope node comes to rest. FUN_004883a0 stops it at the surface
+	// itself, which keeps a bucket lying on the water inside the fill tolerance. Land keeps the
+	// remake's one-unit collision radius.
+	SIMCOPTERREMAKE_API int32 RopeRestClearance1616(uint8 TerrainClass);
 
 	// SCHOOK: BucketFill 0x00487bb0
 	SIMCOPTERREMAKE_API bool CanFillBucket(

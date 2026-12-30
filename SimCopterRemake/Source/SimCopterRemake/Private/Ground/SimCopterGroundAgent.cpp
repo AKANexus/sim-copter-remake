@@ -5,6 +5,7 @@
 #include "Audio/SimCopterAudioSubsystem.h"
 #include "Camera/PlayerCameraManager.h"
 #include "City/SimCity2000CityActor.h"
+#include "City/SimCopterDayNight.h"
 #include "City/SimCopterEffectExposure.h"
 #include "Components/AudioComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -28,9 +29,11 @@
 #include "Ground/SimCopterAmbientVehicles.h"
 #include "Ground/SimCopterInteraction.h"
 #include "Ground/SimCopterOnFootPawn.h"
+#include "Ground/SimCopterOrdinaryCar.h"
 #include "Ground/SimCopterPeopleTrace.h"
 #include "Ground/SimCopterPopulationBody.h"
 #include "Ground/SimCopterPopulationSprite.h"
+#include "Ground/SimCopterSportsCar.h"
 #include "Ground/SimCopterTrafficSystemActor.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -348,6 +351,14 @@ void ASimCopterGroundAgent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	{
 		SimCopterLowPower::OnChanged().Remove(LowPowerChangedHandle);
 		LowPowerChangedHandle.Reset();
+	}
+	if (NightAlphaChangedHandle.IsValid())
+	{
+		if (USimCopterDayNightSubsystem* DayNight = USimCopterDayNightSubsystem::Get(this))
+		{
+			DayNight->OnNightAlphaChanged().Remove(NightAlphaChangedHandle);
+		}
+		NightAlphaChangedHandle.Reset();
 	}
 
 	Super::EndPlay(EndPlayReason);
@@ -5738,6 +5749,14 @@ bool ASimCopterGroundAgent::RestoreRuntimeSaveState(const TArray<uint8>& Data)
 			? 13.0f / FMath::Max(BehaviorTickRate, 1.0f)
 			: 0.0f;
 
+	// ConfigureAgent built the car before its paint had been read. A save from before cars were
+	// painted holds the figure's own 0..13 roll here, so its cars get a colour too.
+	if (AgentKind == ESimCopterGroundAgentKind::Vehicle && bUsingOriginalMesh &&
+		FSimCopterOrdinaryCar::IsPaintRamp(FigureClothesOffset))
+	{
+		LoadOriginalMeshFromOriginalGameRoot();
+	}
+
 	BehaviorContext.SelectedObject.Reset();
 	BehaviorCarrier.Reset();
 	BehaviorStartingVehicle.Reset();
@@ -5833,6 +5852,12 @@ void ASimCopterGroundAgent::ResolveRuntimeSaveReferences(
 	}
 }
 
+void ASimCopterGroundAgent::SetVehiclePaintRamp(int32 PaintRamp)
+{
+	ForcedFigureClothesOffset = FSimCopterOrdinaryCar::IsPaintRamp(PaintRamp) ? PaintRamp : 0;
+	FigureClothesOffset = ForcedFigureClothesOffset;
+}
+
 bool ASimCopterGroundAgent::LoadOriginalMeshFromOriginalGameRoot()
 {
 	if (AgentKind == ESimCopterGroundAgentKind::Pedestrian && FSimCopterPopulationSprite::IsPeople1Name(MeshTableName))
@@ -5870,7 +5895,19 @@ bool ASimCopterGroundAgent::LoadOriginalMeshFromOriginalGameRoot()
 	}
 
 	const TArray<FColor>* ColorMap = nullptr;
-	const FMaxisMeshObject* MeshObject = MeshLibrary.FindObjectByTableName(MeshTableName, &ColorMap);
+	const FMaxisMeshObject* MeshObject = nullptr;
+	FMaxisMeshObject BuiltInObject;
+	if (AgentKind == ESimCopterGroundAgentKind::Vehicle && FSimCopterSportsCar::IsTableName(MeshTableName))
+	{
+		// Not in the GEO packs. It borrows the palette of the original cars.
+		MeshLibrary.FindObjectByTableName(TEXT("AUTO"), &ColorMap);
+		BuiltInObject = FSimCopterSportsCar::BuildMeshObject();
+		MeshObject = &BuiltInObject;
+	}
+	else
+	{
+		MeshObject = MeshLibrary.FindObjectByTableName(MeshTableName, &ColorMap);
+	}
 	if (MeshObject == nullptr)
 	{
 		LastMeshLoadError = FString::Printf(TEXT("Could not find ground-agent mesh '%s' in '%s'."), *MeshTableName, *RootPath);
@@ -5890,8 +5927,13 @@ bool ASimCopterGroundAgent::LoadOriginalMeshFromOriginalGameRoot()
 	// the single-section build renders them as opaque grey/blue blocks: the "opaque headlights".)
 	FMaxisMeshSection MeshSection;
 	FMaxisMeshSection DiscardedBeamSection;
+	FMaxisMeshObject PaintedObject = *MeshObject;
+	if (AgentKind == ESimCopterGroundAgentKind::Vehicle)
+	{
+		FSimCopterOrdinaryCar::PaintBody(PaintedObject, FigureClothesOffset);
+	}
 	FMaxisProceduralMeshBuilder::BuildPaletteColoredSections(
-		*MeshObject,
+		PaintedObject,
 		ColorMap,
 		ModelUnitsPerCentimeter,
 		ModelScale,
@@ -6314,7 +6356,8 @@ void ASimCopterGroundAgent::ConfigureVehicleHeadlights(const FBox& VehicleLocalB
 		USpotLightComponent* Light = Lights[Index];
 		Light->SetRelativeLocation(FVector(FrontX, SideSigns[Index] * SideY, HeadlightZ));
 		Light->SetRelativeRotation(BeamRotation);
-		Light->SetIntensity(HeadlightIntensity);
+		// The intensity is RefreshHeadlights' business, below: it follows the hour.
+		//
 		// Exposure independent, like every other gameplay light here: 9,000 unitless is ~14 candelas
 		// once the engine converts it, and the level's day sequence runs the sun at 120,000 lux, so
 		// the raw beam contributes nothing a tonemapper can show. See SearchLightExposureCompensation.
@@ -6329,29 +6372,55 @@ void ASimCopterGroundAgent::ConfigureVehicleHeadlights(const FBox& VehicleLocalB
 	}
 
 	bVehicleHeadlightsConfigured = true;
-	RefreshHeadlightVisibility();
+	RefreshHeadlights();
 
 	// Subscribed here rather than in BeginPlay so only vehicles are on the list: the city's agents
 	// are mostly pedestrians, and they have no headlights to refresh.
 	if (!LowPowerChangedHandle.IsValid())
 	{
 		LowPowerChangedHandle = SimCopterLowPower::OnChanged().AddWeakLambda(
-			this, [this](bool) { RefreshHeadlightVisibility(); });
+			this, [this](bool) { RefreshHeadlights(); });
+	}
+	if (!NightAlphaChangedHandle.IsValid())
+	{
+		if (USimCopterDayNightSubsystem* DayNight = USimCopterDayNightSubsystem::Get(this))
+		{
+			NightAlphaChangedHandle = DayNight->OnNightAlphaChanged().AddWeakLambda(
+				this, [this](float) { RefreshHeadlights(); });
+		}
 	}
 }
 
-void ASimCopterGroundAgent::RefreshHeadlightVisibility()
+float ASimCopterGroundAgent::ComputeHeadlightIntensityScale(const float NightAlpha)
 {
-	const bool bVisible =
-		bVehicleHeadlightsConfigured && bEnableVehicleHeadlights && !SimCopterLowPower::IsEnabled();
+	// USimCopterStreetLightsComponent::MinimumVisibleScale, so the cars and the lamps start together.
+	constexpr float MinimumVisibleScale = 0.02f;
+	const float Scale = FMath::Clamp(NightAlpha, 0.0f, 1.0f);
+	return Scale < MinimumVisibleScale ? 0.0f : Scale;
+}
 
-	if (HeadlightLeft != nullptr)
+void ASimCopterGroundAgent::RefreshHeadlights()
+{
+	float Scale = 0.0f;
+	if (bVehicleHeadlightsConfigured && bEnableVehicleHeadlights && !SimCopterLowPower::IsEnabled())
 	{
-		HeadlightLeft->SetVisibility(bVisible);
+		// Lit when there is no clock to ask, as the street lamps are.
+		const USimCopterDayNightSubsystem* DayNight = USimCopterDayNightSubsystem::Get(this);
+		Scale = ComputeHeadlightIntensityScale(DayNight != nullptr ? DayNight->GetNightAlpha() : 1.0f);
 	}
-	if (HeadlightRight != nullptr)
+
+	const bool bVisible = Scale > 0.0f;
+	for (USpotLightComponent* Light : {HeadlightLeft.Get(), HeadlightRight.Get()})
 	{
-		HeadlightRight->SetVisibility(bVisible);
+		if (Light == nullptr)
+		{
+			continue;
+		}
+		if (bVisible)
+		{
+			Light->SetIntensity(HeadlightIntensity * Scale);
+		}
+		Light->SetVisibility(bVisible);
 	}
 }
 
@@ -6473,14 +6542,22 @@ float ASimCopterGroundAgent::GetCollisionRadiusCm() const
 	return CollisionComponent != nullptr ? CollisionComponent->GetScaledCapsuleRadius() : 0.0f;
 }
 
+// The fastest scale any car runs at: a burglar fleeing with the light off it (FUN_004b89e0).
+static constexpr float MaxTrafficSpeedScale = 2.0f;
+
 void ASimCopterGroundAgent::SetTrafficSpeedScale(float NewSpeedScale)
 {
-	TrafficSpeedScale = FMath::Clamp(NewSpeedScale, 0.0f, 1.75f);
+	TrafficSpeedScale = FMath::Clamp(NewSpeedScale, 0.0f, MaxTrafficSpeedScale);
 }
 
 void ASimCopterGroundAgent::LimitTrafficSpeedScale(float MaxSpeedScale)
 {
-	TrafficSpeedScale = FMath::Min(TrafficSpeedScale, FMath::Clamp(MaxSpeedScale, 0.0f, 1.75f));
+	TrafficSpeedScale = FMath::Min(TrafficSpeedScale, FMath::Clamp(MaxSpeedScale, 0.0f, MaxTrafficSpeedScale));
+}
+
+void ASimCopterGroundAgent::SetChaseSpeedMultiplier(const float NewMultiplier)
+{
+	ChaseSpeedMultiplier = FMath::Max(0.0f, NewMultiplier);
 }
 
 void ASimCopterGroundAgent::MakeCriminalCar(const int32 InEventId, const int32 CruiseDelay1616)
@@ -6571,7 +6648,7 @@ bool ASimCopterGroundAgent::TryOrderStop(const int32 CallerMessageId)
 
 void ASimCopterGroundAgent::ApplyTrafficBrake(float MaxSpeedScale, float DeltaSeconds, float BrakeRate)
 {
-	const float ClampedSpeedScale = FMath::Clamp(MaxSpeedScale, 0.0f, 1.75f);
+	const float ClampedSpeedScale = FMath::Clamp(MaxSpeedScale, 0.0f, MaxTrafficSpeedScale);
 	LimitTrafficSpeedScale(ClampedSpeedScale);
 
 	const float BrakeAlpha = FMath::Clamp(1.0f - ClampedSpeedScale, 0.0f, 1.0f);
@@ -7090,7 +7167,8 @@ void ASimCopterGroundAgent::ApplyAgentShape()
 		CollisionComponent->SetCapsuleSize(VehicleCapsuleRadiusCm * PopulationWorldScale, VehicleCapsuleHalfHeightCm * PopulationWorldScale);
 		ProxyMeshComponent->SetRelativeLocation(FVector(0.0f, 0.0f, (-VehicleCapsuleHalfHeightCm + VehicleFallbackZCm) * PopulationWorldScale));
 		ProxyMeshComponent->SetRelativeScale3D(FVector(2.8f, 1.25f, 0.55f) * PopulationWorldScale);
-		MovementSpeedCmPerSec = FMath::Max(MovementSpeedCmPerSec, 520.0f);
+		// No speed floor here: FUN_0049dbb0 gives every vehicle its own road speed, and the traffic
+		// system passes it in. A 520 cm/s minimum used to run the whole street at twice that.
 	}
 	else
 	{
@@ -7192,7 +7270,7 @@ void ASimCopterGroundAgent::UpdateMovement(float DeltaSeconds)
 	}
 
 	const FVector DesiredDirection = FlatToTarget / DistanceToTarget;
-	const float EffectiveSpeedScale = TrafficSpeedScale * (bUsingAvoidanceTarget
+	const float EffectiveSpeedScale = TrafficSpeedScale * ChaseSpeedMultiplier * (bUsingAvoidanceTarget
 		? AvoidanceSpeedMultiplier
 		: (bUsingAvoidancePathOffset ? AvoidancePathOffsetSpeedMultiplier : 1.0f));
 	// A guided walk moves at the speed its caller asked for, which for a boarding passenger is the

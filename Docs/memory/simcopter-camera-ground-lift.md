@@ -7,7 +7,7 @@ reached full strength."*
 
 ## What it is
 
-`ASimCopterHelicopterPawn::ResolveCameraGroundLift` raises the chase/orbit/rescue boom **pivot**
+`ASimCopterHelicopterPawn::ResolveCameraGroundLift` raises the chase boom **pivot**
 (`CameraTranslationWorld.Z`) as the camera nears a surface. The aim direction is unchanged, so
 lifting the pivot moves the look-at point up relative to the aircraft, and the aircraft slides
 **down** the frame. Parked, it should sit around the middle instead of up near the top where the
@@ -74,13 +74,13 @@ persist to `GameUserSettings.ini` under `[SimCopter.CameraGroundLift]`, like the
 
 The 2026-07-30 live tuning was promoted to the code defaults: lift 155 cm, full distance 40 cm,
 and start distance 430 cm. The chase framing it was tuned with is translation `(197, 0, -126)`
-and -6 degrees of debug pitch; orbit uses `(124, 0, -234)` and 3.5 degrees.
+and -6 degrees of debug pitch.
 
 ## Zoom reference
 
 `CameraDefaultZoomAlpha` is both the starting zoom **and** the reference `ReferenceZoomArmLength`
 scales framing against — they must be the same number, or the default view is already scaled off
-its authored framing. All three views use it; do not put the literal back. Lowering it (0.25 → 0.05
+its authored framing. Do not put the literal back. Lowering it (0.25 → 0.05
 on 2026-07-30, chase arm 1090 → 794 cm) therefore also makes zooming *out* scale the framing
 translation harder than before, which is the intended "hold screen position through zoom" contract.
 

@@ -16,39 +16,23 @@ bool FSimCopterControllerFlightRoutingTest::RunTest(const FString& Parameters)
 	const FFlightRouting Flight = ResolveFlightRouting(
 		/*LeftStickX=*/0.65f,
 		/*LeftStickY=*/0.8f,
-		/*RightStickY=*/-0.4f,
-		/*bCameraAdjustHeld=*/false,
 		/*LeftTriggerValue=*/0.0f,
 		/*RightTriggerValue=*/1.0f);
 	TestEqual(TEXT("left Y reaches original analog pitch percentage"), Flight.PitchAxisPercent, -80);
-	TestEqual(TEXT("left X is coordinated turn without R3"), Flight.TurnAxisPercent, 65);
-	TestEqual(TEXT("slide is idle without R3"), Flight.SlideAxisPercent, 0);
+	TestEqual(TEXT("left X is coordinated turn"), Flight.TurnAxisPercent, 65);
+	TestEqual(TEXT("the left stick never slides"), Flight.SlideCommand, 0);
 	TestEqual(TEXT("RT raises collective"), Flight.CollectiveCommand, 1);
-	TestEqual(TEXT("camera vertical is isolated from flight"), Flight.CameraVerticalCommand, 0);
-
-	const FFlightRouting Camera = ResolveFlightRouting(
-		/*LeftStickX=*/-0.55f,
-		/*LeftStickY=*/0.25f,
-		/*RightStickY=*/0.7f,
-		/*bCameraAdjustHeld=*/true,
-		/*LeftTriggerValue=*/1.0f,
-		/*RightTriggerValue=*/0.0f);
-	TestEqual(TEXT("R3 keeps analog pitch available"), Camera.PitchAxisPercent, -25);
-	TestEqual(TEXT("R3 suppresses coordinated turn"), Camera.TurnAxisPercent, 0);
-	TestEqual(TEXT("R3 left X preserves dedicated slide"), Camera.SlideAxisPercent, -55);
-	TestEqual(TEXT("R3 suppresses collective"), Camera.CollectiveCommand, 0);
-	TestEqual(TEXT("R3+LT moves helicopter down in frame"), Camera.CameraVerticalCommand, -1);
-	TestEqual(TEXT("R3+RS Y supplies zoom"), Camera.CameraZoomCommand, 0.7f);
 
 	const FFlightRouting Opposed = ResolveFlightRouting(
-		0.0f, 0.0f, 0.0f, false, 1.0f, 1.0f);
+		0.0f, 0.0f, 1.0f, 1.0f);
+	TestEqual(TEXT("LT lowers collective"), ResolveFlightRouting(0, 0, 1, 0).CollectiveCommand, -1);
 	TestEqual(TEXT("LT and RT together cancel vertical flight"), Opposed.CollectiveCommand, 0);
 
-	TestEqual(TEXT("A climbs without a trigger"), ResolveFlightRouting(0, 0, 0, false, 0, 0, true, false).CollectiveCommand, 1);
-	TestEqual(TEXT("B descends without a trigger"), ResolveFlightRouting(0, 0, 0, false, 0, 0, false, true).CollectiveCommand, -1);
-	TestEqual(TEXT("A plus LT cancels"), ResolveFlightRouting(0, 0, 0, false, 1, 0, true, false).CollectiveCommand, 0);
-	TestEqual(TEXT("RT plus B cancels"), ResolveFlightRouting(0, 0, 0, false, 0, 1, false, true).CollectiveCommand, 0);
-	TestEqual(TEXT("A and RT do not double collective"), ResolveFlightRouting(0, 0, 0, false, 0, 1, true, false).CollectiveCommand, 1);
+	const FFlightRouting Left = ResolveFlightRouting(0, 0, 0, 0, true, false);
+	TestEqual(TEXT("LB slides left"), Left.SlideCommand, -1);
+	TestEqual(TEXT("LB does not touch the collective"), Left.CollectiveCommand, 0);
+	TestEqual(TEXT("RB slides right"), ResolveFlightRouting(0, 0, 0, 0, false, true).SlideCommand, 1);
+	TestEqual(TEXT("LB plus RB cancels"), ResolveFlightRouting(0, 0, 0, 0, true, true).SlideCommand, 0);
 	return true;
 }
 
@@ -66,6 +50,13 @@ bool FSimCopterControllerRadialSelectionTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("down selects opposite slot"), ResolveRadialIndex(FVector2D(0.0f, 1.0f), 4, 0), 2);
 	TestEqual(TEXT("left wraps to final slot"), ResolveRadialIndex(FVector2D(-1.0f, 0.0f), 4, 0), 3);
 	TestEqual(TEXT("empty radial has no selection"), ResolveRadialIndex(FVector2D(0.0f, 1.0f), 0, 0), INDEX_NONE);
+	const FVector2D Forward(0.0f, 1.0f);
+	TestTrue(TEXT("a held direction keeps its old role"), IsStickStillHeld(Forward, FVector2D(0.1f, 0.95f)));
+	TestTrue(TEXT("easing off without centring keeps the old role"), IsStickStillHeld(Forward, FVector2D(0.0f, 0.5f)));
+	TestFalse(TEXT("centring hands the stick over"), IsStickStillHeld(Forward, FVector2D::ZeroVector));
+	TestFalse(TEXT("another direction hands the stick over"), IsStickStillHeld(Forward, FVector2D(1.0f, 0.0f)));
+	TestFalse(TEXT("pushing clearly further hands the stick over"), IsStickStillHeld(FVector2D(0.0f, 0.3f), Forward));
+	TestFalse(TEXT("a centred stick is never held over"), IsStickStillHeld(FVector2D::ZeroVector, Forward));
 	const auto Police = GetDispatchSelection(1);
 	const auto Chase = GetDispatchSelection(3);
 	TestEqual(TEXT("Police chase uses the same police service"), Chase.ServiceIndex, Police.ServiceIndex);

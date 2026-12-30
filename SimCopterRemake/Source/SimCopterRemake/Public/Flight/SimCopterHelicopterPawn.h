@@ -7,6 +7,7 @@
 #include "Flight/SimCopterHelicopterRegistry.h"
 #include "Game/SimCopterCheckup.h"
 #include "Flight/SimCopterSpotlight.h"
+#include "Flight/SimCopterWaterGameplay.h"
 #include "Flight/SimCopterWinch.h"
 #include "GameFramework/Pawn.h"
 #include "Replay/SimCopterReplayRecordable.h"
@@ -50,12 +51,20 @@ struct FSlateBrush;
 UENUM(BlueprintType)
 enum class ESimCopterCameraMode : uint8
 {
-	Chase,
-	Orbit,
-	Rescue,
-	// First person from the pilot's seat: no boom, and a crosshair for aiming the tools.
-	Cockpit
+	// Values are written into saves. 1 was the Orbit view, which no longer exists; see
+	// CameraModeFromSavedValue.
+	Chase = 0,
+	// Gimballed camera under the belly: straight down at rest, never above the horizon.
+	TopDown = 2,
+	// Gimballed camera just ahead of the nose, with a crosshair for aiming the tools.
+	Cockpit = 3
 };
+
+// The three views in the order the view button steps through them.
+SIMCOPTERREMAKE_API ESimCopterCameraMode GetNextCameraMode(ESimCopterCameraMode Mode);
+
+// Saves made while the Orbit view existed come back in Chase.
+SIMCOPTERREMAKE_API ESimCopterCameraMode CameraModeFromSavedValue(uint8 SavedValue);
 
 SIMCOPTERREMAKE_API bool CameraModeShowsCrosshair(ESimCopterCameraMode Mode, bool bIsApache = false);
 
@@ -559,7 +568,6 @@ public:
 
 	// Read-only controller presentation state consumed by the radial/passenger Slate layer.
 	ESimCopterControllerMode GetControllerMode() const { return ControllerMode; }
-	bool IsControllerCameraAdjustHeld() const { return bControllerCameraAdjustHeld; }
 	int32 GetControllerRadialIndex() const { return ControllerRadialIndex; }
 	const TArray<ESimCopterHelicopterTool>& GetControllerToolWheelTools() const { return ControllerToolWheelTools; }
 	int32 GetControllerPassengerSlot() const { return ControllerPassengerSlot; }
@@ -815,6 +823,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "SimCopter|Dispatch")
 	void ClearAllDispatchVehicles();
 
+	// Controller menu action: recall the closest dispatched unit of any service at the spotlight.
+	void RecallDispatchAtSpotlight();
+
 	// Last dispatch outcome as a HUD/debug line ("Fire Truck dispatched", "no unit
 	// available", ...). Mirrors which of the four voice clips the original would play.
 	FString GetLastDispatchStatus() const { return LastDispatchStatus; }
@@ -863,7 +874,7 @@ public:
 	// Persistent offsets edited by the developer panel. Each normal camera view has its own
 	// values; setters update the live camera and flush that view to GameUserSettings.ini.
 	ESimCopterCameraMode GetCameraMode() const { return CameraMode; }
-	/** The replay panel's camera button, which reaches the same four views the C key cycles. */
+	/** The replay panel's camera button, which reaches the same three views the C key cycles. */
 	void SetCameraMode(ESimCopterCameraMode NewMode);
 	static bool ShouldUseRopeAutoZoom(
 		ESimCopterCameraMode Mode,
@@ -1030,8 +1041,8 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "SimCopter|UI")
 	bool bShowToolFlaps = true;
 
-	// Both aiming views position the fixed-size mark six metres from the helicopter midpoint
-	// along the view's gameplay axis.
+	// Distance along the firing line at which the forward-aiming views place the mark. Top down
+	// marks the surface directly below instead, and only uses this when there is none.
 	UPROPERTY(EditAnywhere, Category = "SimCopter|UI", meta = (ClampMin = "1.0"))
 	float CrosshairWorldOffsetCm = 600.0f;
 
@@ -1335,20 +1346,35 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "SimCopter|Camera", meta = (ClampMin = "0.0"))
 	float ChaseCameraForwardPitchLiftDeg = 4.0f;
 
-	UPROPERTY(EditAnywhere, Category = "SimCopter|Camera", meta = (ClampMin = "100.0"))
-	float OrbitCameraMaxDistance = 2200.0f;
+	// How far the Cockpit gimbal turns from the nose, in degrees to each side.
+	UPROPERTY(EditAnywhere, Category = "SimCopter|Camera", meta = (ClampMin = "0.0", ClampMax = "89.0"))
+	float CockpitGimbalYawLimitDeg = 45.0f;
 
-	UPROPERTY(EditAnywhere, Category = "SimCopter|Camera", meta = (ClampMin = "100.0"))
-	float RescueCameraMaxDistance = 2400.0f;
+	// How far the Cockpit gimbal turns up and down from the nose, in degrees each way.
+	UPROPERTY(EditAnywhere, Category = "SimCopter|Camera", meta = (ClampMin = "0.0", ClampMax = "89.0"))
+	float CockpitGimbalPitchLimitDeg = 25.0f;
+
+	// Gap between the front of the fuselage and the Cockpit camera.
+	UPROPERTY(EditAnywhere, Category = "SimCopter|Camera", meta = (ClampMin = "0.0"))
+	float CockpitCameraNoseClearanceCm = 20.0f;
+
+	// Gap between the bottom of the airframe and the Top down camera.
+	UPROPERTY(EditAnywhere, Category = "SimCopter|Camera", meta = (ClampMin = "0.0"))
+	float TopDownCameraBellyClearanceCm = 15.0f;
+
+	// Ahead of the belly point, so the bucket's cable does not run through the lens.
+	UPROPERTY(EditAnywhere, Category = "SimCopter|Camera")
+	float TopDownCameraForwardCm = 60.0f;
+
+	// The belly rests on the ground after a landing, so the Top down camera stops this far above it.
+	UPROPERTY(EditAnywhere, Category = "SimCopter|Camera", meta = (ClampMin = "0.0"))
+	float TopDownCameraMinGroundHeightCm = 40.0f;
 
 	UPROPERTY(EditAnywhere, Category = "SimCopter|Camera")
 	float ChaseCameraTargetHeightCm = -130.0f;
 
 	UPROPERTY(EditAnywhere, Category = "SimCopter|Camera")
 	float ChaseCameraSpeedTargetLiftCm = 20.0f;
-
-	UPROPERTY(EditAnywhere, Category = "SimCopter|Camera")
-	float RescueCameraPitch = -62.0f;
 
 	UPROPERTY(EditAnywhere, Category = "SimCopter|Camera", meta = (ClampMin = "1.0"))
 	float CameraYawSpeedDegPerSec = 135.0f;
@@ -1369,8 +1395,9 @@ protected:
 	// Cockpit view only. How much of the airframe's pitch/roll the eye adopts: 1 rides the
 	// model rigidly, lower keeps the horizon steadier than the aircraft actually is. Together
 	// with the lerp speed below this is the whole of the "artificial stabilization" - it is a
-	// camera filter, and the flight model, ModelPivot and every tool's aiming frame go on
-	// using the true attitude, so handling and aim never change with it.
+	// camera filter, and the flight model, ModelPivot and the tools' aiming frame go on
+	// using the true attitude, so handling and aim never change with it. The water
+	// cannon is the exception: in Cockpit it is aimed with this camera.
 	UPROPERTY(EditAnywhere, Category = "SimCopter|Camera", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float CockpitAttitudeFollowStrength = 0.75f;
 
@@ -1403,11 +1430,6 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "SimCopter|Camera", meta = (ClampMin = "0.0"))
 	float CameraPanMaxOffsetCm = 900.0f;
 
-	// R3 + right-stick Y reaches either end of the current view's zoom range in roughly this
-	// many seconds at full deflection.
-	UPROPERTY(EditAnywhere, Category = "SimCopter|Controller", meta = (ClampMin = "0.05"))
-	float ControllerCameraZoomAlphaPerSecond = 0.65f;
-
 	// View 1 only: at the player's closest zoom, a fully paid-out bucket/harness would fall below
 	// the frame. This is layered on top of (never written into) CameraZoomAlpha so pulling in even
 	// one node returns to exactly the zoom the player chose.
@@ -1416,11 +1438,6 @@ protected:
 
 	UPROPERTY(EditAnywhere, Category = "SimCopter|Camera", meta = (ClampMin = "0.1"))
 	float RopeAutoZoomLerpSpeed = 3.0f;
-
-	// R3 + RB/RT moves the helicopter up/down in the frame through the same per-view offset as
-	// middle-mouse drag.
-	UPROPERTY(EditAnywhere, Category = "SimCopter|Controller", meta = (ClampMin = "1.0"))
-	float ControllerCameraPanCmPerSecond = 520.0f;
 
 	// Boarding and exiting transfer control immediately, but blend between the two pawn cameras.
 	UPROPERTY(EditAnywhere, Category = "SimCopter|Camera", meta = (ClampMin = "0.0"))
@@ -1593,6 +1610,7 @@ protected:
 private:
 	friend class FSimCopterPoliceRoofBoardingTest;
 	friend class FSimCopterControllerContextsTest;
+	friend class FSimCopterCameraViewsTest;
 	// The decompiled original flight simulation; the pawn feeds it inputs and
 	// city geometry and mirrors its position/attitude onto the actor.
 	FSimCopterFlightModel FlightModel;
@@ -1621,6 +1639,8 @@ private:
 	FVector SmoothedCameraTranslationWorld = FVector::ZeroVector;
 	FRotator SmoothedCameraViewWorldRotation = FRotator::ZeroRotator;
 	bool bCameraViewSmoothingInitialized = false;
+	// One slot per ESimCopterCameraMode value. The save format writes the pan array whole, so the
+	// retired Orbit slot stays.
 	static constexpr int32 CameraModeCount = 4;
 	TStaticArray<FSimCopterCameraViewDebugOffset, CameraModeCount> CameraViewDebugOffsets;
 
@@ -1646,13 +1666,16 @@ private:
 	// joystick path while keyboard WASD retains the original ramping-key behavior.
 	float ControllerLeftXInput = 0.0f;
 	float ControllerLeftYInput = 0.0f;
+	// Whether the left stick currently selects in a wheel instead of flying, and the direction it
+	// already held when that last changed (zero once released; see IsStickStillHeld).
+	bool bControllerLeftStickSelects = false;
+	FVector2D ControllerLeftStickHeldAtRoleChange = FVector2D::ZeroVector;
 	float ControllerRightXInput = 0.0f;
 	float ControllerRightYInput = 0.0f;
 	float ControllerRightTriggerInput = 0.0f;
-	bool bControllerCameraAdjustHeld = false;
 	float ControllerLeftTriggerInput = 0.0f;
-	bool bControllerClimbHeld = false;
-	bool bControllerDescendHeld = false;
+	bool bControllerSlideLeftHeld = false;
+	bool bControllerSlideRightHeld = false;
 	bool bControllerDPadUpHeld = false;
 	bool bControllerDPadDownHeld = false;
 	bool bControllerDPadLeftHeld = false;
@@ -1735,6 +1758,10 @@ private:
 	FVector PreviousRopeAnchorWorld = FVector::ZeroVector;
 	FVector PreviousBucketWorld = FVector::ZeroVector;
 	FVector PreviousRopeEndDirection = -FVector::UpVector;
+	// Paces filling, dumping and the cannon; see SimCopterWaterGameplay::FWaterTankClock.
+	SimCopterWaterGameplay::FWaterTankClock WaterTankClock;
+	// A bucket strike lands on one flight substep; held here until the next frame of water.
+	bool bPendingCollisionSpill = false;
 	bool bEngineStartHeld = false;
 	bool bEngineShutdownHeld = false;
 	float EngineStartHoldElapsed = 0.0f;
@@ -1833,21 +1860,23 @@ private:
 	void Interact();
 	void ToggleGamePause();
 
-	// Controller context actions. LB/LT own the right stick while their wheel is open; R3 owns
-	// right-stick Y and RB/RT; passenger mode owns X/A/B and D-pad left/right.
-	void ControllerDispatchWheelPressed();
-	void ControllerDispatchWheelReleased();
+	// Controller context actions. A opens the menu on its dispatch wheel; D-pad left/right moves
+	// between its pages: passengers, dispatch, tools. A selects, B closes the menu, and an open wheel
+	// owns the left stick. LB/RB slide in every context.
+	void OpenControllerDispatchWheel();
+	void CommitControllerDispatchWheel();
 	void DispatchControllerSelection();
-	void ControllerToolWheelPressed();
-	void ControllerToolWheelReleased();
-	void ControllerCameraAdjustPressed();
-	void ControllerCameraAdjustReleased();
+	void OpenControllerToolWheel();
+	void CommitControllerToolWheel();
+	void OpenControllerPassengers();
 
 	void ControllerPrimaryPressed();
-	void ControllerPrimaryReleased();
-	void ControllerPassengerPressed();
+	void ControllerSlideLeftPressed();
+	void ControllerSlideLeftReleased();
+	void ControllerSlideRightPressed();
+	void ControllerSlideRightReleased();
+	void ControllerUsePressed();
 	void ControllerCancelPressed();
-	void ControllerCancelReleased();
 	void ControllerEnterExitPressed();
 	void ControllerBackPressed();
 	void ControllerDPadUpPressed();
@@ -1858,7 +1887,10 @@ private:
 	void ControllerDPadLeftReleased();
 	void ControllerDPadRightPressed();
 	void ControllerDPadRightReleased();
-	void UpdateControllerInput(float DeltaSeconds);
+	void UpdateControllerInput();
+	bool IsControllerWheelOpen() const;
+	void UpdateControllerLeftStickRole();
+	FVector2D GetControllerLeftStick(bool bForWheel) const;
 	void UpdateControllerRadialSelection();
 	void UpdateControllerToolManipulation();
 	void RebuildControllerToolWheel();
@@ -1983,7 +2015,8 @@ private:
 	void UpdateRopeVisuals(float DeltaSeconds = 0.0f);
 	TArray<FVector> SmoothedRopeOffsets;
 	FVector GetRopeAnchorWorldLocation() const;
-	void EmitBucketWaterFrame(bool bCollisionSpill);
+	void StepWaterTankFrame(const FVector& BucketWorld, const FVector& EndDirection);
+	void EmitBucketWaterFrame();
 	void EmitWaterCannonFrame();
 	// The Apache's gun is held, not pressed: one tracer per frame while the button is down.
 	void EmitApacheMachineGunFrame();
@@ -2059,7 +2092,16 @@ private:
 	void UpdateVisuals(float DeltaSeconds);
 	void AdvanceCockpitStabilizedAttitude(float DeltaSeconds);
 	void UpdateCamera(float DeltaSeconds);
-	void UpdateCockpitCannonViewModel(const FRotator& MountWorldRotation);
+	// Whether the player is looking through this pawn's camera, which they are not on foot or in the
+	// replay's free camera.
+	bool IsPlayerViewTarget() const;
+	// Which parts of the airframe the current view draws.
+	void UpdateAirframeVisibilityForView();
+	// Lifts the Top down eye clear of whatever is directly beneath it.
+	FVector KeepTopDownEyeAboveGround(const FVector& EyeWorld) const;
+	// How far ahead of ModelPivot the Cockpit camera is mounted.
+	float GetCockpitCameraForwardCm() const;
+	void UpdateCockpitCannonViewModel();
 	void UpdateCameraAnchorFromVisibleBody();
 	void LoadCameraViewDebugOffsets();
 	void SaveCameraViewDebugOffset(ESimCopterCameraMode Mode) const;
@@ -2089,6 +2131,10 @@ private:
 	void StopAimSpotlightYaw() { AimSpotlightYaw(0.0f); }
 	// Direction of the aim vector in world space, built the way FUN_00489730 does.
 	FVector GetSpotlightAimDirection() const;
+	// While this is true the light points at whatever the camera is looking at, and the pilot's own
+	// aim is left untouched to come back to. Anything else that needs the light to follow the camera
+	// for a while belongs in this condition.
+	bool ShouldSpotlightFollowCamera() const { return CameraMode == ESimCopterCameraMode::TopDown; }
 	float ResolveCameraGroundLift(
 		const FVector& BoomOrigin,
 		float ArmLength,
@@ -2208,6 +2254,12 @@ private:
 	// Shared launch point for the forward-firing tools. True when it came off the cannon barrel
 	// or the fuselage nose, false when it fell back to the original's pivot-relative point.
 	bool ResolveToolMuzzle(FVector& OutWorld, FVector& OutDirection) const;
+
+	// REMAKE-ONLY. In Cockpit the water cannon turns with the camera; the other tools stay fixed to
+	// the airframe.
+	bool ShouldWaterCannonFollowCamera() const { return CameraMode == ESimCopterCameraMode::Cockpit; }
+	// Where the water jet starts and points in the current view.
+	void ResolveWaterCannonMuzzle(FVector& OutWorld, FVector& OutDirection) const;
 
 	// The fuselage nose in ModelPivot's frame, taken off the built body mesh.
 	FVector NoseMuzzleLocalCm = FVector::ZeroVector;

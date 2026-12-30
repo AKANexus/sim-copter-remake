@@ -17,6 +17,10 @@ CARROBBR is created. `FUN_004a6e60` maintains that designation outside the missi
 police nearby, then `0x26` “Speeder Caught!” when police reach it, both with event id `-1`.
 See [the complete alignment note](simcopter-crime-rooftop-rescue.md).
 
+**In this fork the Speeder is always the sports car** (`FSimCopterSportsCar`), a model the original
+does not have. `TryDesignateSpeeder` skips every other model, and `TrySpawnAgent` makes the next car a
+sports car whenever none is waiting its turn. The burglar still drives CARROBBR.
+
 Criminal cars and police pursuit, decoded and ported 2026-07-26. Notes in repo
 `Docs/scratchpad/ghidra/criminal_car_and_pursuit_decode_20260725.md`; rules in
 `Public/Ground/SimCopterCriminalCar.h`; tests `SimCopter.Crime.*`.
@@ -25,9 +29,17 @@ Criminal cars and police pursuit, decoded and ported 2026-07-26. Notes in repo
 *illumination accumulator*, not a wanted flag. Interaction mode **1** is the searchlight
 (`FUN_0049f680` case 1 -> `FUN_004a01f0`): +2 per tick to a cap of 10 while the object is inside
 the band radius (48/72/96 units for bands 0/1/2, horizontal distance only), and **zeroed outright
-when the light goes off**. It does two things: `FUN_0049d980` drops a fleeing car from 1.75x
+when the light goes off**. It does two things: `FUN_0049d980` drops an ambient Speeder from 1.75x
 speed to 1.05/1.32/1.52x, and `FUN_004b89a0` lets a police car force it to stop. **An unmarked
 getaway car cannot be stopped by police at all.**
+
+**A CARROBBR has its own speed rule, `FUN_004b89e0`, and it runs the other way.** Flag `0x800` is
+never set on it, so it drives at 1.0x until lit. In state 2 it runs at 2.0x, or 2.0/1.66, 2.0/1.33
+and 2.0/1.15 (1.20x/1.50x/1.74x) while marked from band 0/1/2. Ghidra drops the x87 half of the
+function; the numbers were read from a `SimCopter.exe` linked 1997-04-01, whose addresses differ from
+the exports (`0x4bf680` there, constants at `0x4fce90` and `0x50eff8`). The mark also loses 1 per tick
+in `FUN_0049be50`, so it only lasts while the light stays on the car. The port fades it for the
+burglar; the ambient Speeder still holds it while the light is on anywhere.
 
 Traps:
 - `FUN_004b89a0` (criminal car vtable[1]) is **not in the Ghidra export set** - it is folded into
@@ -41,6 +53,21 @@ Traps:
   the police car.
 - The proximity gate on the on-scene path is `FUN_0049b000 < 3` (octile *tile steps*), not the
   `0x600000` world distance - that one belongs to the chase path.
+- **The chase's own stop order is a different, shorter reach.** A rolling F5 car goes through
+  `FUN_0049dad0`: one ring around *the police car*, and only when the target is `0x11e` and the
+  caller `0x11d`. The `0x600000` arm is gated on flag `0x800`, i.e. the ambient Speeder. The port
+  measured from `DestinationTile`, which is the target's tile by then, so any lit getaway car was
+  stopped from across the map and the burglar was back in it before the police arrived.
+- **The police car halts beside a halted target**, fewer than two steps away, not on its tile; and
+  `FUN_004be6b0` case 3 runs a chasing car at `0x1cccc` (1.8x), or it could never get that close.
+  Set that factor outright each frame (`SetChaseSpeedMultiplier`), never multiply it into
+  `TrafficSpeedScale`: dispatched cars are not in `VehicleAgents`, so no pass resets theirs, and
+  1.8 per frame overflowed to infinity in 2.5 s.
+- **Officer state 0xe is for flag `0x800` only.** CARROBBR never carries it, so a burglar always
+  gets state 8, the foot chase. The remake's `IsFleeing()` is not that flag: it is also true for a
+  driving CARROBBR.
+- **The officer must not get out before the burglar does.** BHAV 1401 rec[10] looks for a criminal
+  on foot about five ticks after spawning and gives up at once when there is none.
 - **The stop has two placement outcomes and they are easy to swap.** `FUN_004b8b60` posts
   `EVT_SetCategory` value 4 (`CAT_ExpireSilently`) *only when* `FUN_0049bd00(0xf, 0xd)` returns 0
   - nobody could be placed, so the record is retired with **no payout**. On success it posts

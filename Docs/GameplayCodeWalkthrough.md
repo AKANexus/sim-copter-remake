@@ -84,8 +84,8 @@ Files:
 `ESimCopterCameraMode` defines the three camera modes:
 
 - `Chase`: normal follow camera.
-- `Orbit`: manually orbitable camera.
-- `Rescue`: down-looking rescue/bucket camera.
+- `TopDown`: gimballed camera under the belly, for aiming the bucket and the harness.
+- `Cockpit`: gimballed camera ahead of the nose, for aiming the forward-firing tools.
 
 `FSimCopterHelicopterTypeTuning` stores per-helicopter values parsed from the matching section in `tweak/heli.twk`. Some values are direct raw values, and some are converted into Unreal-friendly units.
 
@@ -409,7 +409,7 @@ The constructor sets defaults:
 
 - Default city path points at `cape wells.sc2`.
 - Default original root is `../Reference/SimCopterOriginalGame`.
-- Vehicle mesh candidates are `AUTO`, `AUTO2`, `AUTO3`, `AUTO4`, `AUTO5`, `AUTO6`, `CARPOLIC`, and `CARAMBUL`.
+- Ordinary traffic draws `AUTO` through `AUTO6` with the original's odds and a random body colour (`FSimCopterOrdinaryCar`). `CARPOLIC`, `CARAMBUL` and `CARFIRET` appear only when dispatched.
 - Pedestrian mesh names currently default to `PEOPLE1`.
 
 `BeginPlay` initializes the random stream and optionally calls `RebuildSpawnData`.

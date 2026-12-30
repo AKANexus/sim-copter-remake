@@ -23,6 +23,15 @@ bool IsIntersectionTileId(int32 XbldId)
 	return XbldId >= 0x27 && XbldId <= 0x2b;
 }
 
+bool CanReplanFromNodeAhead(
+	const int32 CurrentNode,
+	const int32 NodeAhead,
+	const TArray<int32>& CurrentNeighbors)
+{
+	return NodeAhead != INDEX_NONE &&
+		(NodeAhead == CurrentNode || CurrentNeighbors.Contains(NodeAhead));
+}
+
 // SCHOOK: TileCost 0x004bc250 (also FUN_004bf2c0 heuristic, FUN_0049b060)
 int32 TileCost(const FIntPoint& A, const FIntPoint& B)
 {
@@ -296,6 +305,28 @@ bool PopCheapestCandidate(TArray<FCandidate>& Candidates, FCandidate& OutCandida
 	OutCandidate = Candidates[Best];
 	Candidates.RemoveAt(Best);
 	return true;
+}
+
+// The clip names FUN_004bcc80 gives each manager. Ghidra shows the first two police names only as
+// DAT_00506410 and DAT_00506404; the bytes there are dis094.wav and dis100.wav, in that order.
+const TCHAR* GetDispatchReplyClip(EService Service, EDispatchReply Reply)
+{
+	static const TCHAR* const PoliceClips[] = { TEXT("dis094"), TEXT("dis100"), TEXT("dis103"), TEXT("dis097") };
+	static const TCHAR* const FireClips[] = { TEXT("dis095"), TEXT("dis101"), TEXT("dis104"), TEXT("dis098") };
+	static const TCHAR* const AmbulanceClips[] = { TEXT("dis096"), TEXT("dis102"), TEXT("dis105"), TEXT("dis099") };
+
+	const int32 Index = static_cast<int32>(Reply);
+	switch (Service)
+	{
+	case EService::Police:
+		return PoliceClips[Index];
+	case EService::FireTruck:
+		return FireClips[Index];
+	case EService::Ambulance:
+		return AmbulanceClips[Index];
+	default:
+		return nullptr;
+	}
 }
 
 // SCHOOK: Dispatch 0x004bc680

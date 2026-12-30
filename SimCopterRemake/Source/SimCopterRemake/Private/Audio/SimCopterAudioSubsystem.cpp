@@ -214,15 +214,24 @@ void USimCopterAudioSubsystem::Tick(float DeltaSeconds)
 		}
 	}
 
-	if (CurrentDispatchVoiceId == INDEX_NONE && DispatchVoiceQueue.Num() > 0)
+	if (CurrentDispatchVoiceId == INDEX_NONE && !CurrentDispatchVoiceFile.IsValid() && DispatchVoiceQueue.Num() > 0)
 	{
-		int32 NextId = DispatchVoiceQueue[0];
+		const FDispatchVoice Next = DispatchVoiceQueue[0];
+		const int32 NextId = Next.SoundId;
 		DispatchVoiceQueue.RemoveAt(0);
-		if (Play2D(NextId))
+		if (!Next.WavName.IsEmpty())
+		{
+			if (PlayFile2D(Next.WavName, Next.Dir, 1.0f, /*bAllowOverlap=*/true))
+			{
+				CurrentDispatchVoiceFile = LooseComponents.Last().Get();
+			}
+		}
+		else if (Play2D(NextId))
 		{
 			CurrentDispatchVoiceId = NextId;
 			const FSlot& Slot = Slots[NextId];
 			CurrentDispatchVoiceEndTime = Now + static_cast<double>(Slot.Clip.Duration);
+			ShowSubtitle(Slot.LoadedWav, Slot.Clip.Duration);
 		}
 	}
 }
@@ -233,7 +242,22 @@ void USimCopterAudioSubsystem::QueueRadioVoice(int32 SoundId)
 	{
 		return;
 	}
-	DispatchVoiceQueue.Add(SoundId);
+	FDispatchVoice Voice;
+	Voice.SoundId = SoundId;
+	DispatchVoiceQueue.Add(Voice);
+}
+
+void USimCopterAudioSubsystem::QueueRadioVoiceFile(const FString& WavName, SimCopterSound::ESoundDir Dir)
+{
+	const int32 Speaking = (CurrentDispatchVoiceId != INDEX_NONE || CurrentDispatchVoiceFile.IsValid()) ? 1 : 0;
+	if (WavName.IsEmpty() || !bSoundsAvailable || Speaking + DispatchVoiceQueue.Num() >= MaxQueuedRadioVoices)
+	{
+		return;
+	}
+	FDispatchVoice Voice;
+	Voice.WavName = WavName;
+	Voice.Dir = Dir;
+	DispatchVoiceQueue.Add(Voice);
 }
 
 void USimCopterAudioSubsystem::ClearRadioVoiceQueue()
@@ -244,12 +268,32 @@ void USimCopterAudioSubsystem::ClearRadioVoiceQueue()
 		CurrentDispatchVoiceId = INDEX_NONE;
 		CurrentDispatchVoiceEndTime = 0.0;
 	}
+	if (UAudioComponent* VoiceFile = CurrentDispatchVoiceFile.Get())
+	{
+		VoiceFile->Stop();
+	}
+	CurrentDispatchVoiceFile.Reset();
 	DispatchVoiceQueue.Reset();
+	SubtitleTrack.Clear(ESimCopterSubtitleSpeaker::Dispatch);
+}
+
+void USimCopterAudioSubsystem::ShowSubtitle(const FString& WavName, const double DurationSeconds)
+{
+	if (const FString* Text = FSimCopterSubtitleTable::Get().Find(WavName))
+	{
+		SubtitleTrack.Show(
+			FSimCopterSubtitleTable::GetSpeaker(WavName), *Text, DurationSeconds, FPlatformTime::Seconds());
+	}
+}
+
+FText USimCopterAudioSubsystem::GetSubtitleText() const
+{
+	return SubtitleTrack.GetText(FPlatformTime::Seconds());
 }
 
 bool USimCopterAudioSubsystem::IsRadioVoicePlayingOrQueued() const
 {
-	return CurrentDispatchVoiceId != INDEX_NONE || DispatchVoiceQueue.Num() > 0;
+	return CurrentDispatchVoiceId != INDEX_NONE || CurrentDispatchVoiceFile.IsValid() || DispatchVoiceQueue.Num() > 0;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1061,7 +1105,19 @@ bool USimCopterAudioSubsystem::PlayVoiceEvent(
 	if ((Flags & SimCopterSoundFlags::Loop) == 0)
 	{
 		const FSimCopterPcmClip* Clip = LoadClip(Event->Clips[Pick], SimCopterSound::ESoundDir::Root);
-		return Clip != nullptr && PlayIndependentVoice(*Clip, WorldLocation, PitchDeltaHz, bNonPositional, VoiceEvent);
+		// PlayIndependentVoice also succeeds when this event is already being spoken, without starting
+		// anything; only a clip that really started has a line to show.
+		const int32 PreviousOneShots = OneShots.Num();
+		if (Clip == nullptr ||
+			!PlayIndependentVoice(*Clip, WorldLocation, PitchDeltaHz, bNonPositional, VoiceEvent))
+		{
+			return false;
+		}
+		if (OneShots.Num() > PreviousOneShots)
+		{
+			ShowSubtitle(Event->Clips[Pick], OneShots.Last().EndTime - FPlatformTime::Seconds());
+		}
+		return true;
 	}
 	if (!SimCopterSound::IsVoiceBankSlot(Slot))
 	{
@@ -1225,6 +1281,7 @@ bool USimCopterAudioSubsystem::PlayFile2D(const FString& WavName, SimCopterSound
 	LooseComponents.Add(Component);
 	LooseEndTimes.Add(Component, FPlatformTime::Seconds() + Clip->Duration);
 	LooseFiles.Add(FileKey, Component);
+	ShowSubtitle(WavName, Clip->Duration);
 	return true;
 }
 
@@ -1273,6 +1330,7 @@ void USimCopterAudioSubsystem::SilenceForReplayReview()
 	StopMusic();
 	StopRadio();
 	ClearRadioVoiceQueue();
+	SubtitleTrack.Clear();
 }
 
 void USimCopterAudioSubsystem::StopStandaloneSounds()

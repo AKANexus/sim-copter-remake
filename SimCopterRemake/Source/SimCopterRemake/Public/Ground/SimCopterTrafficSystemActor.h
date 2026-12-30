@@ -121,13 +121,15 @@ enum class ESimCopterDispatchVehicleState : uint8
 	Idle
 };
 
-// FUN_004b9e40 cases 2 and 3 both run the service's on-scene action when the vehicle reaches
-// its destination. State 3 keeps re-reading the spotlight only while it is still driving there;
-// it is not a crewless parking mode.
-constexpr bool DoesDispatchArrivalEnterOnScene(ESimCopterDispatchVehicleState State)
+// FUN_004b9e40 cases 2 and 3. A fixed response runs its on-scene action when it reaches its
+// destination. State 3 follows the spotlight and only halts for a car that is itself halting
+// (veh[4] & 0x30), so reaching the light is not an arrival.
+constexpr bool DoesDispatchArrivalEnterOnScene(
+	const ESimCopterDispatchVehicleState State,
+	const bool bChaseTargetHalting)
 {
 	return State == ESimCopterDispatchVehicleState::Responding ||
-		State == ESimCopterDispatchVehicleState::Chasing;
+		(State == ESimCopterDispatchVehicleState::Chasing && bChaseTargetHalting);
 }
 
 // One emergency vehicle. Field comments name the original offsets they stand in for.
@@ -164,6 +166,12 @@ struct FSimCopterDispatchVehicle
 	// no reason to sit out the rest of its stay.
 	TWeakObjectPtr<ASimCopterGroundAgent> DeployedOfficer;
 	bool bOfficerDeployed = false;
+	// The getaway car is in reach but the burglar is still in it, so the officer stays put. Set
+	// afresh by every police on-scene attempt; not saved.
+	bool bOfficerWaitingForBurglar = false;
+	// The ambient Speeder is in reach but still braking, so the officer stays put. Set afresh by
+	// every police on-scene attempt; not saved.
+	bool bOfficerWaitingForSpeeder = false;
 	// FUN_004b8f60 -> FUN_004bd980(0x0c, 5): the state-5 Medik this ambulance put
 	// on the ground. Its person+0x170 points back to Agent, so BHAV 269 can return
 	// to this exact ambulance and opcode 61 can release it.
@@ -174,6 +182,14 @@ struct FSimCopterDispatchVehicle
 	TWeakObjectPtr<USimCopterDispatchMarkerComponent> Marker;
 	FIntPoint MarkerTile = FIntPoint(INDEX_NONE, INDEX_NONE);
 };
+
+// Only a vehicle driving to a call sounds its siren: the three service updates (FUN_004b9e40,
+// FUN_004b8f60, 0x4b94b0) report to the siren mixer in state 4, plus the police chase in state 3.
+constexpr bool DoesDispatchStateSoundSiren(const ESimCopterDispatchVehicleState State)
+{
+	return State == ESimCopterDispatchVehicleState::Responding ||
+		State == ESimCopterDispatchVehicleState::Chasing;
+}
 
 // One burning car reported to the fire renderer: a stable key + its world location.
 struct FSimCopterBurningVehicle
@@ -358,6 +374,10 @@ public:
 	// criminal-car pool. Backs behaviour opcode 15's object classes 10-13.
 	ASimCopterGroundAgent* FindNearestServiceVehicleAgent(const FVector& FromWorldLocation, int32 Service) const;
 
+	// SCHOOK: SirenDistanceReport 0x004bdc20
+	// Distance to the nearest vehicle of a service whose siren is on. False when there is none.
+	bool TryGetNearestSirenDistance(const FVector& FromWorldLocation, int32 Service, double& OutDistanceCm) const;
+
 	// SCHOOK: TrafficHornSound 0x0049be50 / TrafficAccelSound 0x004b8630
 	// Held cars lean on the horn (a 1-in-16 roll per update against obj[0xdb], the horn the car
 	// was given when it spawned) and bark ACCEL2 on the frame they are released.
@@ -455,9 +475,6 @@ protected:
 
 	UPROPERTY(EditAnywhere, Category = "SimCopter|Population")
 	int32 RandomSeed = 1996;
-
-	UPROPERTY(EditAnywhere, Category = "SimCopter|Population")
-	TArray<FString> VehicleMeshNames;
 
 	UPROPERTY(EditAnywhere, Category = "SimCopter|Population")
 	TArray<FString> PedestrianMeshNames;
@@ -817,7 +834,9 @@ private:
 	bool BeginTunnelTransit(ASimCopterGroundAgent& Agent, int32 EntryNode, int32 ApproachNode);
 	void UpdateTunnelTransits(float DeltaSeconds);
 	friend class FSimCopterParamedicCabinHandoffTest;
+	friend class FSimCopterSpeederTicketTest;
 	friend class FSimCopterPoliceRoofBoardingTest;
+	friend class FSimCopterPoliceChaseSpeedTest;
 	TArray<FSimCopterGroundRouteNode> RoadNodes;
 	TArray<FSimCopterGroundRouteNode> PedestrianNodes;
 	TMap<FIntPoint, int32> RoadNodeIndexByTile;
@@ -866,8 +885,9 @@ private:
 	FIntPoint SpotlightChaseTile = FIntPoint(INDEX_NONE, INDEX_NONE);
 
 public:
-	// FUN_0049af00/FUN_0049af70: ensure one eligible ordinary traffic car carries the retail
-	// speeder flag. bForceNew is used only by the debug button to select a fresh car.
+	// FUN_0049af00/FUN_0049af70: ensure one eligible ordinary traffic car, always a sports car in
+	// this fork, carries the retail speeder flag. bForceNew is used only by the debug button
+	// to select a fresh car.
 	bool TryDesignateSpeeder(bool bForceNew = false);
 
 	// Runs one FUN_004bc680 dispatch transaction for a service and commits the result.
@@ -881,6 +901,12 @@ public:
 	// spotlight tile. A vehicle of a different service on the way aborts the scan, as in
 	// the original.
 	bool ClearEmergencyDispatch(SimCopterDispatch::EService Service, const FIntPoint& SpotlightTile);
+
+	// Remake controller action: send the unit closest to the spotlight, or bound for it, back to its
+	// station, whatever its service. Unlike ClearEmergencyDispatch, a unit still on the way counts and
+	// another service never blocks it. Units already returning are skipped, so repeating it reaches
+	// the next one.
+	bool RecallNearestEmergencyDispatch(const FIntPoint& SpotlightTile);
 
 	// Remake dispatch-panel action: immediately despawn every active response/chase unit and
 	// return every claimed station slot. The original Shift+F spotlight-local path above remains
@@ -1252,6 +1278,8 @@ public:
 	FVector SpotlightMarkWorldLocation = FVector::ZeroVector;
 	int32 SpotlightMarkBand = INDEX_NONE;
 	bool bSpotlightMarkActive = false;
+	// Time not yet turned into whole FadeSpotlightMark ticks.
+	float SpotlightMarkFadeSeconds = 0.0f;
 
 	// The live burglar cars. The original's pool is fixed at five (FUN_00479bb0).
 	TArray<TWeakObjectPtr<ASimCopterGroundAgent>> CriminalCars;
@@ -1261,10 +1289,17 @@ public:
 	void UpdateCriminalCars(float DeltaSeconds);
 	void UpdateSpeeders(float DeltaSeconds);
 	void UpdateSpeederDesignation();
+	// The Speeder nearest FromWorld, for the SimCopter.Speeder.Show tag. False when none is in traffic.
+	bool TryGetNearestSpeederState(
+		const FVector& FromWorld, FVector& OutWorldLocation, int32& OutSpotlightMark) const;
+	// Whether a sports car that is not, and was not last, the Speeder is in traffic.
+	bool HasSpareSportsCar() const;
 
 	// FUN_004b9e40 case 0's three-ring sweep. Returns the nearest speeder within
 	// SimCopterCriminalCar::PursuitMaxTileSteps of FromTile, or null.
 	ASimCopterGroundAgent* FindPursuitTarget(const FIntPoint& FromTile) const;
+	// The ambient Speeder pulled over within the same reach of FromTile, or null.
+	ASimCopterGroundAgent* FindStoppedSpeeder(const FIntPoint& FromTile) const;
 
 	// FUN_0049df60's occupancy half: another stopped emergency vehicle already holds the tile.
 	bool CanVehicleStopOnTile(const FIntPoint& Tile) const;
@@ -1284,6 +1319,8 @@ public:
 	// The on-scene action: FUN_004bd980's service call. Returns true when the vehicle
 	// found something to do this attempt.
 	bool RunDispatchOnSceneAction(SimCopterDispatch::EService Service, FSimCopterDispatchVehicle& Vehicle);
+	// Queue the dispatcher's spoken answer (the manager clips FUN_004bc680 and FUN_0049b3f0 play).
+	void QueueDispatchReply(SimCopterDispatch::EService Service, SimCopterDispatch::EDispatchReply Reply) const;
 	// FUN_004bdc70: recall a vehicle to its station.
 	void RecallDispatchVehicle(FSimCopterDispatchVehicle& Vehicle);
 	// FUN_004bc660 + FUN_0049d5a0 + FUN_004a4340: free the station slot and despawn.

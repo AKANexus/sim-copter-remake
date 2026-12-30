@@ -8,11 +8,12 @@
 //
 // Decoded from SimCopter.exe 2026-07-26. The loop the original builds is:
 //
-//   1. A CARROBBR getaway car drives the road network at 1.75x normal traffic speed.
+//   1. A CARROBBR getaway car drives the road network at normal speed until the searchlight finds it.
 //   2. The player holds the searchlight on it. Every tick inside the cone the car's "marked"
-//      counter climbs by 2 to a cap of 10, and while it is above zero the car's speed multiplier
-//      collapses to 1.05x / 1.32x / 1.52x by spotlight band - the tighter the beam, the slower
-//      the car. Letting the beam off resets the counter outright.
+//      counter climbs by 2 to a cap of 10. The car then flees at 1.20x / 1.50x / 1.74x by
+//      spotlight band - the closer the light, the slower the car - and at 2.0x once the light
+//      is off it. Switching the light off resets the counter outright; pointing it elsewhere
+//      lets the counter run down.
 //   3. The player dispatches police. An arrived police car sweeps three rings around itself for
 //      a speeder and orders the nearest one to pull over.
 //   4. The order only sticks if the car has been marked. A marked car halts, an unmarked one
@@ -60,6 +61,17 @@ constexpr int32 SpotlightMarkMax = 10;
 // FUN_0049b000(policeTile, targetTile) reports fewer than 3 steps.
 constexpr int32 PursuitScanRings = 3;
 constexpr int32 PursuitMaxTileSteps = 3;
+
+// FUN_004b9e40 case 2, the F5 chase. A rolling police car reaches the getaway car through
+// FUN_0049dad0, whose FUN_004beda0(1) spiral is the eight tiles around the police car itself. An
+// ambient Speeder is excluded there and is ordered from 0x600000 (96.0 units) instead.
+constexpr int32 ChaseStopOrderRings = 1;
+constexpr float ChaseSpeederStopOrderUnits = 96.0f;
+// ...and the police car halts itself once its target is halting fewer than two steps away.
+constexpr int32 ChaseHaltTileSteps = 2;
+// FUN_004be6b0 case 3: a chasing car runs at 0x1cccc times its own road speed, which is what lets
+// it close on a lit getaway car (1.74x at most).
+constexpr float ChaseSpeedMultiplier = 1.8f;
 
 // FUN_004a6e60 only calls FUN_0049af70 once every 64 simulation ticks after the first
 // successful designation. FUN_0049be50 repeats event 0x21 at 0xa0000 (10.0 s) while a stopped
@@ -138,6 +150,12 @@ SIMCOPTERREMAKE_API bool IsPursuitTarget(int32 MessageId, bool bFleeing);
 // tick with the spotlight off (DAT_00503aa0 == 3) resets it to zero rather than decaying it.
 SIMCOPTERREMAKE_API int32 AccumulateSpotlightMark(int32 Current, bool bLit, bool bSpotlightActive);
 
+// FUN_0049be50 takes one off the counter on every tick the car moves, so with the light still on but
+// pointed elsewhere the mark is gone in at most ten ticks. The remake runs those ticks at the 20 per
+// second its other per-frame rules are converted at, so the fade does not depend on the frame rate.
+constexpr float SpotlightMarkFadeTickSeconds = 0.05f;
+SIMCOPTERREMAKE_API int32 FadeSpotlightMark(int32 Current, int32 Ticks);
+
 // FUN_004a01f0's range test: the horizontal distance from the car to the beam's ground point,
 // against the band's own radius. Band is SimCopterSpotlight's 0..2; anything else is out of range.
 SIMCOPTERREMAKE_API float GetSpotlightMarkRadiusOriginalUnits(int32 Band);
@@ -145,7 +163,12 @@ SIMCOPTERREMAKE_API float GetSpotlightMarkRadiusOriginalUnits(int32 Band);
 // FUN_0049d980. A fleeing car runs at 1.75x normal, and every tick it is marked that drops to
 // the band's own multiplier - the tightest beam slows it most. Cars that are not fleeing are
 // unaffected and return 1.
+// The flag it tests is 0x800, so this is the ambient Speeder's rule; a CARROBBR never carries it.
 SIMCOPTERREMAKE_API float GetFleeingSpeedMultiplier(bool bFleeing, int32 SpotlightMark, int32 Band);
+
+// FUN_004b89e0, the CARROBBR's own rule. It drives at ordinary road speed until the searchlight
+// finds it. In state 2 it runs at 2.0x, or 1.20x/1.50x/1.74x while lit from band 0/1/2.
+SIMCOPTERREMAKE_API float GetBurglarSpeedMultiplier(EState State, int32 SpotlightMark, int32 Band);
 
 // FUN_004b89a0, the pull-over. States 3 and 4 ignore the order outright. A police caller carries
 // it when the car has been marked, whatever state it is in. Otherwise only a cruising-paused or
@@ -156,8 +179,17 @@ SIMCOPTERREMAKE_API bool AcceptsStopOrder(
 	int32 CallerMessageId,
 	bool bAlreadyStopping);
 
-// FUN_004b9e40: the officer's state is 0xe when the car it just stopped was fleeing, 8 otherwise.
-SIMCOPTERREMAKE_API int32 GetOfficerPersonState(bool bHasTarget, bool bTargetFleeing);
+// FUN_004b9e40: the officer's state is 0xe when the target carries flag 0x800, 8 otherwise. Only
+// FUN_0049af00/FUN_0049af70 raise 0x800, and only on ordinary cars, so it means "ambient Speeder".
+// CARROBBR never has it: a burglar always gets the officer who gives chase on foot.
+SIMCOPTERREMAKE_API int32 GetOfficerPersonState(bool bHasTarget, bool bTargetIsSpeeder);
+
+// FUN_0049dad0's reach: is the target on one of the eight tiles around the police car, or its own?
+SIMCOPTERREMAKE_API bool IsWithinChaseStopOrderRange(const FIntPoint& PoliceTile, const FIntPoint& TargetTile);
+
+// Is the burglar in the getaway car right now? True while it drives, pulls over and opens its door,
+// and again once its driver has come back.
+SIMCOPTERREMAKE_API bool IsBurglarAboard(EState State, EDoorPhase DoorPhase, bool bDriverReturned);
 
 // FUN_0049b000's octile step count, which the pursuit compares against PursuitMaxTileSteps.
 SIMCOPTERREMAKE_API int32 GetTileStepDistance(const FIntPoint& A, const FIntPoint& B);

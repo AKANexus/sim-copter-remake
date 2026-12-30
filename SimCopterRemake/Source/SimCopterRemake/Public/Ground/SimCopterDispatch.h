@@ -245,6 +245,19 @@ enum class EDispatchResult : int32
 	InvalidTarget = -1
 };
 
+// The dispatcher's spoken answer: the four clips FUN_004bcc80 loads into each service manager,
+// in manager order.
+enum class EDispatchReply : uint8
+{
+	NoUnitAvailable, // manager[0x04]
+	Dispatched,      // manager[0x08]
+	CannotReach,     // manager[0x0c]
+	Cleared          // manager[0x10]
+};
+
+// WAV name under sound\english, without the extension; null for an invalid service.
+SIMCOPTERREMAKE_API const TCHAR* GetDispatchReplyClip(EService Service, EDispatchReply Reply);
+
 // What the caller must supply for the routing half of the transaction.
 class SIMCOPTERREMAKE_API ISimCopterDispatchWorld
 {
@@ -259,6 +272,13 @@ public:
 	// answers from its own road-tile graph.
 	virtual bool CanRouteBetween(const FIntPoint& FromRoadTile, const FIntPoint& ToRoadTile) const = 0;
 };
+
+// FUN_004be5e0 re-plans a moving vehicle from the node it is driving to. That only holds while the
+// node is the one the vehicle stands on or the next one along; a car bumped elsewhere must not.
+SIMCOPTERREMAKE_API bool CanReplanFromNodeAhead(
+	int32 CurrentNode,
+	int32 NodeAhead,
+	const TArray<int32>& CurrentNeighbors);
 
 struct SIMCOPTERREMAKE_API FDispatchOutcome
 {

@@ -33,6 +33,7 @@
 #include "Styling/CoreStyle.h"
 #include "Widgets/Layout/SBorder.h"
 #include "Widgets/Layout/SBox.h"
+#include "Widgets/SBoxPanel.h"
 #include "Widgets/SOverlay.h"
 #include "Widgets/SViewport.h"
 #include "Widgets/Text/STextBlock.h"
@@ -242,6 +243,8 @@ void ASimCopterPlayerController::BeginPlay()
 		Settings->ApplyAll(this);
 	}
 
+	EnsureSubtitleWidget();
+
 	// Bound for the whole session rather than only while the panel is up, because a take outlives
 	// the panel: Tab lowers the panel and the recording carries on, and the REC indicator has to
 	// appear and disappear with the take rather than with the panel.
@@ -291,6 +294,7 @@ void ASimCopterPlayerController::EndPlay(const EEndPlayReason::Type EndPlayReaso
 	// has to happen while the reference-counted pause still has a controller to answer to.
 	CloseReplayPanel();
 	RemoveRecordingIndicator();
+	RemoveSubtitleWidget();
 	CloseScreen();
 	Super::EndPlay(EndPlayReason);
 }
@@ -672,6 +676,92 @@ void ASimCopterPlayerController::RemoveRecordingIndicator()
 		GEngine->GameViewport->RemoveViewportWidgetContent(RecordingIndicatorWidget.ToSharedRef());
 	}
 	RecordingIndicatorWidget.Reset();
+}
+
+FText ASimCopterPlayerController::GetSubtitleText() const
+{
+	const USimCopterSettings* Settings = USimCopterSettings::Get(this);
+	const USimCopterReplaySubsystem* Replay = ResolveReplay();
+	const USimCopterAudioSubsystem* Audio = USimCopterAudioSubsystem::Get(this);
+	if (Audio == nullptr
+		|| (Settings != nullptr && !Settings->AreSubtitlesEnabled())
+		|| (Replay != nullptr && Replay->IsHudHidden()))
+	{
+		return FText::GetEmpty();
+	}
+	return Audio->GetSubtitleText();
+}
+
+void ASimCopterPlayerController::EnsureSubtitleWidget()
+{
+	if (SubtitleWidget.IsValid() || !IsLocalController() || GEngine == nullptr || GEngine->GameViewport == nullptr)
+	{
+		return;
+	}
+
+	TWeakObjectPtr<ASimCopterPlayerController> WeakThis(this);
+	const auto GetText = [WeakThis]()
+	{
+		const ASimCopterPlayerController* Controller = WeakThis.Get();
+		return Controller != nullptr ? Controller->GetSubtitleText() : FText::GetEmpty();
+	};
+
+	TSharedRef<SWidget> Widget =
+		SNew(SVerticalBox)
+		// Viewport content covers the whole screen; text must not eat the player's clicks.
+		.Visibility(EVisibility::HitTestInvisible)
+		// The lower quarter is left to the map and the dashboard, which grow with the HUD scale.
+		+ SVerticalBox::Slot()
+		.FillHeight(0.75f)
+		.HAlign(HAlign_Center)
+		.VAlign(VAlign_Bottom)
+		[
+			SNew(SBorder)
+			.Visibility_Lambda([GetText]()
+			{
+				return GetText().IsEmpty() ? EVisibility::Collapsed : EVisibility::HitTestInvisible;
+			})
+			.BorderImage(FCoreStyle::Get().GetBrush(TEXT("WhiteBrush")))
+			.BorderBackgroundColor(FLinearColor(0.0f, 0.0f, 0.0f, 0.62f))
+			.Padding(FMargin(14.0f, 7.0f))
+			[
+				SNew(STextBlock)
+				.Text_Lambda(GetText)
+				.Justification(ETextJustify::Center)
+				.WrapTextAt(900.0f)
+				.ColorAndOpacity(FSlateColor(FLinearColor::White))
+				.ShadowOffset(FVector2D(1.0f, 1.0f))
+				.ShadowColorAndOpacity(FLinearColor(0.0f, 0.0f, 0.0f, 0.8f))
+				.Font_Lambda([WeakThis]()
+				{
+					const USimCopterSettings* Settings = USimCopterSettings::Get(WeakThis.Get());
+					const float Scale = Settings != nullptr ? Settings->GetHudScale() : 1.0f;
+					return FCoreStyle::GetDefaultFontStyle(TEXT("Bold"), FMath::RoundToInt(18.0f * Scale));
+				})
+			]
+		]
+		+ SVerticalBox::Slot()
+		.FillHeight(0.25f)
+		[
+			SNullWidget::NullWidget
+		];
+
+	SubtitleWidget = Widget;
+	// Above the cockpit overlays (20-28), below the controller help, the replay panel and Settings.
+	GEngine->GameViewport->AddViewportWidgetContent(Widget, 40);
+}
+
+void ASimCopterPlayerController::RemoveSubtitleWidget()
+{
+	if (!SubtitleWidget.IsValid())
+	{
+		return;
+	}
+	if (GEngine != nullptr && GEngine->GameViewport != nullptr)
+	{
+		GEngine->GameViewport->RemoveViewportWidgetContent(SubtitleWidget.ToSharedRef());
+	}
+	SubtitleWidget.Reset();
 }
 
 void ASimCopterPlayerController::ToggleReplayHud()

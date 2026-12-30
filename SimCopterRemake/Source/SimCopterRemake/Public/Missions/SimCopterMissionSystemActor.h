@@ -366,9 +366,9 @@ public:
 	bool CaptureRuntimeSaveState(TArray<uint8>& OutData);
 	bool RestoreRuntimeSaveState(const TArray<uint8>& Data);
 
-	// Called only when a type-5/type-6 water trajectory hits land or geometry. Remaining particle
-	// life is the douse strength (bucket particles arrive already divided by four); water-surface
-	// impacts are rejected by the particle updater before this boundary.
+	// Called only when a type-5/type-6 water trajectory hits land or geometry. Strength1616 is
+	// FWaterImpact::DouseStrength1616, already converted from remaining life; water-surface impacts
+	// are rejected by the particle updater before this boundary.
 	int32 ApplyWaterParticleImpact(const FVector& ImpactWorldLocation, int32 Strength1616);
 
 	// SCHOOK: ArsonistFirebomb 0x004cbfd0 (VM opcode 60 -> FUN_0048e0b0 projectile type 4)

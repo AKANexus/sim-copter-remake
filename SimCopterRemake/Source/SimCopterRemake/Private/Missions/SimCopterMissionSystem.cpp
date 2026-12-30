@@ -708,6 +708,14 @@ bool FSimCopterMissionSystem::TryPickRandomTileNearCamera(int32& OutTX, int32& O
 		World->GetCameraTile(CamX, CamY);
 	}
 
+	PickRandomTileNear(CamX, CamY, OutTX, OutTY);
+	return true;
+}
+
+void FSimCopterMissionSystem::PickRandomTileNear(int32 OriginX, int32 OriginY, int32& OutTX, int32& OutTY)
+{
+	// SCHOOK: PickRandomTileNear 0x004abb30. The origin is a parameter: FUN_004a92f0 passes the
+	// camera tile, and FUN_004a7a10's transport arm passes the destination it was handed.
 	int32 Range = (ConsecutivePlaceFailures + 18) * DifficultyTier + 8;
 	
 	auto GetOffset = [&]() -> int32 {
@@ -724,8 +732,8 @@ bool FSimCopterMissionSystem::TryPickRandomTileNearCamera(int32& OutTX, int32& O
 		return MaxVal;
 	};
 
-	OutTX = CamX + GetOffset();
-	OutTY = CamY + GetOffset();
+	OutTX = OriginX + GetOffset();
+	OutTY = OriginY + GetOffset();
 
 	if (OutTX < 0 || OutTX > 127 || OutTY < 0 || OutTY > 127)
 	{
@@ -737,8 +745,31 @@ bool FSimCopterMissionSystem::TryPickRandomTileNearCamera(int32& OutTX, int32& O
 		int16 S2 = static_cast<int16>(R2 >> 15);
 		OutTY = static_cast<int32>(static_cast<int16>(((((static_cast<uint16>(R2) ^ S2) - S2) & 0x7f) ^ S2) - S2));
 	}
-	
-	return true;
+}
+
+bool FSimCopterMissionSystem::TryPickTransportPickupTile(
+	int32 DestinationX,
+	int32 DestinationY,
+	int32& OutX,
+	int32& OutY)
+{
+	// FUN_004a7a10's 0x40 arm: ten rolls of FUN_004abb30 around the destination, taking the first
+	// with 0x6f < id < 0xdc. Unlike FUN_004a92f0's test on the destination, this one does not
+	// exclude the hospital, police and fire stations (0xd1-0xd3).
+	for (int32 Attempt = 0; Attempt < 10; ++Attempt)
+	{
+		int32 X = INDEX_NONE;
+		int32 Y = INDEX_NONE;
+		PickRandomTileNear(DestinationX, DestinationY, X, Y);
+		const int32 XbldId = World ? World->GetXbldTileId(X, Y) : 0;
+		if (XbldId > 0x6f && XbldId < 0xdc)
+		{
+			OutX = X;
+			OutY = Y;
+			return true;
+		}
+	}
+	return false;
 }
 
 bool FSimCopterMissionSystem::IsFireSuitableTile(int32 XbldId)
@@ -1212,11 +1243,24 @@ int32 FSimCopterMissionSystem::CreateEventAt(int32 TX, int32 TY, int32 TypeMask)
 	}
 	else if (TypeMask == TYPE_Transport)
 	{
-		if (World && !World->TryResolveTransportSpawnTile(TX, TY, Rec.TileX, Rec.TileY))
+		// FUN_004a7a10's 0x40 arm: the tile the placer chose is where the party wants to GO
+		// (record +0x28, copied to +0x30), and a second building is rolled around it for where they
+		// WAIT (+0x38). The placer only offers building tiles, so neither end can be open water.
+		// This used to treat the placer's tile as the pickup and invent a destination, whose last
+		// resort was the unchecked map mirror of the pickup - the sea, on a coastal city.
+		//
+		// The remake keeps the pickup in TileX/TileY rather than Tertiary: the markers, the map and
+		// the dispatcher's location voice all read it there. Only the storage differs.
+		int32 PickupX = INDEX_NONE;
+		int32 PickupY = INDEX_NONE;
+		if (!TryPickTransportPickupTile(TX, TY, PickupX, PickupY) ||
+			(World && !World->TryResolveTransportSpawnTile(PickupX, PickupY, Rec.TileX, Rec.TileY)))
 		{
 			ReleaseFailedRecord(RecIndex);
 			return -1;
 		}
+		Rec.SecondaryX = TX;
+		Rec.SecondaryY = TY;
 		TX = Rec.TileX;
 		TY = Rec.TileY;
 
@@ -1240,7 +1284,6 @@ int32 FSimCopterMissionSystem::CreateEventAt(int32 TX, int32 TY, int32 TypeMask)
 		}
 		Rec.Name = FString::Printf(TEXT("Transport #%d"), TypeSerials[3]);
 		TypeSerials[3]++;
-		FindDefaultDestinationTile(TX, TY, Rec.SecondaryX, Rec.SecondaryY);
 	}
 	else if (TypeMask == TYPE_Medevac)
 	{
@@ -2415,8 +2458,10 @@ int32 FSimCopterMissionSystem::DouseAtLocalOffset(int32 TileX, int32 TileY, int3
 	const int64 ImpactGlobalZ1616 =
 		-static_cast<int64>(TileX) * TileSpan1616 + LocalZ1616;
 
-	int32 InRange = 0;
-	for (int32 i = 0; i < MaxFlames; ++i)
+	// FUN_004a48e0 links each new flame at the head of its cell's list, so the original meets the
+	// newest first. Slots are handed out in ascending order, so walking them backwards gives the
+	// same order until a freed slot is reused.
+	for (int32 i = MaxFlames - 1; i >= 0; --i)
 	{
 		FSimCopterFlame& Flame = Flames[i];
 		if (!Flame.bActive)
@@ -2428,29 +2473,39 @@ int32 FSimCopterMissionSystem::DouseAtLocalOffset(int32 TileX, int32 TileY, int3
 			static_cast<int64>(Flame.TileY) * TileSpan1616 + Flame.PosX;
 		const int64 FlameGlobalZ1616 =
 			-static_cast<int64>(Flame.TileX) * TileSpan1616 + Flame.PosZ;
+
+		// FUN_00490690 hands over the scene cell the drop struck, and FUN_004a50c0 only walks that
+		// cell's flames. A building of N tiles is one cell reaching N * 32 units from its centre, so
+		// water that lands next door or in the street does nothing, however close the flame is.
+		const int64 CellHalfSpan1616 = TileSpan1616 / 2 *
+			(World != nullptr ? FMath::Max(1, World->GetBuildingFootprintSize(Flame.TileX, Flame.TileY)) : 1);
+		if (FMath::Abs(ImpactGlobalX1616 - (FlameGlobalX1616 - Flame.PosX)) > CellHalfSpan1616 ||
+			FMath::Abs(ImpactGlobalZ1616 - (FlameGlobalZ1616 - Flame.PosZ)) > CellHalfSpan1616)
+		{
+			continue;
+		}
+
 		const int64 DeltaX1616 = FMath::Abs(ImpactGlobalX1616 - FlameGlobalX1616);
 		const int64 DeltaZ1616 = FMath::Abs(ImpactGlobalZ1616 - FlameGlobalZ1616);
 
-		// Water on the spatial cell stalls every flame in it: the original pushes each burn
-		// countdown out by 3.0s before the range test, so a watched fire stops climbing.
-		if (DeltaX1616 < TileSpan1616 && DeltaZ1616 < TileSpan1616)
-		{
-			Flame.BurnCountdown += 0x30000;
-		}
+		// Water on the spatial cell stalls each flame it is tested against: the original pushes the
+		// burn countdown out by 3.0s before the range test, so a watched fire stops climbing.
+		Flame.BurnCountdown += 0x30000;
 
 		if (DeltaX1616 >= Radius || DeltaZ1616 >= Radius)
 		{
 			continue;
 		}
 
-		++InRange;
+		// One drop, one flame: FUN_004a50c0 leaves its list walk at the first flame in range.
 		Flame.DouseHealth1616 -= Damage;
 		if (Flame.DouseHealth1616 < 0)
 		{
 			RemoveFlame(i, /*bDoused*/ true);
 		}
+		return 1;
 	}
-	return InRange;
+	return 0;
 }
 
 void FSimCopterMissionSystem::SpreadFireFrom(const FSimCopterFlame& Flame)

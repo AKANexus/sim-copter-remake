@@ -49,7 +49,7 @@ FState ReadState(APawn* Pawn)
 		case ESimCopterControllerMode::DispatchWheel: State.Context = EContext::DispatchWheel; break;
 		case ESimCopterControllerMode::PassengerSelect: State.Context = EContext::Passengers; break;
 		case ESimCopterControllerMode::PassengerConfirm: State.Context = EContext::ConfirmPassenger; break;
-		default: State.Context = Helicopter->IsControllerCameraAdjustHeld() ? EContext::Camera : EContext::Flight; break;
+		default: State.Context = EContext::Flight; break;
 		}
 	}
 	else if (const auto* OnFoot = Cast<ASimCopterOnFootPawn>(Pawn))
