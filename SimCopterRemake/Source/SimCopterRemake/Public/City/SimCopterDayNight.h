@@ -238,6 +238,16 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "SimCopter|Day/Night")
 	float GetNightAlpha() const { return NightAlpha; }
 
+	/**
+	 * Fires when the night alpha has moved enough to see, i.e. through each fade and on a clock seek,
+	 * and not at all in between.
+	 *
+	 * For the things there are dozens of (the cars), and for the ones that cannot poll because they do
+	 * not tick (a replay's stand-ins).
+	 */
+	DECLARE_MULTICAST_DELEGATE_OneParam(FOnNightAlphaChanged, float /*NightAlpha*/);
+	FOnNightAlphaChanged& OnNightAlphaChanged() { return NightAlphaChanged; }
+
 	/** The original's boolean, for callers that swap art rather than blend it. */
 	UFUNCTION(BlueprintCallable, Category = "SimCopter|Day/Night")
 	bool IsNight() const { return NightAlpha >= SimCopterDayNight::NightThreshold; }
@@ -331,6 +341,7 @@ private:
 	float TimeOfDayHours = 0.0f;
 	float DayLengthHours = SimCopterDayNightFog::DefaultDayLengthHours;
 	float NightAlpha = 0.0f;
+	FOnNightAlphaChanged NightAlphaChanged;
 
 	/** Last values written to the collection, so an unchanged frame costs nothing. */
 	float PublishedNightBlend = -1.0f;
