@@ -7,6 +7,7 @@
 #include "Ground/SimCopterApachePool.h"
 #include "Ground/SimCopterDispatch.h"
 #include "Ground/SimCopterGroundAgent.h"
+#include "Ground/SimCopterJamTest.h"
 #include "Ground/SimCopterTearGasPool.h"
 #include "Missions/SimCopterMissionSystem.h"
 #include "Missions/SimCopterMissionSystemActor.h"
@@ -1875,6 +1876,30 @@ TSharedRef<SWidget> SSimCopterHelicopterDebugPanel::BuildMissionButtons()
 		[
 			SNew(STextBlock)
 			.Text(NSLOCTEXT("SimCopterDebug", "Speeder", "Speeder"))
+			.ColorAndOpacity(FLinearColor(0.94f, 0.97f, 1.0f, 1.0f))
+			.Font(PanelFont(10))
+		]
+	];
+	Box->AddSlot()
+	[
+		SNew(SButton)
+		.IsFocusable(false)
+		.ContentPadding(FMargin(6.0f, 1.0f))
+		.ToolTipText(NSLOCTEXT("SimCopterDebug", "JamTestTip",
+			"Fills the streets round you with cars and keeps traffic jams from ending on their own. The megaphone and the police still clear them. Same as SimCopter.Traffic.JamTest in the console."))
+		.OnClicked_Lambda([]()
+		{
+			SimCopterJamTest::SetOn(!SimCopterJamTest::IsOn());
+			return FReply::Handled();
+		})
+		[
+			SNew(STextBlock)
+			.Text_Lambda([]()
+			{
+				return SimCopterJamTest::IsOn()
+					? NSLOCTEXT("SimCopterDebug", "JamTestOn", "Jam test: ON")
+					: NSLOCTEXT("SimCopterDebug", "JamTestOff", "Jam test: off");
+			})
 			.ColorAndOpacity(FLinearColor(0.94f, 0.97f, 1.0f, 1.0f))
 			.Font(PanelFont(10))
 		]

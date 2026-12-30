@@ -614,6 +614,9 @@ public:
 	// completes it. Returns false when the event isn't an active jam.
 	bool ClearTrafficJam(int32 EventId);
 
+	// Test aid (SimCopterJamTest): false drops the original's 90-second limit on a jam.
+	void SetTrafficJamsExpire(bool bExpire) { bTrafficJamsExpire = bExpire; }
+
 	// --- state accessors ---
 	int32 GetScore() const { return Score; }
 	int32 GetCash() const { return Cash; }
@@ -710,6 +713,7 @@ private:
 	int32 CumulativeWeights[8] = {0}; // DAT_00581738[0..7]
 
 	// Scheduler globals.
+	bool bTrafficJamsExpire = true;
 	int32 FrameDeltaEma = 0;          // DAT_005039a8 (16.16 seconds, *7+x>>3)
 	int32 SpawnCountdown = 0xb40000;  // DAT_00505fb4 (.data initial 180.0s)
 	int32 EasyIntervalCache = 0;      // DAT_00505fac
