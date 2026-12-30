@@ -27,9 +27,11 @@ timers, fuel use and so on) while the player adjusts the chase camera with the s
 
 ## Em andamento
 
+## Encerrados
+
 ### Sports car in the traffic
 
-[PR 25](https://github.com/AKANexus/sim-copter-remake/pull/25), open. Not compiled or tested in the game yet.
+[PR 25](https://github.com/AKANexus/sim-copter-remake/pull/25), 2026-12-30. Merged; no in-game test recorded.
 
 A seventh model for ordinary traffic: a low sports car with a rear wing, drawn like the original
 cars (flat colours, black windows, eight-sided wheels) and painted in the same random colours. About
@@ -42,9 +44,7 @@ The console command `SimCopter.Speeder.Show 1` gives the nearest Speeder a float
 missions have, for testing. `SimCopter.Speeder.Show 0` turns it off.
 
 **Builds on** the traffic generation fix in [FIXES.MD](FIXES.MD)
-([PR 24](https://github.com/AKANexus/sim-copter-remake/pull/24)), which is also open.
-
-## Encerrados
+([PR 24](https://github.com/AKANexus/sim-copter-remake/pull/24)).
 
 ### Console, AI debug and debug camera keys
 
