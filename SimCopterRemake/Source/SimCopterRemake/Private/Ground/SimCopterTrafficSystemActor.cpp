@@ -3,6 +3,7 @@
 #include "Ground/SimCopterTrafficSystemActor.h"
 #include "Game/SimCopterLoadingSubsystem.h"
 #include "City/SimCopterTunnel.h"
+#include "Ground/SimCopterVehicleSteering.h"
 #include "Algo/Count.h"
 
 #include "Algo/Reverse.h"
@@ -541,16 +542,77 @@ FVector GetRightHandLaneSideLocalDirection(const FVector& TravelDirection)
 	return FVector::CrossProduct(FVector::UpVector, FlatTravelDirection).GetSafeNormal();
 }
 
-bool IsRightHandTurnLocal(const FVector& IncomingDirection, const FVector& OutgoingDirection)
+// The direction of travel between two neighbouring road tiles. Taken from the tiles and not from the
+// node locations, because the node of a corner tile sits off the centre of its tile.
+FVector GetRouteDirectionLocal(const TArray<FSimCopterGroundRouteNode>& Nodes, int32 FromIndex, int32 ToIndex)
 {
-	const FVector Incoming = FVector(IncomingDirection.X, IncomingDirection.Y, 0.0f).GetSafeNormal();
-	const FVector Outgoing = FVector(OutgoingDirection.X, OutgoingDirection.Y, 0.0f).GetSafeNormal();
-	if (Incoming.IsNearlyZero() || Outgoing.IsNearlyZero())
+	if (!Nodes.IsValidIndex(FromIndex) || !Nodes.IsValidIndex(ToIndex))
+	{
+		return FVector::ZeroVector;
+	}
+
+	const FSimCopterGroundRouteNode& From = Nodes[FromIndex];
+	const FSimCopterGroundRouteNode& To = Nodes[ToIndex];
+	const int32 DeltaX = To.FileX - From.FileX;
+	const int32 DeltaY = To.FileY - From.FileY;
+	if (FMath::Abs(DeltaX) + FMath::Abs(DeltaY) == 1)
+	{
+		return FVector(GetRoadOpeningLocalDirection(GetRoadOpeningForOffset(DeltaX, DeltaY)), 0.0f);
+	}
+
+	return (To.LocalLocation - From.LocalLocation).GetSafeNormal2D();
+}
+
+// The road of a corner tile runs straight from the middle of one open edge to the middle of the
+// other. These are the two points where the lane bends, on the way in and on the way out.
+// Either neighbour may be left out: a corner tile only has two.
+bool TryGetCornerTileLaneLocal(
+	const TArray<FSimCopterGroundRouteNode>& Nodes,
+	int32 PointIndex,
+	int32 PreviousIndex,
+	int32 NextIndex,
+	float TileSize,
+	float LaneOffsetCm,
+	FVector& OutEntry,
+	FVector& OutExit)
+{
+	if (!Nodes.IsValidIndex(PointIndex) || !IsAdjacentRoadCornerTile(Nodes[PointIndex].BuildingId))
 	{
 		return false;
 	}
 
-	return FVector::CrossProduct(Incoming, Outgoing).Z < -0.05f;
+	const FSimCopterGroundRouteNode& Point = Nodes[PointIndex];
+	for (const int32 Neighbor : Point.Neighbors)
+	{
+		if (PreviousIndex == INDEX_NONE && Neighbor != NextIndex)
+		{
+			PreviousIndex = Neighbor;
+		}
+		else if (NextIndex == INDEX_NONE && Neighbor != PreviousIndex)
+		{
+			NextIndex = Neighbor;
+		}
+	}
+	if (PreviousIndex == NextIndex)
+	{
+		return false;
+	}
+
+	const FVector Incoming = GetRouteDirectionLocal(Nodes, PreviousIndex, PointIndex);
+	const FVector Outgoing = GetRouteDirectionLocal(Nodes, PointIndex, NextIndex);
+	const FVector Along = (Incoming + Outgoing).GetSafeNormal2D();
+	if (Incoming.IsNearlyZero() || Outgoing.IsNearlyZero() || Along.IsNearlyZero())
+	{
+		return false;
+	}
+
+	// The node is already halfway between the two edges (GetRoadCenterlineLocalOffset).
+	const FVector HalfRoad = (Incoming + Outgoing) * (TileSize * 0.25f);
+	OutEntry = Point.LocalLocation - HalfRoad + FVector(SimCopterVehicleSteering::GetLaneCornerOffset(
+		FVector2D(Incoming), FVector2D(Along), LaneOffsetCm), 0.0f);
+	OutExit = Point.LocalLocation + HalfRoad + FVector(SimCopterVehicleSteering::GetLaneCornerOffset(
+		FVector2D(Along), FVector2D(Outgoing), LaneOffsetCm), 0.0f);
+	return true;
 }
 
 int32 FindNodeByTile(const TMap<FIntPoint, int32>& NodeIndexByTile, int32 FileX, int32 FileY)
@@ -4344,7 +4406,7 @@ void ASimCopterTrafficSystemActor::AdvanceDispatchRoute(FSimCopterDispatchVehicl
 			: INDEX_NONE;
 
 		Agent->SetRouteState(NodeIndex, PrevIndex, NextIndex);
-		Agent->SetMoveTarget(MakeVehicleRouteTargetLocation(RoadNodes, NodeIndex, PrevIndex, INDEX_NONE, NextIndex));
+		Agent->SetMoveTarget(MakeVehicleRouteTargetLocation(RoadNodes, NodeIndex, PrevIndex, NextIndex));
 		return;
 	}
 
@@ -5764,6 +5826,17 @@ void ASimCopterTrafficSystemActor::UpdateDispatchVehicles(float DeltaSeconds)
 		for (int32 SlotIndex = 0; SlotIndex < DispatchVehicles[ServiceIndex].Num(); ++SlotIndex)
 		{
 			UpdateOneDispatchVehicle(Service, SlotIndex, DeltaSeconds);
+
+			// Service vehicles are not in VehicleAgents, so ApplyVehicleLaneGuidance does not reach them.
+			ASimCopterGroundAgent* Agent = DispatchVehicles[ServiceIndex][SlotIndex].Agent.Get();
+			FVector GuidanceTarget = FVector::ZeroVector;
+			float DistanceFromLane = 0.0f;
+			bool bTraversingDiagonalRoad = false;
+			if (Agent != nullptr && Agent->HasMoveTarget() && !IsInTunnelTransit(Agent) &&
+				TryMakeVehicleLaneGuidanceTarget(*Agent, GuidanceTarget, DistanceFromLane, bTraversingDiagonalRoad))
+			{
+				Agent->SetGuidanceMoveTarget(GuidanceTarget, FMath::Max(VehicleLaneGuidanceDurationSeconds, DeltaSeconds * 2.0f));
+			}
 		}
 	}
 }
@@ -6501,7 +6574,7 @@ void ASimCopterTrafficSystemActor::UpdateAgentPool(float DeltaSeconds)
 				}
 				else
 				{
-					Agent->SetMoveTarget(MakeVehicleRouteTargetLocation(RoadNodes, Target, Previous, INDEX_NONE, INDEX_NONE));
+					Agent->SetMoveTarget(MakeVehicleRouteTargetLocation(RoadNodes, Target, Previous, INDEX_NONE));
 				}
 				continue;
 			}
@@ -6630,7 +6703,7 @@ void ASimCopterTrafficSystemActor::UpdateTunnelTransits(float DeltaSeconds)
 		Agent->SetActorLocation(Position, false, nullptr, ETeleportType::TeleportPhysics);
 		Agent->SetActorRotation(Outward.Rotation());
 		Agent->SetRouteState(Trip.ExitRoadNode, Trip.ExitNode, Next);
-		Agent->SetMoveTarget(MakeVehicleRouteTargetLocation(RoadNodes, Trip.ExitRoadNode, Trip.ExitNode, INDEX_NONE, Next));
+		Agent->SetMoveTarget(MakeVehicleRouteTargetLocation(RoadNodes, Trip.ExitRoadNode, Trip.ExitNode, Next));
 		Agent->SetActorHiddenInGame(false);
 		Agent->SetActorEnableCollision(true);
 		Agent->SetActorTickEnabled(true);
@@ -7628,7 +7701,7 @@ void ASimCopterTrafficSystemActor::ApplyIntersectionApproachSlowdown(float Delta
 		}
 
 		const FVector ApproachStartLocation = MakeRoutePointLocation(RoadNodes, PreviousIndex, INDEX_NONE, TargetIndex, true);
-		const FVector IntersectionLocation = MakeRoutePointLocation(RoadNodes, TargetIndex, PreviousIndex, NextIndex, true);
+		const FVector IntersectionLocation = MakeVehicleRouteTargetLocation(RoadNodes, TargetIndex, PreviousIndex, NextIndex);
 		FVector ApproachDirection = GetFlatSafeNormal(IntersectionLocation - ApproachStartLocation);
 		if (ApproachDirection.IsNearlyZero())
 		{
@@ -8604,10 +8677,31 @@ bool ASimCopterTrafficSystemActor::TryMakeVehicleLaneGuidanceTarget(
 
 	bOutTraversingDiagonalRoad = DoesVehicleRouteTouchDiagonalRoadTile(TargetIndex, PreviousIndex, NextIndex);
 
-	const FVector SegmentStart = MakeRoutePointLocation(RoadNodes, PreviousIndex, INDEX_NONE, TargetIndex, true);
-	const FVector SegmentEnd = SimCopterTunnel::IsPortal(RoadNodes[TargetIndex].BuildingId)
-		? MakeVehicleRouteTargetLocation(RoadNodes, TargetIndex, PreviousIndex, INDEX_NONE, INDEX_NONE)
-		: MakeRoutePointLocation(RoadNodes, TargetIndex, PreviousIndex, NextIndex, true);
+	FVector SegmentStart = MakeRoutePointLocation(RoadNodes, PreviousIndex, INDEX_NONE, TargetIndex, true);
+	FVector SegmentEnd = MakeVehicleRouteTargetLocation(RoadNodes, TargetIndex, PreviousIndex, NextIndex);
+
+	// Leaving a corner tile, the lane first runs along the tile's own diagonal road.
+	FVector CornerEntry;
+	FVector CornerExit;
+	if (TryGetCornerTileLaneLocal(RoadNodes, PreviousIndex, INDEX_NONE, TargetIndex, ActiveTileSize,
+		ActiveTileSize * VehicleLaneOffsetTileFraction, CornerEntry, CornerExit))
+	{
+		CornerEntry = ActiveCityToWorldTransform.TransformPosition(CornerEntry);
+		CornerExit = ActiveCityToWorldTransform.TransformPosition(CornerExit);
+		const FVector Diagonal = CornerExit - CornerEntry;
+		const float AlongDiagonal = FVector::DotProduct(
+			Vehicle.GetActorLocation() - CornerEntry, Diagonal.GetSafeNormal2D());
+		// Turn for the next stretch a little before the bend, so the curve ends in the lane.
+		if (AlongDiagonal < Diagonal.Size2D() - ActiveTileSize * 0.1f)
+		{
+			SegmentStart = CornerEntry;
+			SegmentEnd = CornerExit;
+		}
+		else
+		{
+			SegmentStart = CornerExit;
+		}
+	}
 	FVector Segment = SegmentEnd - SegmentStart;
 	Segment.Z = 0.0f;
 	const float SegmentLength = Segment.Size();
@@ -8770,7 +8864,7 @@ void ASimCopterTrafficSystemActor::AssignNextTarget(ASimCopterGroundAgent& Agent
 	Agent.SetRouteState(NextIndex, FromIndex, PlannedNextIndex);
 	if (bVehicle)
 	{
-		Agent.SetMoveTarget(MakeVehicleRouteTargetLocation(Nodes, NextIndex, FromIndex, ApproachIndex, PlannedNextIndex));
+		Agent.SetMoveTarget(MakeVehicleRouteTargetLocation(Nodes, NextIndex, FromIndex, PlannedNextIndex));
 	}
 	else
 	{
@@ -9453,7 +9547,7 @@ bool ASimCopterTrafficSystemActor::TrySpawnAgent(bool bVehicle, const FVector& F
 	{
 		const int32 InitialPlannedNextIndex = ChooseNextRouteNode(Nodes, InitialNextIndex, NodeIndex, RandomStream, TrafficAiMode == ESimCopterTrafficAiMode::Modernized);
 		Agent->SetRouteState(InitialNextIndex, NodeIndex, InitialPlannedNextIndex);
-		Agent->SetMoveTarget(MakeVehicleRouteTargetLocation(Nodes, InitialNextIndex, NodeIndex, INDEX_NONE, InitialPlannedNextIndex));
+		Agent->SetMoveTarget(MakeVehicleRouteTargetLocation(Nodes, InitialNextIndex, NodeIndex, InitialPlannedNextIndex));
 	}
 	else if (bVehicle)
 	{
@@ -9513,7 +9607,6 @@ FVector ASimCopterTrafficSystemActor::MakeVehicleRouteTargetLocation(
 	const TArray<FSimCopterGroundRouteNode>& Nodes,
 	int32 TargetIndex,
 	int32 PreviousIndex,
-	int32 ApproachIndex,
 	int32 LookAheadIndex) const
 {
 	if (Nodes.IsValidIndex(TargetIndex) && Nodes.IsValidIndex(PreviousIndex) &&
@@ -9524,77 +9617,31 @@ FVector ASimCopterTrafficSystemActor::MakeVehicleRouteTargetLocation(
 		Target += Inward * (ActiveTileSize * 1.1f);
 		return Target;
 	}
-	const int32 BaseLookAheadIndex = Nodes.IsValidIndex(TargetIndex) && IsAdjacentRoadCornerTile(Nodes[TargetIndex].BuildingId)
-		? LookAheadIndex
-		: INDEX_NONE;
-	FVector TargetLocation = MakeRoutePointLocation(Nodes, TargetIndex, PreviousIndex, BaseLookAheadIndex, true);
-	if (Nodes.IsValidIndex(TargetIndex) &&
-		Nodes.IsValidIndex(PreviousIndex) &&
-		Nodes.IsValidIndex(LookAheadIndex))
+
+	// The end of the incoming lane. At a turn that is where it meets the outgoing one: ending anywhere
+	// else makes the car leave its lane long before the turn.
+	const float LaneOffsetCm = ActiveTileSize * VehicleLaneOffsetTileFraction;
+	FVector CornerEntry;
+	FVector CornerExit;
+	if (Nodes.IsValidIndex(PreviousIndex) && Nodes.IsValidIndex(LookAheadIndex) &&
+		TryGetCornerTileLaneLocal(Nodes, TargetIndex, PreviousIndex, LookAheadIndex, ActiveTileSize, LaneOffsetCm, CornerEntry, CornerExit))
 	{
-		FVector TargetIncomingDirection = Nodes[TargetIndex].LocalLocation - Nodes[PreviousIndex].LocalLocation;
-		FVector TargetOutgoingDirection = Nodes[LookAheadIndex].LocalLocation - Nodes[TargetIndex].LocalLocation;
-		TargetIncomingDirection.Z = 0.0f;
-		TargetOutgoingDirection.Z = 0.0f;
-		TargetIncomingDirection = TargetIncomingDirection.GetSafeNormal();
-		TargetOutgoingDirection = TargetOutgoingDirection.GetSafeNormal();
-		if (!TargetIncomingDirection.IsNearlyZero() && !TargetOutgoingDirection.IsNearlyZero())
+		return ActiveCityToWorldTransform.TransformPosition(CornerEntry);
+	}
+	if (LookAheadIndex != PreviousIndex)
+	{
+		const FVector Incoming = GetRouteDirectionLocal(Nodes, PreviousIndex, TargetIndex);
+		const FVector Outgoing = GetRouteDirectionLocal(Nodes, TargetIndex, LookAheadIndex);
+		if (!Incoming.IsNearlyZero() && !Outgoing.IsNearlyZero())
 		{
-			const float TargetTurnDot = FVector::DotProduct(TargetIncomingDirection, TargetOutgoingDirection);
-			const FVector TargetIncomingSideways = TargetIncomingDirection -
-				TargetOutgoingDirection * FVector::DotProduct(TargetIncomingDirection, TargetOutgoingDirection);
-			const FVector TargetCounterInertiaDirection = -TargetIncomingSideways.GetSafeNormal();
-			const bool bUpcomingTurnNeedsEarlyClip = TargetTurnDot <= 0.92f &&
-				TargetTurnDot >= -0.25f &&
-				!TargetCounterInertiaDirection.IsNearlyZero() &&
-				IsRightHandTurnLocal(TargetIncomingDirection, TargetOutgoingDirection);
-			if (bUpcomingTurnNeedsEarlyClip)
-			{
-				TargetLocation = MakeRoutePointLocation(Nodes, TargetIndex, PreviousIndex, LookAheadIndex, true);
-				const FVector EarlyClipLocalOffset = TargetCounterInertiaDirection * (ActiveTileSize * VehicleRightTurnEarlyClipTileFraction);
-				TargetLocation += ActiveCityToWorldTransform.TransformVector(EarlyClipLocalOffset);
-			}
+			return ActiveCityToWorldTransform.TransformPosition(Nodes[TargetIndex].LocalLocation +
+				FVector(SimCopterVehicleSteering::GetLaneCornerOffset(
+					FVector2D(Incoming), FVector2D(Outgoing), LaneOffsetCm), 0.0f));
 		}
 	}
 
-	if (VehicleCornerClipTileFraction <= 0.0f ||
-		!Nodes.IsValidIndex(TargetIndex) ||
-		!Nodes.IsValidIndex(PreviousIndex) ||
-		!Nodes.IsValidIndex(ApproachIndex))
-	{
-		return TargetLocation;
-	}
-
-	FVector IncomingDirection = Nodes[PreviousIndex].LocalLocation - Nodes[ApproachIndex].LocalLocation;
-	FVector OutgoingDirection = Nodes[TargetIndex].LocalLocation - Nodes[PreviousIndex].LocalLocation;
-	IncomingDirection.Z = 0.0f;
-	OutgoingDirection.Z = 0.0f;
-	IncomingDirection = IncomingDirection.GetSafeNormal();
-	OutgoingDirection = OutgoingDirection.GetSafeNormal();
-	if (IncomingDirection.IsNearlyZero() || OutgoingDirection.IsNearlyZero())
-	{
-		return TargetLocation;
-	}
-
-	const float TurnDot = FVector::DotProduct(IncomingDirection, OutgoingDirection);
-	if (TurnDot > 0.92f || TurnDot < -0.25f)
-	{
-		return TargetLocation;
-	}
-
-	const FVector IncomingSideways = IncomingDirection - OutgoingDirection * FVector::DotProduct(IncomingDirection, OutgoingDirection);
-	const FVector CounterInertiaDirection = -IncomingSideways.GetSafeNormal();
-	if (CounterInertiaDirection.IsNearlyZero())
-	{
-		return TargetLocation;
-	}
-
-	const bool bRightHandTurn = IsRightHandTurnLocal(IncomingDirection, OutgoingDirection);
-	const float EffectiveClipFraction = bRightHandTurn
-		? VehicleRightTurnCornerClipTileFraction
-		: VehicleCornerClipTileFraction;
-	const FVector CornerClipLocalOffset = CounterInertiaDirection * (ActiveTileSize * EffectiveClipFraction);
-	return TargetLocation + ActiveCityToWorldTransform.TransformVector(CornerClipLocalOffset);
+	return MakeRoutePointLocation(Nodes, TargetIndex, PreviousIndex,
+		Nodes.IsValidIndex(PreviousIndex) ? INDEX_NONE : LookAheadIndex, true);
 }
 
 FVector ASimCopterTrafficSystemActor::MakeRoutePointLocation(
@@ -9622,11 +9669,11 @@ FVector ASimCopterTrafficSystemActor::MakeRoutePointLocation(
 	}
 	else if (Nodes.IsValidIndex(NextIndex) && NextIndex != PreviousIndex)
 	{
-		Direction = Nodes[NextIndex].LocalLocation - Point.LocalLocation;
+		Direction = GetRouteDirectionLocal(Nodes, PointIndex, NextIndex);
 	}
 	else if (Nodes.IsValidIndex(PreviousIndex))
 	{
-		Direction = Point.LocalLocation - Nodes[PreviousIndex].LocalLocation;
+		Direction = GetRouteDirectionLocal(Nodes, PreviousIndex, PointIndex);
 	}
 
 	Direction.Z = 0.0f;
