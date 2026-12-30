@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "Ground/SimCopterBehaviorVM.h"
+#include "Ground/SimCopterFlashingLights.h"
 #include "Ground/SimCopterPopulationFigure.h"
 #include "Replay/SimCopterReplayRecordable.h"
 #include "UObject/NoExportTypes.h"
@@ -214,6 +215,14 @@ public:
 
 	float GetTrafficSpeedScale() const { return TrafficSpeedScale; }
 	void SetTrafficSpeedScale(float NewSpeedScale);
+
+	/**
+	 * Shows or hides this vehicle's roof lights: the face-type-25 blink markers authored on the
+	 * dispatched cars (CARPOLIC carries four red and four blue; CARFIRET has some, CARAMBUL none). Off until somebody turns them on,
+	 * and nothing happens on a model with no markers. The traffic system decides when - see
+	 * AreDispatchRoofLightsOn.
+	 */
+	void SetRoofLightsOn(bool bOn);
 	void LimitTrafficSpeedScale(float MaxSpeedScale);
 	// A factor of its own on top of TrafficSpeedScale, so a car the traffic stopped stays stopped.
 	// Set, never accumulated: nothing resets a dispatched car's TrafficSpeedScale between frames.
@@ -826,6 +835,11 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "SimCopter|Components")
 	TObjectPtr<USpotLightComponent> HeadlightRight;
+
+	// The roof lights' cards. Only created on a vehicle that turns them on, so the
+	// rest of the city's agents do not carry an empty component each.
+	UPROPERTY(Transient)
+	TObjectPtr<USimCopterFlashingLightsComponent> RoofLightsComponent;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "SimCopter|Ground Agent")
 	ESimCopterGroundAgentKind AgentKind = ESimCopterGroundAgentKind::Pedestrian;
@@ -1703,6 +1717,12 @@ protected:
 	void ShowOriginalMesh(bool bUseOriginalMesh);
 	void ConfigureVehicleHeadlights(const FBox& VehicleLocalBounds);
 	void DisableVehicleHeadlights();
+	void RefreshRoofLights();
+	void SyncRoofLights();
+
+	/** The current model's blink markers, in OriginalMeshComponent space. */
+	TArray<FSimCopterFlashingLightPoint> RoofLightPoints;
+	bool bRoofLightsOn = false;
 
 	/**
 	 * Shows, hides and dims this car's two headlights from `bEnableVehicleHeadlights`, the low power

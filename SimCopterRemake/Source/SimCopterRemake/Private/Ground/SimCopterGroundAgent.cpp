@@ -5335,6 +5335,7 @@ void ASimCopterGroundAgent::Tick(float DeltaSeconds)
 	// Before any of the early returns below: a carried or suspended agent is still on screen, and a
 	// person who kept the sun's noon brightness after dark is exactly the bug this fixes.
 	RefreshSpriteExposure();
+	SyncRoofLights();
 	// A cabin passenger is hidden and movement-suspended, but this display reaction still owns
 	// real time. Run it before both carried early returns so the frightened row cannot latch.
 	UpdateCabinImpactPortrait(DeltaSeconds);
@@ -5867,6 +5868,8 @@ bool ASimCopterGroundAgent::LoadOriginalMeshFromOriginalGameRoot()
 
 	LastMeshLoadError.Reset();
 	OriginalMeshComponent->ClearAllMeshSections();
+	RoofLightPoints.Reset();
+	RefreshRoofLights();
 	bUsingPedestrianSprite = false;
 	// BeginPlay may have built a pedestrian figure before ConfigureAgent retyped this agent
 	// (SpawnActor runs BeginPlay with the default kind); drop that state or the behavior VM
@@ -5970,6 +5973,16 @@ bool ASimCopterGroundAgent::LoadOriginalMeshFromOriginalGameRoot()
 	if (AgentKind == ESimCopterGroundAgentKind::Vehicle)
 	{
 		ConfigureVehicleHeadlights(MeshSection.LocalBounds);
+
+		// The blink markers are single-vertex faces, so the section builder above skips them.
+		FSimCopterFlashingLightSchedule::ExtractLightPoints(
+			*MeshObject,
+			ColorMap,
+			ModelUnitsPerCentimeter,
+			ModelScale,
+			/*bApplyCityMeshOrientation=*/false,
+			RoofLightPoints);
+		RefreshRoofLights();
 	}
 	else
 	{
@@ -6409,6 +6422,53 @@ void ASimCopterGroundAgent::RefreshHeadlights()
 			Light->SetIntensity(HeadlightIntensity * Scale);
 		}
 		Light->SetVisibility(bVisible);
+	}
+}
+
+void ASimCopterGroundAgent::SetRoofLightsOn(const bool bOn)
+{
+	if (bRoofLightsOn != bOn)
+	{
+		bRoofLightsOn = bOn;
+		RefreshRoofLights();
+	}
+}
+
+void ASimCopterGroundAgent::RefreshRoofLights()
+{
+	if (!bRoofLightsOn || RoofLightPoints.IsEmpty())
+	{
+		if (RoofLightsComponent != nullptr)
+		{
+			RoofLightsComponent->ClearLightPoints();
+		}
+		return;
+	}
+
+	if (RoofLightsComponent == nullptr)
+	{
+		RoofLightsComponent = NewObject<USimCopterFlashingLightsComponent>(this, TEXT("RoofLights"));
+		// Parented to the mesh so the markers keep the frame they were read in, including the
+		// wheels-to-capsule offset the mesh carries.
+		RoofLightsComponent->SetupAttachment(OriginalMeshComponent);
+		// The default card is about 5 cm, sized for an airframe's position lights. From the
+		// helicopter that is a single pixel on a car, where the original drew a 4x4 block at any
+		// distance; 25 cm is roughly a real lamp.
+		RoofLightsComponent->CardSizeScale = 5.0f;
+		// Cards only, as the original drew them: these light nothing around the car.
+		RoofLightsComponent->bCastPointLights = false;
+		RoofLightsComponent->RegisterComponent();
+	}
+	RoofLightsComponent->SetLightPoints(RoofLightPoints);
+}
+
+void ASimCopterGroundAgent::SyncRoofLights()
+{
+	// Every light in the city blinks off one counter (DAT_005039c8), so this has to read the same
+	// clock the helicopter's and the buildings' markers do.
+	if (RoofLightsComponent != nullptr && RoofLightsComponent->HasLightPoints() && GetWorld() != nullptr)
+	{
+		RoofLightsComponent->SyncLightsFromPlayerCamera(GetWorld()->GetTimeSeconds());
 	}
 }
 

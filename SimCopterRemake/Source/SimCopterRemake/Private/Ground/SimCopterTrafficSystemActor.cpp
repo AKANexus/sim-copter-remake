@@ -5900,6 +5900,7 @@ void ASimCopterTrafficSystemActor::UpdateOneDispatchVehicle(SimCopterDispatch::E
 		ReleaseDispatchVehicle(Service, SlotIndex);
 		return;
 	}
+	Vehicle.Agent->SetRoofLightsOn(AreDispatchRoofLightsOn(Service, Vehicle.State));
 	if (const FSimCopterVehicleTrafficState* TrafficState = VehicleTrafficStates.Find(
 		TObjectKey<ASimCopterGroundAgent>(Vehicle.Agent.Get()));
 		TrafficState != nullptr && TrafficState->bMissionOnFire)
