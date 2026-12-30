@@ -15,6 +15,15 @@ project, and which PR brought it in.
 
 ## Registrados
 
+### Traffic on Unreal's MassTraffic
+
+Replace the traffic rules with MassTraffic, the traffic system Epic made for its City Sample. It already
+has lanes, following distances and traffic lights.
+
+**Why it waits.** It would have to be fitted to this game: lanes built from any SimCity 2000 city, and the
+Speeder, the burglar, dispatched vehicles, the megaphone and traffic jams on top. The current rules are
+being corrected first, in [FIXES.MD](FIXES.MD#vehicle-driving). Come back to this if that is not enough.
+
 ### Firefighter radio
 
 A radio voice for the firefighters, like the ones the police and the paramedics have.
