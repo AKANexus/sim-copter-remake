@@ -6420,6 +6420,11 @@ void ASimCopterTrafficSystemActor::UpdateTrafficInteractions(float DeltaSeconds)
 {
 	SyncVehicleTrafficStates(DeltaSeconds);
 
+	for (TPair<TObjectKey<ASimCopterGroundAgent>, FSimCopterVehicleTrafficState>& Pair : VehicleTrafficStates)
+	{
+		Pair.Value.BlockSpeedScale = 1.0f;
+	}
+
 	for (TWeakObjectPtr<ASimCopterGroundAgent>& AgentPtr : VehicleAgents)
 	{
 		if (ASimCopterGroundAgent* Agent = AgentPtr.Get())
@@ -6446,7 +6451,7 @@ void ASimCopterTrafficSystemActor::UpdateTrafficInteractions(float DeltaSeconds)
 		// Decoded original behavior: no traffic lights and no blockage recovery. Cars queue
 		// behind whatever blocks the road (including the player), so jams form and clear the
 		// way the original's traffic-jam events expect.
-		ApplyVehicleFollowing(VehicleFollowLookAheadCm, VehicleStopDistanceCm, VehicleSlowDistanceCm, false, DeltaSeconds);
+		ApplyCarBlocking(DeltaSeconds);
 		ApplyPlayerRoadBlocking();
 		ApplyIntersectionApproachSlowdown(DeltaSeconds);
 		ResolveVehicleOverlaps();
@@ -6476,6 +6481,162 @@ void ASimCopterTrafficSystemActor::UpdateTrafficInteractions(float DeltaSeconds)
 	}
 	ApplyVehicleLaneGuidance(DeltaSeconds);
 	UpdatePedestrianAvoidance();
+}
+
+void ASimCopterTrafficSystemActor::GetRouteAhead(
+	const ASimCopterGroundAgent& Vehicle,
+	TArray<FVector2D, TInlineAllocator<3>>& OutPath) const
+{
+	OutPath.Reset();
+	const FVector Origin = Vehicle.GetActorLocation();
+	const FVector Target = Vehicle.GetMoveTargetLocation();
+	OutPath.Add(FVector2D(Origin.X, Origin.Y));
+	OutPath.Add(FVector2D(Target.X, Target.Y));
+	const int32 TargetNode = Vehicle.GetRouteTargetNode();
+	const int32 NextNode = Vehicle.GetRoutePlannedNextNode();
+	if (RoadNodes.IsValidIndex(TargetNode) && RoadNodes.IsValidIndex(NextNode))
+	{
+		const FVector Next = MakeRoutePointLocation(RoadNodes, NextNode, TargetNode, INDEX_NONE, true);
+		OutPath.Add(FVector2D(Next.X, Next.Y));
+	}
+}
+
+// SCHOOK: VehicleMoveCore 0x0049ee30 (result 4) / VehicleAdvance 0x0049be50
+//
+// Two ways to be blocked by another car: it is ahead and going the same way, or the two are already
+// touching. The original settles the second with its intersection yield counter (veh+0x127), which is
+// not ported; here the car that is further along goes first.
+//
+// DIVERGENCE: a car that has stopped blocks the road. The original ignores cars that are stopping or
+// stopped (flags 0x30), because they slide to the side first (FUN_0049ed20). That is not ported, so
+// ignoring them would mean driving through them.
+//
+// Dispatched police cars, ambulances and fire engines neither wait here nor make anybody wait. They
+// are normally not in VehicleAgents; coming out of a tunnel adds them (UpdateTunnelTransits).
+void ASimCopterTrafficSystemActor::ApplyCarBlocking(const float DeltaSeconds)
+{
+	struct FCar
+	{
+		ASimCopterGroundAgent* Vehicle = nullptr;
+		FSimCopterVehicleTrafficState* State = nullptr;
+		FVector Location = FVector::ZeroVector;
+		FVector2D Heading = FVector2D::ZeroVector;
+		float RadiusCm = 0.0f;
+		// It has somewhere to go and nothing is holding it on purpose.
+		bool bDriving = false;
+	};
+
+	TArray<FCar> Cars;
+	Cars.Reserve(VehicleAgents.Num());
+	for (const TWeakObjectPtr<ASimCopterGroundAgent>& AgentPtr : VehicleAgents)
+	{
+		ASimCopterGroundAgent* Vehicle = AgentPtr.Get();
+		FSimCopterVehicleTrafficState* State = Vehicle != nullptr
+			? VehicleTrafficStates.Find(TObjectKey<ASimCopterGroundAgent>(Vehicle))
+			: nullptr;
+		if (State == nullptr || Vehicle->IsActorBeingDestroyed() || IsInTunnelTransit(Vehicle) ||
+			IsDispatchVehicle(*Vehicle))
+		{
+			continue;
+		}
+		if (State->bMissionJammed)
+		{
+			Vehicle->SetTrafficSpeedScale(0.0f);
+		}
+
+		const FVector Heading = GetAgentTravelDirection(*Vehicle);
+		FCar& Car = Cars.AddDefaulted_GetRef();
+		Car.Vehicle = Vehicle;
+		Car.State = State;
+		Car.Location = Vehicle->GetActorLocation();
+		Car.Heading = FVector2D(Heading.X, Heading.Y);
+		Car.RadiusCm = Vehicle->GetCollisionRadiusCm();
+		Car.bDriving = Vehicle->HasMoveTarget() && !Vehicle->IsStopOrdered() && !State->bMissionJammed;
+	}
+
+	const float CmPerOriginalUnit = GetPeopleWorldCmPerOriginalUnit();
+	const float BrakingDistance = FMath::Max(1.0f, CarBrakingDistanceCm);
+	const float MaxHeightDeltaCm = ActiveTileSize * 0.25f;
+
+	// Queues first, so that they win over the crossing waits when a circle has to be broken.
+	TArray<SimCopterTrafficJam::FCarWait> Waits;
+	TArray<SimCopterTrafficJam::FCarWait> CrossingWaits;
+	TArray<FVector2D, TInlineAllocator<3>> Path;
+	for (int32 Index = 0; Index < Cars.Num(); ++Index)
+	{
+		const FCar& Car = Cars[Index];
+		if (!Car.bDriving)
+		{
+			continue;
+		}
+		GetRouteAhead(*Car.Vehicle, Path);
+
+		SimCopterTrafficJam::FCarWait Queue;
+		Queue.Waiter = Index;
+		Queue.Blocker = INDEX_NONE;
+		for (int32 OtherIndex = 0; OtherIndex < Cars.Num(); ++OtherIndex)
+		{
+			const FCar& Other = Cars[OtherIndex];
+			const FVector ToOther = Other.Location - Car.Location;
+			const float RadiiSum = Car.RadiusCm + Other.RadiusCm;
+			const float HoldDistance = SimCopterTrafficJam::GetQueueHoldDistanceCm(
+				Car.RadiusCm, Other.RadiusCm, CmPerOriginalUnit);
+			// The height gate keeps a bridge from stopping the road under it.
+			if (OtherIndex == Index ||
+				ToOther.SizeSquared2D() > FMath::Square(HoldDistance + BrakingDistance) ||
+				FMath::Abs(ToOther.Z) > MaxHeightDeltaCm)
+			{
+				continue;
+			}
+
+			const FVector2D OtherLocation(Other.Location.X, Other.Location.Y);
+			const float Ahead = SimCopterTrafficJam::GetDistanceToCarAheadCm(
+				Path, OtherLocation, Other.Heading, RadiiSum);
+			if (Ahead > 0.0f)
+			{
+				const float SpeedScale = SimCopterTrafficJam::GetStoppingSpeedScale(
+					Ahead - HoldDistance, BrakingDistance);
+				if (SpeedScale < Queue.SpeedScale)
+				{
+					Queue.Blocker = OtherIndex;
+					Queue.SpeedScale = SpeedScale;
+				}
+				continue;
+			}
+
+			// Touching at an angle. Oncoming cars pass each other, and nobody waits beside a car that
+			// is not going to move out of the way.
+			if (ToOther.SizeSquared2D() < FMath::Square(RadiiSum) && Other.bDriving &&
+				FVector2D::DotProduct(Car.Heading, Other.Heading) > -SimCopterTrafficJam::SameDirectionDot)
+			{
+				const FVector2D FlatToOther(ToOther.X, ToOther.Y);
+				const float OtherAheadOfCar = static_cast<float>(FVector2D::DotProduct(FlatToOther, Car.Heading));
+				const float CarAheadOfOther = static_cast<float>(-FVector2D::DotProduct(FlatToOther, Other.Heading));
+				if (OtherAheadOfCar > CarAheadOfOther ||
+					(OtherAheadOfCar == CarAheadOfOther && Index > OtherIndex))
+				{
+					SimCopterTrafficJam::FCarWait& Crossing = CrossingWaits.AddDefaulted_GetRef();
+					Crossing.Waiter = Index;
+					Crossing.Blocker = OtherIndex;
+					Crossing.SpeedScale = 0.0f;
+				}
+			}
+		}
+		if (Queue.Blocker != INDEX_NONE)
+		{
+			Waits.Add(Queue);
+		}
+	}
+
+	Waits.Append(CrossingWaits);
+	SimCopterTrafficJam::RemoveCircularWaits(Waits, Cars.Num());
+
+	for (const SimCopterTrafficJam::FCarWait& Wait : Waits)
+	{
+		const FCar& Car = Cars[Wait.Waiter];
+		Car.State->BlockSpeedScale = FMath::Min(Car.State->BlockSpeedScale, Wait.SpeedScale);
+		Car.Vehicle->ApplyTrafficBrake(Wait.SpeedScale, DeltaSeconds, CarBrakeRate);
+	}
 }
 
 // SCHOOK: VehicleMoveCore 0x0049ee30 (result 3) / VehicleAdvance 0x0049be50
@@ -6509,7 +6670,6 @@ void ASimCopterTrafficSystemActor::ApplyPeopleBlocking(const float DeltaSeconds)
 		{
 			continue;
 		}
-		State->BlockSpeedScale = 1.0f;
 		if (Vehicle->IsActorBeingDestroyed() || !Vehicle->HasMoveTarget() || IsInTunnelTransit(Vehicle))
 		{
 			continue;
@@ -6536,19 +6696,10 @@ void ASimCopterTrafficSystemActor::ApplyPeopleBlocking(const float DeltaSeconds)
 			continue;
 		}
 
-		// The road this car is about to drive: to its target, then on to the node after it.
 		TArray<FVector2D, TInlineAllocator<3>> Path;
-		const FVector Target = Vehicle->GetMoveTargetLocation();
-		Path.Add(FVector2D(Origin.X, Origin.Y));
-		Path.Add(FVector2D(Target.X, Target.Y));
-		const int32 TargetNode = Vehicle->GetRouteTargetNode();
-		const int32 NextNode = Vehicle->GetRoutePlannedNextNode();
-		if (RoadNodes.IsValidIndex(TargetNode) && RoadNodes.IsValidIndex(NextNode))
-		{
-			const FVector Next = MakeRoutePointLocation(RoadNodes, NextNode, TargetNode, INDEX_NONE, true);
-			Path.Add(FVector2D(Next.X, Next.Y));
-		}
+		GetRouteAhead(*Vehicle, Path);
 
+		float PeopleSpeedScale = 1.0f;
 		float BodyHalfWidth = CarRadius * 0.5f;
 		FBox BodyBounds(ForceInit);
 		if (Vehicle->TryGetBodyLocalBoundsCm(BodyBounds))
@@ -6573,14 +6724,15 @@ void ASimCopterTrafficSystemActor::ApplyPeopleBlocking(const float DeltaSeconds)
 
 			const float HoldDistance = SimCopterTrafficJam::GetPersonHoldDistanceCm(
 				CarRadius, PersonRadius, CmPerOriginalUnit);
-			State->BlockSpeedScale = FMath::Min(
-				State->BlockSpeedScale,
+			PeopleSpeedScale = FMath::Min(
+				PeopleSpeedScale,
 				SimCopterTrafficJam::GetStoppingSpeedScale(Along - HoldDistance, BrakingDistance));
 		}
 
-		if (State->BlockSpeedScale < 1.0f)
+		if (PeopleSpeedScale < 1.0f)
 		{
-			Vehicle->ApplyTrafficBrake(State->BlockSpeedScale, DeltaSeconds, PeopleBrakeRate);
+			State->BlockSpeedScale = FMath::Min(State->BlockSpeedScale, PeopleSpeedScale);
+			Vehicle->ApplyTrafficBrake(PeopleSpeedScale, DeltaSeconds, PeopleBrakeRate);
 			// Waiting for somebody is not being stuck, so it never adds up to a dig-out.
 			State->BlockedSeconds = 0.0f;
 		}
@@ -7351,6 +7503,20 @@ void ASimCopterTrafficSystemActor::ResolveVehicleOverlaps()
 				const float MinimumDistance = A->GetCollisionRadiusCm() + B->GetCollisionRadiusCm() + VehicleOverlapPaddingCm;
 				if (DistanceSq >= FMath::Square(MinimumDistance))
 				{
+					continue;
+				}
+
+				// FUN_0049ee30 only reports the touch (FUN_004a22e0); it never moves the other car. Who
+				// waits for whom was settled by ApplyCarBlocking.
+				if (TrafficAiMode == ESimCopterTrafficAiMode::Original)
+				{
+					const bool bFreshTouch = !HasRecentVehicleCollision(*A) && !HasRecentVehicleCollision(*B);
+					MarkVehicleCollision(*A);
+					MarkVehicleCollision(*B);
+					if (bFreshTouch)
+					{
+						ApplyCollisionCarFireRoll(*A, *B);
+					}
 					continue;
 				}
 

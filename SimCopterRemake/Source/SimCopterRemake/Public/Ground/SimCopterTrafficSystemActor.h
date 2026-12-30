@@ -81,8 +81,8 @@ struct FSimCopterVehicleTrafficState
 	bool bMissionOnFire = false;
 	int32 MissionEventId = INDEX_NONE;
 
-	// How much of its speed the people in the road leave this car: 1 is a clear road, 0 is stopped.
-	// Recomputed every tick by ApplyPeopleBlocking, so it is not serialised.
+	// How much of its speed the people and cars in front leave this car: 1 is a clear road, 0 is
+	// stopped. Recomputed every tick (ApplyCarBlocking, ApplyPeopleBlocking), so it is not serialised.
 	float BlockSpeedScale = 1.0f;
 
 	// --- traffic-jam queue -------------------------------------------------------------------
@@ -532,6 +532,15 @@ protected:
 
 	UPROPERTY(EditAnywhere, Category = "SimCopter|Traffic|Normal", meta = (ClampMin = "0.0"))
 	float NormalTrafficBrakeRate = 5.5f;
+
+	// --- Stopping behind the car in front (FUN_0049ee30, result 4; see ApplyCarBlocking) ---
+
+	// How far before the stopping point a car starts to brake.
+	UPROPERTY(EditAnywhere, Category = "SimCopter|Traffic|Cars", meta = (ClampMin = "1.0"))
+	float CarBrakingDistanceCm = 200.0f;
+
+	UPROPERTY(EditAnywhere, Category = "SimCopter|Traffic|Cars", meta = (ClampMin = "0.0"))
+	float CarBrakeRate = 9.0f;
 
 	// --- Stopping for people (FUN_0049ee30, result 3; see ApplyPeopleBlocking) ---
 
@@ -1109,11 +1118,16 @@ public:
 	void ResolveVehicleOverlaps();
 	void UpdateVehicleBlockageRecovery();
 	void ApplyVehicleLaneGuidance(float DeltaSeconds);
+	// FUN_0049ee30 result 4: a car stops behind the one in front of it, and when two are touching at an
+	// angle one of them waits for the other to clear. Nobody is ever pushed. Original AI mode only.
+	void ApplyCarBlocking(float DeltaSeconds);
+	// The road a car is about to drive: from where it is to its target, then on to the node after it.
+	void GetRouteAhead(const ASimCopterGroundAgent& Vehicle, TArray<FVector2D, TInlineAllocator<3>>& OutPath) const;
 	// FUN_0049ee30 result 3: a car stops for anybody standing in the road ahead of it, stays in its
 	// lane and waits for them to move.
 	void ApplyPeopleBlocking(float DeltaSeconds);
 	// UpdateSpeeders and UpdateCriminalCars write their own speed after the traffic passes. This puts
-	// ApplyPeopleBlocking's limit back on top: FUN_0049be50 blocks those cars like any other.
+	// the limit from the people and cars in front back on top: FUN_0049be50 blocks those cars like any other.
 	void ApplyBlocksToFleeingCars();
 	void UpdatePedestrianAvoidance();
 
