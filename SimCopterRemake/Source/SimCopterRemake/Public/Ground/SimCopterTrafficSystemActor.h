@@ -171,6 +171,8 @@ struct FSimCopterDispatchVehicle
 	// rendered frame here would swamp the shared 70-slot trajectory pool (which the player's
 	// bucket and cannon also draw from) within a second.
 	float JetTimerSeconds = 0.0f;
+	// Until this police car sorts out the next stuck car (WorkOnTrafficJam). Not serialised.
+	float TrafficTimerSeconds = 0.0f;
 	// Planned road-node route (the original walked FUN_004bef30's back-links instead).
 	TArray<int32> RouteNodes;
 	int32 RouteCursor = 0;
@@ -1185,6 +1187,9 @@ public:
 		float DistanceFromLaneCm,
 		float DeltaSeconds);
 	FVector GetPullOverOffset(const FVector& LaneDirection) const;
+	// CHANGE: police free one car at a time, from up to three tiles away and without touching it.
+	void WorkOnTrafficJam(FSimCopterDispatchVehicle& Vehicle, float DeltaSeconds);
+	bool HasJammedCarNear(const FIntPoint& Tile) const;
 	// FUN_0049fe30 / flag 0x200.
 	bool AddCarToTrafficJam(ASimCopterGroundAgent& Vehicle, int32 EventId);
 	void StartOrJoinTrafficJam(ASimCopterGroundAgent& Vehicle);

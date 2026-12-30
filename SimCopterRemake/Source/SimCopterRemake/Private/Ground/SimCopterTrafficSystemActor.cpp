@@ -1471,7 +1471,8 @@ void ASimCopterTrafficSystemActor::ResolveBlockedCars(const float DeltaSeconds)
 			break;
 
 		case SimCopterTrafficJam::EBlockedCarAction::TurnAround:
-			if (TryTurnAround(*Vehicle))
+			// The jam test mode is for jams that do not sort themselves out.
+			if (!SimCopterJamTest::IsOn() && TryTurnAround(*Vehicle))
 			{
 				State->HeldSeconds = 0.0f;
 			}
@@ -1479,6 +1480,116 @@ void ASimCopterTrafficSystemActor::ResolveBlockedCars(const float DeltaSeconds)
 
 		default:
 			break;
+		}
+	}
+}
+
+bool ASimCopterTrafficSystemActor::HasJammedCarNear(const FIntPoint& Tile) const
+{
+	for (const TWeakObjectPtr<ASimCopterGroundAgent>& AgentPtr : VehicleAgents)
+	{
+		const ASimCopterGroundAgent* Vehicle = AgentPtr.Get();
+		const FSimCopterVehicleTrafficState* State = Vehicle != nullptr
+			? VehicleTrafficStates.Find(TObjectKey<ASimCopterGroundAgent>(Vehicle))
+			: nullptr;
+		FIntPoint CarTile;
+		if (State != nullptr && State->bMissionJammed && !State->bMissionOnFire &&
+			TryGetPeopleTileCoordinateAtWorldLocation(Vehicle->GetActorLocation(), CarTile.X, CarTile.Y) &&
+			FMath::Max(FMath::Abs(CarTile.X - Tile.X), FMath::Abs(CarTile.Y - Tile.Y)) <= SimCopterDispatch::OnSceneScanRadius)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+// CHANGE, not in the original: there a police car has to run into a jammed car to free it, and takes it
+// off the map (FUN_0049be50, result 4). Here it works like the megaphone (FUN_0049d7e0) on the cars
+// around it: first the jammed ones, from the front of the queue, then the ones that are merely stuck.
+void ASimCopterTrafficSystemActor::WorkOnTrafficJam(FSimCopterDispatchVehicle& Vehicle, const float DeltaSeconds)
+{
+	constexpr float SecondsPerCar = 1.5f;
+
+	Vehicle.TrafficTimerSeconds = FMath::Max(0.0f, Vehicle.TrafficTimerSeconds - DeltaSeconds);
+	const ASimCopterGroundAgent* Police = Vehicle.Agent.Get();
+	FIntPoint Tile;
+	if (Police == nullptr || Vehicle.TrafficTimerSeconds > 0.0f || !TryGetDispatchVehicleTile(Vehicle, Tile))
+	{
+		return;
+	}
+
+	if (Vehicle.State == ESimCopterDispatchVehicleState::Responding ||
+		Vehicle.State == ESimCopterDispatchVehicleState::Chasing ||
+		Vehicle.State == ESimCopterDispatchVehicleState::Returning)
+	{
+		// On the road only while the traffic is what holds it up.
+		const FSimCopterVehicleTrafficState* State =
+			VehicleTrafficStates.Find(TObjectKey<ASimCopterGroundAgent>(Police));
+		if (State == nullptr || State->BlockSpeedScale >= 0.5f ||
+			Police->GetCurrentVelocityCmPerSec().Size2D() > VehicleBlockedSpeedThresholdCmPerSec)
+		{
+			return;
+		}
+	}
+	else if (Vehicle.State != ESimCopterDispatchVehicleState::OnScene)
+	{
+		return;
+	}
+	Vehicle.TrafficTimerSeconds = SecondsPerCar;
+
+	struct FCandidate
+	{
+		ASimCopterGroundAgent* Car = nullptr;
+		// 0: jammed with nobody jammed in front of it, 1: jammed further back, 2: only stuck.
+		int32 Order = 0;
+		double DistanceSquared = 0.0;
+	};
+	TArray<FCandidate> Candidates;
+	for (const TWeakObjectPtr<ASimCopterGroundAgent>& AgentPtr : VehicleAgents)
+	{
+		ASimCopterGroundAgent* Car = AgentPtr.Get();
+		const FSimCopterVehicleTrafficState* State = Car != nullptr
+			? VehicleTrafficStates.Find(TObjectKey<ASimCopterGroundAgent>(Car))
+			: nullptr;
+		FIntPoint CarTile;
+		if (State == nullptr || State->bMissionOnFire ||
+			(!State->bMissionJammed && State->HeldSeconds < SimCopterTrafficJam::HornHeldSeconds) ||
+			!TryGetPeopleTileCoordinateAtWorldLocation(Car->GetActorLocation(), CarTile.X, CarTile.Y) ||
+			FMath::Max(FMath::Abs(CarTile.X - Tile.X), FMath::Abs(CarTile.Y - Tile.Y)) > SimCopterDispatch::OnSceneScanRadius)
+		{
+			continue;
+		}
+		const ASimCopterGroundAgent* InFront = State->JamBlocker.Get();
+		const FSimCopterVehicleTrafficState* InFrontState = InFront != nullptr
+			? VehicleTrafficStates.Find(TObjectKey<ASimCopterGroundAgent>(InFront))
+			: nullptr;
+		FCandidate& Candidate = Candidates.AddDefaulted_GetRef();
+		Candidate.Car = Car;
+		Candidate.Order = !State->bMissionJammed ? 2 : (InFrontState != nullptr && InFrontState->bMissionJammed ? 1 : 0);
+		Candidate.DistanceSquared = FVector::DistSquared2D(Car->GetActorLocation(), Police->GetActorLocation());
+	}
+	Candidates.Sort([](const FCandidate& A, const FCandidate& B)
+	{
+		return A.Order != B.Order ? A.Order < B.Order : A.DistanceSquared < B.DistanceSquared;
+	});
+
+	for (const FCandidate& Candidate : Candidates)
+	{
+		if (Candidate.Order < 2)
+		{
+			if (ReleaseJammedCar(*Candidate.Car))
+			{
+				return;
+			}
+		}
+		else if (TryTurnAround(*Candidate.Car))
+		{
+			if (FSimCopterVehicleTrafficState* State =
+				VehicleTrafficStates.Find(TObjectKey<ASimCopterGroundAgent>(Candidate.Car)))
+			{
+				State->HeldSeconds = 0.0f;
+			}
+			return;
 		}
 	}
 }
@@ -5664,8 +5775,9 @@ bool ASimCopterTrafficSystemActor::RunDispatchOnSceneAction(SimCopterDispatch::E
 			int32 EventId = INDEX_NONE;
 			if (Missions->TryFindNearestJamTile(Tile, SimCopterDispatch::OnSceneScanRadius, JamTile, EventId))
 			{
+				// WorkOnTrafficJam does the clearing, one car at a time.
 				Vehicle.TargetEventId = EventId;
-				bActed |= Missions->ClearTrafficJamEvent(EventId);
+				bActed = true;
 			}
 		}
 
@@ -5779,6 +5891,10 @@ void ASimCopterTrafficSystemActor::UpdateOneDispatchVehicle(SimCopterDispatch::E
 	// The original updates the marker inside this same tick, off the state it is about to act
 	// on, so it appears the frame the unit is dispatched and clears the frame it arrives.
 	UpdateDispatchMarker(Service, Vehicle);
+	if (Service == SimCopterDispatch::EService::Police)
+	{
+		WorkOnTrafficJam(Vehicle, DeltaSeconds);
+	}
 
 	Vehicle.Agent->SetChaseSpeedMultiplier(Vehicle.State == ESimCopterDispatchVehicleState::Chasing
 		? SimCopterCriminalCar::ChaseSpeedMultiplier
@@ -5970,7 +6086,9 @@ void ASimCopterTrafficSystemActor::UpdateOneDispatchVehicle(SimCopterDispatch::E
 			// The same ten tiles both programs use for their class-11 probe: anyone still walking
 			// in is still a passenger this car is waiting on.
 			const float BoardingRadiusCm = GetPeopleWorldCmPerOriginalUnit() * 64.0f * 10.0f;
-			if (bOfficerAboard &&
+			FIntPoint SceneTile;
+			const bool bJamLeft = TryGetDispatchVehicleTile(Vehicle, SceneTile) && HasJammedCarNear(SceneTile);
+			if (bOfficerAboard && !bJamLeft &&
 				(CarAgent == nullptr || !HasArrestedCriminalNear(CarAgent->GetActorLocation(), BoardingRadiusCm)))
 			{
 				Vehicle.bOfficerDeployed = false;
@@ -7618,11 +7736,15 @@ void ASimCopterTrafficSystemActor::ApplyTrafficJamQueue(const float DeltaSeconds
 		// never against the jam. That distinction is the whole point: with everyone measuring
 		// against the jam's own position, every car in the queue wants the same piece of road.
 		float SpeedScale = 0.0f;
+		if (Entry.BlockerIndex != INDEX_NONE)
+		{
+			// A jammed car needs it too: the police free the front of the queue first.
+			Entry.State->JamBlocker = Entries[Entry.BlockerIndex].Vehicle;
+		}
 		if (!Entry.bJammed && Entry.BlockerIndex != INDEX_NONE)
 		{
 			const FJamQueueEntry& Leader = Entries[Entry.BlockerIndex];
 			Entry.State->bJamQueued = true;
-			Entry.State->JamBlocker = Leader.Vehicle;
 			SpeedScale = SimCopterTrafficJam::GetQueueSpeedScale(
 				Entry.BlockerForwardDistanceCm,
 				SimCopterTrafficJam::GetQueueHoldDistanceCm(Entry.RadiusCm, Leader.RadiusCm, CmPerOriginalUnit),
