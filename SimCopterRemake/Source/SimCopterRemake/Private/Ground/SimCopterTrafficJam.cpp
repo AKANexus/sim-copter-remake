@@ -95,4 +95,73 @@ float GetStoppingSpeedScale(const float GapCm, const float BrakingDistanceCm)
 {
 	return FMath::Sqrt(FMath::Clamp(GapCm / FMath::Max(1.0f, BrakingDistanceCm), 0.0f, 1.0f));
 }
+
+float GetDistanceToCarAheadCm(
+	const TConstArrayView<FVector2D> Path,
+	const FVector2D& OtherLocation,
+	const FVector2D& OtherHeading,
+	const float RadiiSumCm)
+{
+	float Travelled = 0.0f;
+	for (int32 Index = 0; Index + 1 < Path.Num(); ++Index)
+	{
+		const FVector2D Segment = Path[Index + 1] - Path[Index];
+		const float Length = static_cast<float>(Segment.Size());
+		if (Length <= KINDA_SMALL_NUMBER)
+		{
+			continue;
+		}
+
+		const float HeadingDot = static_cast<float>(FVector2D::DotProduct(Segment / Length, OtherHeading));
+		if (IsSameDirectionBlocker(HeadingDot, /*YieldCount=*/0))
+		{
+			const FVector2D Points[] = { Path[Index], Path[Index + 1] };
+			const float Along = GetDistanceAlongPathCm(
+				Points, OtherLocation, RadiiSumCm * GetHeadingBlockScale(HeadingDot));
+			if (Along >= 0.0f)
+			{
+				return Travelled + Along;
+			}
+		}
+		Travelled += Length;
+	}
+	return -1.0f;
+}
+
+void RemoveCircularWaits(TArray<FCarWait>& Waits, const int32 NumCars)
+{
+	TArray<TArray<int32>> BlockersByCar;
+	BlockersByCar.SetNum(NumCars);
+	TArray<FCarWait> Kept;
+	Kept.Reserve(Waits.Num());
+
+	for (const FCarWait& Wait : Waits)
+	{
+		// Does the blocker already wait for this car, directly or through others?
+		bool bCircular = false;
+		TArray<int32> Pending;
+		TSet<int32> Seen;
+		Pending.Add(Wait.Blocker);
+		while (Pending.Num() > 0 && !bCircular)
+		{
+			const int32 Car = Pending.Pop();
+			if (Seen.Contains(Car))
+			{
+				continue;
+			}
+			Seen.Add(Car);
+			bCircular = Car == Wait.Waiter;
+			for (const int32 Next : BlockersByCar[Car])
+			{
+				Pending.Add(Next);
+			}
+		}
+		if (!bCircular)
+		{
+			BlockersByCar[Wait.Waiter].Add(Wait.Blocker);
+			Kept.Add(Wait);
+		}
+	}
+	Waits = MoveTemp(Kept);
+}
 }

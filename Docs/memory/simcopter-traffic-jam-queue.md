@@ -67,6 +67,19 @@ Other numbers off the same pair:
   takes its own branch at the top of the function and rolls `rand() & 0xf` every update with no
   time gate. The remake had only the second one.
 
+## Cars stop behind the car in front (Original AI mode)
+
+`ApplyCarBlocking` replaces `ApplyVehicleFollowing` in the default mode. It finds the car ahead along
+the route, stops at the same hold distance as the jam queue, and applies to every car, not only to a
+jam. `ResolveVehicleOverlaps` no longer pushes anybody there: `FUN_0049ee30` only reports the touch.
+
+- Two cars touching at an angle: the one that is further along goes first. A stand-in for the
+  `veh+0x127` yield counter, until that is ported.
+- `RemoveCircularWaits` guarantees that a circle of cars never waits for itself.
+- **Stopped cars block the road.** The original ignores them (flags `0x30`) because they pull over
+  (`FUN_0049ed20`), which is not ported.
+- A car held here does not sound its horn; only the jam queue counts `JamHeldSeconds`.
+
 ## What was wrong in the remake
 
 Nothing *created* the pile-up on purpose — three separate systems did between them:
@@ -100,8 +113,8 @@ braking survives; the passes that would move a car sideways all check `IsVehicle
    the whole fix: measuring against the jam's own position makes every car want the same road.
 
 Supporting changes: `ApplyVehicleFollowing` skips `bJamQueued` cars entirely (its creep is what
-closed the queue up); `ResolveVehicleOverlaps` pushes only the **follower** and adds no impulse when
-either car is held; `UpdateVehicleBlockageRecovery` and `ApplyTrafficLights` both skip held cars; a
+closed the queue up); in Modernized mode `ResolveVehicleOverlaps` pushes only the **follower** and
+adds no impulse when either car is held; `UpdateVehicleBlockageRecovery` and `ApplyTrafficLights` both skip held cars; a
 car joining the queue has any bypass in flight cancelled.
 
 **The one divergence is deliberate and named in `GetQueueSpeedScale`:** the original is physics-less
@@ -115,9 +128,9 @@ and stops dead, but the remake's cars carry velocity, so the approach is a quadr
   queue and blockage recovery never ran in the first place. Do not read a jam's behaviour off it.
 * `bMissionOnFire` also sets `bMissionJammed`, so **a burning car forms a proper queue too**. That
   is correct.
-* Emergency vehicles are not in `VehicleAgents` (they are the dispatch pools), so the jam queue does
-  not include them and they still drive through. Pre-existing, unchanged, and worth knowing before
-  chasing "the ambulance ignored my jam".
+* Emergency vehicles are not in `VehicleAgents` (they are the dispatch pools), so no traffic pass
+  includes them: they drive through the queue, and ordinary cars drive through them. Pre-existing,
+  unchanged, and worth knowing before chasing "the ambulance ignored my jam".
 
 Related: [[simcopter-people-logic-next]] (the traffic AI port), [[simcopter-emergency-dispatch]],
 [[simcopter-sound]] (the horn ids).

@@ -148,3 +148,43 @@ bool FSimCopterTrafficPeopleBlockingTest::RunTest(const FString& Parameters)
 
 	return true;
 }
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FSimCopterTrafficCarBlockingTest,
+	"SimCopter.Traffic.CarBlocking",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FSimCopterTrafficCarBlockingTest::RunTest(const FString& Parameters)
+{
+	constexpr float RadiiSum = 2.0f * VehicleRadiusCm;
+	const FVector2D East(1.0, 0.0);
+	const FVector2D West(-1.0, 0.0);
+	const FVector2D North(0.0, 1.0);
+	const FVector2D Path[] = { FVector2D(0.0, 0.0), FVector2D(400.0, 0.0), FVector2D(400.0, 400.0) };
+
+	TestEqual(TEXT("The car in front"), GetDistanceToCarAheadCm(Path, FVector2D(200.0, 5.0), East, RadiiSum), 200.0f, 0.01f);
+	TestEqual(TEXT("The car in front, already round the corner"), GetDistanceToCarAheadCm(Path, FVector2D(400.0, 100.0), North, RadiiSum), 500.0f, 0.01f);
+	TestTrue(TEXT("Oncoming traffic does not block"), GetDistanceToCarAheadCm(Path, FVector2D(200.0, 0.0), West, RadiiSum) < 0.0f);
+	TestTrue(TEXT("Nor does the other lane, 160 cm away"), GetDistanceToCarAheadCm(Path, FVector2D(200.0, 160.0), East, RadiiSum) < 0.0f);
+	TestTrue(TEXT("Nor does a car crossing"), GetDistanceToCarAheadCm(Path, FVector2D(200.0, 0.0), North, RadiiSum) < 0.0f);
+	TestTrue(TEXT("Nor does the car behind"), GetDistanceToCarAheadCm(Path, FVector2D(-50.0, 0.0), East, RadiiSum) < 0.0f);
+
+	// 0 waits for 1, 1 for 2, 2 for 0: the last one has to go. 3 waits for 0 and is no part of it.
+	TArray<FCarWait> Waits;
+	const int32 Pairs[][2] = { { 0, 1 }, { 1, 2 }, { 2, 0 }, { 3, 0 } };
+	for (const int32 (&Pair)[2] : Pairs)
+	{
+		FCarWait Wait;
+		Wait.Waiter = Pair[0];
+		Wait.Blocker = Pair[1];
+		Waits.Add(Wait);
+	}
+	RemoveCircularWaits(Waits, 4);
+	TestEqual(TEXT("Only the wait that closes the circle is dropped"), Waits.Num(), 3);
+	for (const FCarWait& Wait : Waits)
+	{
+		TestTrue(TEXT("Car 2 is free to go"), Wait.Waiter != 2);
+	}
+
+	return true;
+}

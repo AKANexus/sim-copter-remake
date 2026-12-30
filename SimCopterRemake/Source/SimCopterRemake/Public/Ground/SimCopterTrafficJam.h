@@ -136,4 +136,34 @@ SIMCOPTERREMAKE_API float GetDistanceAlongPathCm(
 // The square root is what constant braking looks like, so the car arrives at the stop instead of
 // creeping towards it.
 SIMCOPTERREMAKE_API float GetStoppingSpeedScale(float GapCm, float BrakingDistanceCm);
+
+// --- The car in front ----------------------------------------------------------------------------
+
+// Route distance from a car to another one ahead of it, or a negative number if the other is not in
+// its way. Same rules as FUN_0049ee30: only cars going the same way count, and the room they take up
+// shrinks with the angle between the two.
+//
+// DIVERGENCE: "the same way" is measured against the route at the point where the other car is, not
+// against this car's heading. The remake's cars start to brake far enough back for the road to have
+// turned in between.
+SIMCOPTERREMAKE_API float GetDistanceToCarAheadCm(
+	TConstArrayView<FVector2D> Path,
+	const FVector2D& OtherLocation,
+	const FVector2D& OtherHeading,
+	float RadiiSumCm);
+
+// One car waiting for another. Both are indices into the caller's list of cars.
+struct FCarWait
+{
+	int32 Waiter = 0;
+	int32 Blocker = 0;
+	float SpeedScale = 1.0f;
+};
+
+// Drops every wait that would close a circle of cars all waiting for one another, so that at least
+// one of them can always go. Earlier entries win.
+//
+// DIVERGENCE: the original has no such check. Its cars leave a deadlock through the yield counter at
+// veh+0x127 or the U-turn after 20 seconds, and neither is ported.
+SIMCOPTERREMAKE_API void RemoveCircularWaits(TArray<FCarWait>& Waits, int32 NumCars);
 }
