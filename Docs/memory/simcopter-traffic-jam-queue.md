@@ -37,7 +37,8 @@ Port: `OrderCarsToMakeWay`, `TryOrderPullOver`, `UpdatePullOver`.
 
 ## CHANGE: police clear a jam from where they stand (fork only)
 
-Not in the original. A police car that has arrived, or that traffic holds up on the way, frees a car
+Not in the original. A police car that has arrived (an F5 car waiting at the spotlight counts), or
+that traffic holds up on the way, frees a car
 every 1.5 s within three tiles, jammed ones first and from the front of the queue, then makes the ones
 that are merely stuck turn round (`WorkOnTrafficJam`). No car disappears. It replaces the old
 shortcut that ended the whole jam the moment the police arrived. The car does not drive home while a
