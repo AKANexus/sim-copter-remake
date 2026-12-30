@@ -188,3 +188,33 @@ bool FSimCopterTrafficCarBlockingTest::RunTest(const FString& Parameters)
 
 	return true;
 }
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FSimCopterTrafficBlockedCarTest,
+	"SimCopter.Traffic.BlockedCar",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FSimCopterTrafficBlockedCarTest::RunTest(const FString& Parameters)
+{
+	TestTrue(TEXT("Two seconds behind a jammed car is still waiting"),
+		GetBlockedCarAction(2.0f, true, false, 1, 0) == EBlockedCarAction::Wait);
+	TestTrue(TEXT("After that half of them join the jam"),
+		GetBlockedCarAction(2.1f, true, false, 1, 4) == EBlockedCarAction::JoinJam);
+	TestTrue(TEXT("And the other half want to turn round"),
+		GetBlockedCarAction(2.1f, true, false, 1, 5) == EBlockedCarAction::TurnAround);
+	TestTrue(TEXT("Any other blockage is waited out for 20 seconds"),
+		GetBlockedCarAction(20.0f, false, false, 1, 0) == EBlockedCarAction::Wait);
+	TestTrue(TEXT("1 in 32 then starts a jam in an easy city"),
+		GetBlockedCarAction(20.1f, false, false, 1, 32) == EBlockedCarAction::StartJam);
+	TestTrue(TEXT("The rest want to turn round"),
+		GetBlockedCarAction(20.1f, false, false, 1, 31) == EBlockedCarAction::TurnAround);
+	TestTrue(TEXT("A harder city jams sooner"),
+		GetBlockedCarAction(20.1f, false, false, 3, 8) == EBlockedCarAction::StartJam);
+	TestTrue(TEXT("The helicopter gets 30 seconds"),
+		GetBlockedCarAction(29.0f, false, true, 1, 0) == EBlockedCarAction::Wait);
+
+	TestTrue(TEXT("A straight road"), CanTurnAroundOnTile(0x1D));
+	TestFalse(TEXT("A bend"), CanTurnAroundOnTile(0x23));
+	TestFalse(TEXT("A crossroads"), CanTurnAroundOnTile(0x2B));
+	return true;
+}

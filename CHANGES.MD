@@ -15,6 +15,15 @@ project, and which PR brought it in.
 
 ## Registrados
 
+### Traffic on Unreal's MassTraffic
+
+Replace the traffic rules with MassTraffic, the traffic system Epic made for its City Sample. It already
+has lanes, following distances and traffic lights.
+
+**Why it waits.** It would have to be fitted to this game: lanes built from any SimCity 2000 city, and the
+Speeder, the burglar, dispatched vehicles, the megaphone and traffic jams on top. The current rules are
+being corrected first, in [FIXES.MD](FIXES.MD#vehicle-driving). Come back to this if that is not enough.
+
 ### Firefighter radio
 
 A radio voice for the firefighters, like the ones the police and the paramedics have.
@@ -26,6 +35,34 @@ timers, fuel use and so on) while the player adjusts the chase camera with the s
 `W` `A` `S` `D` `Q` `E` `R` `F`. Leaving the mode unpauses everything.
 
 ## Em andamento
+
+### Emergency lights light the street
+
+[PR 35](https://github.com/AKANexus/sim-copter-remake/pull/35), open. Not built or tested in the game yet.
+
+The flashing lights of dispatched police cars, fire trucks and ambulances light the street around them a
+little. The original has no such light. `SimCopter.Dispatch.RoofLightGlow` in the console sets the
+strength: 1 is the default, 0 is off.
+
+The ambulance also gets two red and two white lamps on its roof, because its original model has none.
+
+**Builds on** the police lights fix in [FIXES.MD](FIXES.MD#police-cars-have-no-flashing-lights)
+([PR 34](https://github.com/AKANexus/sim-copter-remake/pull/34)).
+
+### Traffic jam test mode
+
+[PR 33](https://github.com/AKANexus/sim-copter-remake/pull/33), open. Not built or tested in the game yet.
+
+`SimCopter.Traffic.JamTest 1` in the console, or **Jam test** in the debug panel (`Ctrl+Alt+D`), crowds
+the streets for testing traffic jams. `SimCopter.Traffic.JamTest 0` goes back to normal traffic. It is
+always off when the game starts.
+
+| | Normal | Jam test |
+| --- | --- | --- |
+| Cars | 160, up to 65 tiles from the player | 600, up to 20 tiles from the player |
+| A traffic jam nobody clears | Ends after 90 seconds, or when the player flies away from it | Never ends |
+
+The megaphone and the police still clear jams. `SimCopter.Traffic.JamTestCars` sets the number of cars.
 
 ## Encerrados
 

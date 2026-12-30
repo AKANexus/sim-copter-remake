@@ -13,8 +13,8 @@
 //
 //   1. A BLOCKED CAR DOES NOT MOVE. Any result but 0 skips the advance entirely; FUN_0049be50
 //      accumulates the held time at veh+0xaf and does nothing else until it reaches 20 s
-//      (0x140001), when the car tries to reroute (FUN_0049ea70) or - for the emergency pools only -
-//      rolls the 1-in-(0x40 >> difficulty) that raises a jam mission. There is no nudging, no lane
+//      (0x140001), when an ordinary car turns round (FUN_0049ea70) or rolls the
+//      1-in-(0x40 >> difficulty) that raises a jam mission. There is no nudging, no lane
 //      change and no backing up anywhere in it. Cars stack up nose to tail behind whatever stopped,
 //      which is what a SimCopter jam looks like.
 //
@@ -164,6 +164,47 @@ struct FCarWait
 // one of them can always go. Earlier entries win.
 //
 // DIVERGENCE: the original has no such check. Its cars leave a deadlock through the yield counter at
-// veh+0x127 or the U-turn after 20 seconds, and neither is ported.
+// veh+0x127, which is not ported, or the U-turn after 20 seconds.
 SIMCOPTERREMAKE_API void RemoveCircularWaits(TArray<FCarWait>& Waits, int32 NumCars);
+
+// --- Blocked for too long ------------------------------------------------------------------------
+//
+// What an ordinary car does about being blocked (FUN_0049be50). The held time at veh+0xaf starts
+// over as soon as the car moves; until it moves, the dice are rolled again on every update.
+
+// 0x20000: behind a car that is part of a jam (flag 0x200).
+constexpr float JoinJamHeldSeconds = 2.0f;
+// 0x1e0001: behind the player's helicopter (result 7). Everything else is RerouteHeldSeconds.
+constexpr float HelicopterHeldSeconds = 30.0f;
+// The original's longest frame, 0xccc. Rolling at that rate keeps the odds independent of the
+// remake's frame rate.
+constexpr float BlockedRollSeconds = 0.05f;
+// FUN_004a2240: a car that would start a jam joins the one within three rings of tiles instead.
+constexpr int32 JoinNearbyJamRings = 3;
+
+enum class EBlockedCarAction : uint8
+{
+	Wait,
+	TurnAround, // FUN_0049ea70 and FUN_0049e9a0, if there is room for it
+	JoinJam,    // FUN_0049fe30 with the jam of the car in front
+	StartJam    // FUN_004a9a10(0x800), or the jam next door
+};
+
+// Roll is any non-negative random number.
+SIMCOPTERREMAKE_API EBlockedCarAction GetBlockedCarAction(
+	float HeldSeconds,
+	bool bBehindJammedCar,
+	bool bBehindHelicopter,
+	int32 DifficultyTier,
+	int32 Roll);
+
+// FUN_0049ea70: no U-turn on bends, junctions or crossroads (0x23 to 0x2b).
+SIMCOPTERREMAKE_API bool CanTurnAroundOnTile(uint8 BuildingId);
+
+// --- Making way ----------------------------------------------------------------------------------
+
+// FUN_0049ed20: a car that is told to stop first moves up to 0xd0000 to the side.
+constexpr float PullOverOriginalUnits = 13.0f;
+// FUN_0049e0c0: it drives on 0x40000 after the last order.
+constexpr float PullOverWaitSeconds = 4.0f;
 }

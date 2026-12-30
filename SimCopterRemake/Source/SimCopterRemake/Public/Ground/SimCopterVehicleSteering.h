@@ -33,4 +33,12 @@ SIMCOPTERREMAKE_API float GetSteeredYawDegrees(
 // Is the target beside or behind the car, and close? Then turning back for it would be a full circle
 // in the middle of the road, and the car should carry on to the next one.
 SIMCOPTERREMAKE_API bool HasPassedTarget(const FVector2D& ToTarget, const FVector2D& Forward);
+
+// Where the lane of one straight road meets the lane of the next, relative to where the two centre
+// lines meet. Directions are unit vectors in the city's local space, where a car keeps to (-Y, X) of
+// its direction of travel. Not meant for a U-turn, where the two lanes never meet.
+SIMCOPTERREMAKE_API FVector2D GetLaneCornerOffset(
+	const FVector2D& Incoming,
+	const FVector2D& Outgoing,
+	float LaneOffsetCm);
 }

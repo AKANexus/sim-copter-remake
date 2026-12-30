@@ -32,6 +32,11 @@ Fixes that already have code:
 | [Traffic generation](#traffic-generation) | Yes | Yes | No, waiting for my review |
 | [Officer never tickets the Speeder](#officer-never-tickets-the-speeder) | Yes | Yes | No, waiting for my review |
 | [Car headlights stay on during the day](#car-headlights-stay-on-during-the-day) | Yes | Yes | No, waiting for my review |
+| [Cars run people over](#cars-run-people-over) | No, PR open | No | No |
+| [Vehicles ignore the vehicles in front of them](#vehicles-ignore-the-vehicles-in-front-of-them) | No, PR open | No | No |
+| [Cars stop for the debug camera](#cars-stop-for-the-debug-camera) | No, PR open | No | No |
+| [Vehicles skate along the streets](#vehicles-skate-along-the-streets) | No, PR open | No | No |
+| [Police cars have no flashing lights](#police-cars-have-no-flashing-lights) | No, PR open | No | No |
 | [Black trees and signs](#black-trees-and-signs) | No, on hold | No | No |
 
 The first sixteen compile in Unreal. Their automation tests have not been run.
@@ -40,33 +45,24 @@ The first sixteen compile in Unreal. Their automation tests have not been run.
 
 ### Vehicle driving
 
-Six bugs that may share one solution: improving or rewriting the vehicle AI. They are listed
-separately so each can be checked on its own.
+Decided on 2026-12-30: correct the current rules one at a time instead of rewriting the vehicle AI. The
+first four corrections are in [Em andamento](#em-andamento). Intersections come next. Replacing the
+rules with Unreal's own traffic system is kept as an idea in [CHANGES.MD](CHANGES.MD).
 
-#### Vehicles skate along the streets
+#### Intersections are always chaotic
 
-**Bug.** Vehicles slide too much while driving.
+**Bug.** Vehicles do not take turns at intersections.
 
-**Original game, from memory.** Vehicles did not steer through curves: their 0,0,0 point was always
-aligned with the road they were on.
-
-**Wanted.** Keep the original project's idea of more natural driving, but without the skating.
-
-#### Vehicles ignore the vehicles in front of them
-
-**Bug.** Vehicles do not respect other vehicles ahead. Intersections are always chaotic.
+**Original game, from the decompile.** A vehicle does not enter an intersection tile that another one
+holds (`FUN_0049ee30` result 1). An ordinary car that has been blocked for 20 seconds makes a U-turn or
+becomes a traffic jam (`FUN_0049be50`, `FUN_0049ea70`).
 
 #### Vehicles get too close to burning vehicles
 
 **Bug.** Vehicles drive up far too close to a vehicle that is on fire.
 
-#### Vehicle drives between houses to avoid a riot
-
-**Bug.** A vehicle left the road and drove between the houses to get around a crowd marked as a
-riot.
-
-**To confirm.** In the screenshot the vehicle is white with a red bar on the roof, so it looks like
-an emergency vehicle. Check whether ordinary traffic does the same.
+**Related.** With [PR 31](https://github.com/AKANexus/sim-copter-remake/pull/31) they stop behind it like
+behind any other car. Check whether that is far enough.
 
 #### Cars do not make way for emergency vehicles
 
@@ -140,6 +136,124 @@ bake.
 **Workaround.** Run the bake script.
 
 ## Em andamento
+
+The next four are meant to be tested together. The branch
+[`claude/traffic-test`](https://github.com/AKANexus/sim-copter-remake/tree/claude/traffic-test) is this fork's `main` plus
+all of them, for testing only.
+
+### Cars run people over
+
+- **Status:** PR open. Not compiled in Unreal and not tested in the game yet.
+- **Original issue:** none known
+- **Fork PR:** [PR 29](https://github.com/AKANexus/sim-copter-remake/pull/29)
+- **Branch to send:** [`claude/project-thread-3njatc`](https://github.com/AKANexus/sim-copter-remake/tree/claude/project-thread-3njatc)
+
+**Bug.** Cars drive over people. They react only to rioters, and steer round those without checking that
+they stay on the road: one was seen driving between the houses.
+
+**Original game, from the decompile.** A person in the road stops the car (`FUN_0049ee30` result 3,
+`FUN_0049be50`). It never steers round anybody.
+
+**Cause.** The project's notes said, wrongly, that the original's cars cannot see people.
+
+**Fix.** Cars brake, stop in their lane and wait for whoever is in the road. Somebody who steps out right
+in front of a car can still be hit.
+
+**How to test.** At a riot, cars should stop in their lane and never leave the road. They should not stop
+for people who are only on the pavement, above all at corners.
+
+**Known limit.** A car waits for as long as somebody stands in front of it. Dispatched vehicles are not
+changed.
+
+### Vehicles ignore the vehicles in front of them
+
+- **Status:** PR open. Not compiled in Unreal and not tested in the game yet.
+- **Original issue:** none known
+- **Fork PR:** [PR 31](https://github.com/AKANexus/sim-copter-remake/pull/31)
+- **Branch to send:** [`claude/traffic-follow-stop`](https://github.com/AKANexus/sim-copter-remake/tree/claude/traffic-follow-stop)
+  It sits on top of the branch from [Cars run people over](#cars-run-people-over), so that one goes
+  first.
+
+**Bug.** Cars drive into the car in front and push it.
+
+**Original game, from the decompile.** A car with another ahead of it, going the same way, does not move
+(`FUN_0049ee30` result 4). Cars that touch are never pushed.
+
+**Cause.** `ApplyVehicleFollowing` never went below 12% of the speed, and `ResolveVehicleOverlaps`
+pushed cars apart.
+
+**Fix.** Cars stop behind the one ahead, and nobody is pushed. When two touch at an angle, the one that is
+further along goes first.
+
+**How to test.** Queues should stop with a gap and drive off again. Watch an intersection for a few
+minutes: queues should keep dissolving.
+
+**Known limit.** Cars can still overlap at intersections, and wait for as long as the car in front is
+stopped. Dispatched vehicles and the other cars still drive through each other.
+
+### Cars stop for the debug camera
+
+- **Status:** PR open. Not compiled in Unreal and not tested in the game yet.
+- **Original issue:** none known
+- **Fork PR:** [PR 30](https://github.com/AKANexus/sim-copter-remake/pull/30)
+- **Branch to send:** [`claude/traffic-free-camera`](https://github.com/AKANexus/sim-copter-remake/tree/claude/traffic-free-camera)
+
+**Bug.** Cars stop in front of the debug camera.
+
+**Cause.** `ApplyPlayerRoadBlocking` asks Unreal for the player's pawn, which can be the debug camera's
+own. Not confirmed in a running game.
+
+**Fix.** Look for the helicopter or the pilot on foot instead.
+
+**How to test.** Put the debug camera at car height in a street: cars should drive through it. They
+should still stop for the helicopter and for the pilot.
+
+### Vehicles skate along the streets
+
+- **Status:** PR open. Not compiled in Unreal and not tested in the game yet.
+- **Original issue:** none known
+- **Fork PR:** [PR 32](https://github.com/AKANexus/sim-copter-remake/pull/32)
+- **Branch to send:** [`claude/vehicle-steering`](https://github.com/AKANexus/sim-copter-remake/tree/claude/vehicle-steering)
+
+**Bug.** Vehicles slide too much while driving.
+
+**Original game, from the decompile.** A car's position and rotation come from the same entry of a fixed
+path (`FUN_0049e700`), so it cannot slide.
+
+**Cause.** `ASimCopterGroundAgent::UpdateMovement` turned the body in about 0.2 seconds, but took about a
+second to turn the movement.
+
+**Fix.** Vehicles always move the way they point, and turn by driving round a curve. The remake's free
+curves are kept.
+
+**How to test.** Follow cars through turns, dead ends, diagonal roads and corners close together. No car
+should slide, circle or leave the road. Check that a police car still reaches its call.
+
+### Police cars have no flashing lights
+
+- **Status:** PR open. Not compiled in Unreal and not tested in the game yet.
+- **Original issue:** none known
+- **Fork PR:** [PR 34](https://github.com/AKANexus/sim-copter-remake/pull/34)
+- **Branch to send:** [`claude/project-thread-3mgtnr`](https://github.com/AKANexus/sim-copter-remake/tree/claude/project-thread-3mgtnr)
+
+**Bug.** Dispatched police cars have no flashing red and blue lights on the roof. Fire trucks lack
+theirs too.
+
+**Original game, from the decompile.** The lights are on from the station (`FUN_004be0c0`) until the
+vehicle is sent home (`FUN_004bdb50`), so they also flash at the scene. An ambulance keeps them on all
+the way back.
+
+**Cause.** The lights are marked in the car's model, but the remake never read those marks for vehicles,
+only for the helicopter and the buildings.
+
+**Fix.** Police cars and fire trucks read the marks and follow the original's rule. The size of the lamps
+is the remake's. The ambulance's original model has no lights, so it stays without. Its lamps and the light
+on the street are in [CHANGES.MD](CHANGES.MD#emergency-lights-light-the-street).
+
+**How to test.** Call the police with F4 and with F5. The lights should flash red and blue on the way and
+at the scene, and go out when the car heads back. Repeat with a fire truck (F2).
+
+**Known limit.** Cars in replays do not show the lights.
 
 ### Car headlights stay on during the day
 
