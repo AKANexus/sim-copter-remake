@@ -5,6 +5,7 @@
 #include "Audio/SimCopterAudioSubsystem.h"
 #include "Camera/PlayerCameraManager.h"
 #include "City/SimCity2000CityActor.h"
+#include "City/SimCopterDayNight.h"
 #include "City/SimCopterEffectExposure.h"
 #include "Components/AudioComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -348,6 +349,14 @@ void ASimCopterGroundAgent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	{
 		SimCopterLowPower::OnChanged().Remove(LowPowerChangedHandle);
 		LowPowerChangedHandle.Reset();
+	}
+	if (NightAlphaChangedHandle.IsValid())
+	{
+		if (USimCopterDayNightSubsystem* DayNight = USimCopterDayNightSubsystem::Get(this))
+		{
+			DayNight->OnNightAlphaChanged().Remove(NightAlphaChangedHandle);
+		}
+		NightAlphaChangedHandle.Reset();
 	}
 
 	Super::EndPlay(EndPlayReason);
@@ -6301,7 +6310,8 @@ void ASimCopterGroundAgent::ConfigureVehicleHeadlights(const FBox& VehicleLocalB
 		USpotLightComponent* Light = Lights[Index];
 		Light->SetRelativeLocation(FVector(FrontX, SideSigns[Index] * SideY, HeadlightZ));
 		Light->SetRelativeRotation(BeamRotation);
-		Light->SetIntensity(HeadlightIntensity);
+		// The intensity is RefreshHeadlights' business, below: it follows the hour.
+		//
 		// Exposure independent, like every other gameplay light here: 9,000 unitless is ~14 candelas
 		// once the engine converts it, and the level's day sequence runs the sun at 120,000 lux, so
 		// the raw beam contributes nothing a tonemapper can show. See SearchLightExposureCompensation.
@@ -6316,29 +6326,55 @@ void ASimCopterGroundAgent::ConfigureVehicleHeadlights(const FBox& VehicleLocalB
 	}
 
 	bVehicleHeadlightsConfigured = true;
-	RefreshHeadlightVisibility();
+	RefreshHeadlights();
 
 	// Subscribed here rather than in BeginPlay so only vehicles are on the list: the city's agents
 	// are mostly pedestrians, and they have no headlights to refresh.
 	if (!LowPowerChangedHandle.IsValid())
 	{
 		LowPowerChangedHandle = SimCopterLowPower::OnChanged().AddWeakLambda(
-			this, [this](bool) { RefreshHeadlightVisibility(); });
+			this, [this](bool) { RefreshHeadlights(); });
+	}
+	if (!NightAlphaChangedHandle.IsValid())
+	{
+		if (USimCopterDayNightSubsystem* DayNight = USimCopterDayNightSubsystem::Get(this))
+		{
+			NightAlphaChangedHandle = DayNight->OnNightAlphaChanged().AddWeakLambda(
+				this, [this](float) { RefreshHeadlights(); });
+		}
 	}
 }
 
-void ASimCopterGroundAgent::RefreshHeadlightVisibility()
+float ASimCopterGroundAgent::ComputeHeadlightIntensityScale(const float NightAlpha)
 {
-	const bool bVisible =
-		bVehicleHeadlightsConfigured && bEnableVehicleHeadlights && !SimCopterLowPower::IsEnabled();
+	// USimCopterStreetLightsComponent::MinimumVisibleScale, so the cars and the lamps start together.
+	constexpr float MinimumVisibleScale = 0.02f;
+	const float Scale = FMath::Clamp(NightAlpha, 0.0f, 1.0f);
+	return Scale < MinimumVisibleScale ? 0.0f : Scale;
+}
 
-	if (HeadlightLeft != nullptr)
+void ASimCopterGroundAgent::RefreshHeadlights()
+{
+	float Scale = 0.0f;
+	if (bVehicleHeadlightsConfigured && bEnableVehicleHeadlights && !SimCopterLowPower::IsEnabled())
 	{
-		HeadlightLeft->SetVisibility(bVisible);
+		// Lit when there is no clock to ask, as the street lamps are.
+		const USimCopterDayNightSubsystem* DayNight = USimCopterDayNightSubsystem::Get(this);
+		Scale = ComputeHeadlightIntensityScale(DayNight != nullptr ? DayNight->GetNightAlpha() : 1.0f);
 	}
-	if (HeadlightRight != nullptr)
+
+	const bool bVisible = Scale > 0.0f;
+	for (USpotLightComponent* Light : {HeadlightLeft.Get(), HeadlightRight.Get()})
 	{
-		HeadlightRight->SetVisibility(bVisible);
+		if (Light == nullptr)
+		{
+			continue;
+		}
+		if (bVisible)
+		{
+			Light->SetIntensity(HeadlightIntensity * Scale);
+		}
+		Light->SetVisibility(bVisible);
 	}
 }
 

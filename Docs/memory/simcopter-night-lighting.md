@@ -34,7 +34,9 @@ are: **550 of them across the three `SIM3D*.MAX` files, and not one is on a buil
 So type 11 is "translucent card", and at night the original simply stops hiding the light ones. The
 remake already renders headlights as real spotlights
 ([population rendering](simcopter-population-rendering.md)) and the rotor disc through
-`M_SimCopterRotorDisc`, so nothing here needed a new mechanism.
+`M_SimCopterRotorDisc`, so nothing here needed a new mechanism. The spotlights follow the hour as the
+cards did, off `USimCopterDayNightSubsystem::OnNightAlphaChanged`: dark by day, fading in with the
+street lamps.
 
 **The lit windows are somewhere else entirely.** Going looking for them in the geometry is the wrong
 tree; they are texture.
