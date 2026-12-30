@@ -96,4 +96,44 @@ SIMCOPTERREMAKE_API float GetQueueSpeedScale(
 	float ForwardDistanceCm,
 	float HoldDistanceCm,
 	float SlowDistanceCm);
+
+// --- People in the road --------------------------------------------------------------------------
+//
+// FUN_0049ee30 walks the same tile lists for people as for cars. Anything there without the vehicle
+// flag 0x10 blocks outright - a person (flag 8) is result 3 - with no heading test, and
+// FUN_0049be50 answers it like every other block: the car does not move. It never steers round.
+
+// `iVar11 = puVar1[4] + 0x20000`: the original's allowance on top of the person's own radius.
+constexpr float PersonBlockPaddingOriginalUnits = 2.0f;
+
+// Centre-to-centre distance a car holds in front of somebody: the probe's reach plus the person's
+// padded radius.
+SIMCOPTERREMAKE_API float GetPersonHoldDistanceCm(
+	float CarRadiusCm,
+	float PersonRadiusCm,
+	float CmPerOriginalUnit);
+
+// Half the width of road a person has to be standing in to block a car. The original uses the
+// padded radius alone; the remake's cars can also hit people, so it is never narrower than the
+// bodywork that would.
+SIMCOPTERREMAKE_API float GetPersonBlockHalfWidthCm(
+	float CarBodyHalfWidthCm,
+	float PersonRadiusCm,
+	float CmPerOriginalUnit);
+
+// How far along Path (the road the car is about to drive, starting at the car) Point is, or a
+// negative number if it is further than HalfWidthCm to either side of all of it.
+//
+// DIVERGENCE: the original only tests one point just ahead, because its cars stop within the frame.
+// The remake's need room to brake, and looking further along the car's heading instead of along its
+// route would stop it for people on the pavement at every corner.
+SIMCOPTERREMAKE_API float GetDistanceAlongPathCm(
+	TConstArrayView<FVector2D> Path,
+	const FVector2D& Point,
+	float HalfWidthCm);
+
+// The fraction of its speed a car may keep with GapCm left before the point it has to stop at.
+// The square root is what constant braking looks like, so the car arrives at the stop instead of
+// creeping towards it.
+SIMCOPTERREMAKE_API float GetStoppingSpeedScale(float GapCm, float BrakingDistanceCm);
 }

@@ -111,3 +111,40 @@ bool FSimCopterTrafficJamHornTest::RunTest(const FString& Parameters)
 
 	return true;
 }
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FSimCopterTrafficPeopleBlockingTest,
+	"SimCopter.Traffic.PeopleBlocking",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FSimCopterTrafficPeopleBlockingTest::RunTest(const FString& Parameters)
+{
+	// A person's 32 cm capsule through the same 0.25 scale.
+	constexpr float PersonRadiusCm = 8.0f;
+
+	// FUN_0049ee30: the probe is my radius + 5 units ahead, against the person's radius + 2 units.
+	TestEqual(
+		TEXT("A car stops both radii plus seven units from somebody"),
+		GetPersonHoldDistanceCm(VehicleRadiusCm, PersonRadiusCm, CmPerOriginalUnit),
+		33.75f + 8.0f + 43.75f);
+
+	const float HalfWidth = GetPersonBlockHalfWidthCm(16.0f, PersonRadiusCm, CmPerOriginalUnit);
+	TestTrue(TEXT("Nobody the bodywork would hit is outside the width"), HalfWidth >= 16.0f + PersonRadiusCm);
+	// The lane is 0.20 of a tile from the centre line and the pavement 0.34.
+	TestTrue(TEXT("Somebody on the pavement beside the lane is not in the road"), HalfWidth < 400.0f * (0.34f - 0.20f));
+
+	// East for one tile, then a right-angle turn north.
+	const FVector2D Path[] = { FVector2D(0.0, 0.0), FVector2D(400.0, 0.0), FVector2D(400.0, 400.0) };
+	TestEqual(TEXT("Straight ahead"), GetDistanceAlongPathCm(Path, FVector2D(150.0, 10.0), HalfWidth), 150.0f, 0.01f);
+	TestEqual(TEXT("Round the corner"), GetDistanceAlongPathCm(Path, FVector2D(390.0, 100.0), HalfWidth), 500.0f, 0.01f);
+	TestTrue(TEXT("Straight on past the corner is not where the car is going"), GetDistanceAlongPathCm(Path, FVector2D(500.0, 0.0), HalfWidth) < 0.0f);
+	TestTrue(TEXT("Behind the car"), GetDistanceAlongPathCm(Path, FVector2D(-20.0, 0.0), HalfWidth) < 0.0f);
+	TestTrue(TEXT("On the pavement"), GetDistanceAlongPathCm(Path, FVector2D(150.0, 56.0), HalfWidth) < 0.0f);
+
+	TestEqual(TEXT("At the stopping point the car is stopped"), GetStoppingSpeedScale(0.0f, 200.0f), 0.0f);
+	TestEqual(TEXT("Past it too"), GetStoppingSpeedScale(-50.0f, 200.0f), 0.0f);
+	TestEqual(TEXT("With the whole distance left it keeps its speed"), GetStoppingSpeedScale(200.0f, 200.0f), 1.0f);
+	TestEqual(TEXT("A quarter of the distance leaves half the speed"), GetStoppingSpeedScale(50.0f, 200.0f), 0.5f, 0.001f);
+
+	return true;
+}

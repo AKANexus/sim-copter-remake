@@ -81,6 +81,10 @@ struct FSimCopterVehicleTrafficState
 	bool bMissionOnFire = false;
 	int32 MissionEventId = INDEX_NONE;
 
+	// How much of its speed the people in the road leave this car: 1 is a clear road, 0 is stopped.
+	// Recomputed every tick by ApplyPeopleBlocking, so it is not serialised.
+	float BlockSpeedScale = 1.0f;
+
 	// --- traffic-jam queue -------------------------------------------------------------------
 	// All three are derived state: ApplyTrafficJamQueue clears and recomputes them every tick, so
 	// none of them is serialised. See Ground/SimCopterTrafficJam.h for what they are ports of.
@@ -546,40 +550,14 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "SimCopter|Traffic|Normal", meta = (ClampMin = "0.0"))
 	float NormalTrafficBrakeRate = 5.5f;
 
-	// --- Driving around a riot (divergence; see ApplyRioterAvoidance) ---
+	// --- Stopping for people (FUN_0049ee30, result 3; see ApplyPeopleBlocking) ---
 
-	// How far ahead a car looks for rioters. Roughly a tile and a half, so a driver reacts about
-	// as early as they do to the car in front (NormalVehicleFollowLookAheadCm).
-	UPROPERTY(EditAnywhere, Category = "SimCopter|Traffic|Rioters", meta = (ClampMin = "0.0"))
-	float RioterAvoidanceLookAheadCm = 600.0f;
+	// How far before the stopping point a car starts to brake.
+	UPROPERTY(EditAnywhere, Category = "SimCopter|Traffic|People", meta = (ClampMin = "1.0"))
+	float PeopleBrakingDistanceCm = 200.0f;
 
-	// Added to the car's own radius to give the corridor its half width - the room a driver wants
-	// beside somebody, not the width at which they would actually hit them.
-	UPROPERTY(EditAnywhere, Category = "SimCopter|Traffic|Rioters", meta = (ClampMin = "0.0"))
-	float RioterAvoidanceClearanceCm = 45.0f;
-
-	// The crawl a car eases down to, as a fraction of its normal speed. Sits just above the 0.18
-	// creep ApplyVehicleFollowing uses inside a queue, because a car picking its way past a crowd
-	// is still making progress.
-	UPROPERTY(EditAnywhere, Category = "SimCopter|Traffic|Rioters", meta = (ClampMin = "0.0", ClampMax = "1.0"))
-	float RioterAvoidanceSpeedScale = 0.22f;
-
-	// One swerve hop: how far along the chosen heading the car commits before re-checking.
-	UPROPERTY(EditAnywhere, Category = "SimCopter|Traffic|Rioters", meta = (ClampMin = "1.0"))
-	float RioterAvoidanceStepCm = 240.0f;
-
-	// How long that hop stays the car's target. It expires on its own, and that expiry is what
-	// hands the car back to the road network.
-	UPROPERTY(EditAnywhere, Category = "SimCopter|Traffic|Rioters", meta = (ClampMin = "0.05"))
-	float RioterAvoidanceStepDurationSeconds = 0.6f;
-
-	// The steering search: try +/- this angle, then twice it, and so on, up to Steps. Taking the
-	// first clear heading is what makes the car turn by the *nearest* angle away from the crowd.
-	UPROPERTY(EditAnywhere, Category = "SimCopter|Traffic|Rioters", meta = (ClampMin = "1.0"))
-	float RioterAvoidanceSteerStepDegrees = 15.0f;
-
-	UPROPERTY(EditAnywhere, Category = "SimCopter|Traffic|Rioters", meta = (ClampMin = "1"))
-	int32 RioterAvoidanceSteerSteps = 6; // 15..90 degrees either side
+	UPROPERTY(EditAnywhere, Category = "SimCopter|Traffic|People", meta = (ClampMin = "0.0"))
+	float PeopleBrakeRate = 9.0f;
 
 	// How long one axis holds green before the other gets it.
 	UPROPERTY(EditAnywhere, Category = "SimCopter|Traffic|Normal", meta = (ClampMin = "0.5"))
@@ -707,9 +685,9 @@ protected:
 
 	// --- Cars hit people (DIVERGENCE - see ESimCopterKnockdownPhase) ---------------------------
 	//
-	// The original has no vehicle-vs-person collision at all: a car and a pedestrian pass straight
-	// through one another. The remake sends them flying instead, and the car is never told - it
-	// does not brake, swerve, lose speed or raise a mission, because none of those exist for it.
+	// The original has no such collision: its cars stop for people (ApplyPeopleBlocking) and do so
+	// within the frame. The remake's cars need room to brake, so somebody who steps out too late is
+	// sent flying. The hit itself does not slow the car down or raise a mission.
 	UPROPERTY(EditAnywhere, Category = "SimCopter|Traffic Avoidance")
 	bool bVehiclesKnockDownPedestrians = true;
 
@@ -1157,15 +1135,12 @@ public:
 	void ResolveVehicleOverlaps();
 	void UpdateVehicleBlockageRecovery();
 	void ApplyVehicleLaneGuidance(float DeltaSeconds);
-	// DIVERGENCE, whole-cloth: retail traffic cannot see people at all. Slows a car that has
-	// rioters in front of it, steers it by the smallest angle that clears them, and creeps it
-	// forward a step at a time - re-checking every tick - until the road ahead is clear again.
-	// Braking reuses ApplyTrafficBrake at the jam queue's rate so it composes with every other
-	// speed-limiting pass. See the definition for the full rationale.
-	void ApplyRioterAvoidance(float DeltaSeconds);
-	// Tail of a swerve: hand the car its next road node when the one it was aiming at has ended up
-	// behind it, so it does not turn round to reach a point it already passed.
-	void FinishRioterAvoidance(ASimCopterGroundAgent& Vehicle, const FVector& Heading);
+	// FUN_0049ee30 result 3: a car stops for anybody standing in the road ahead of it, stays in its
+	// lane and waits for them to move.
+	void ApplyPeopleBlocking(float DeltaSeconds);
+	// UpdateSpeeders and UpdateCriminalCars write their own speed after the traffic passes. This puts
+	// ApplyPeopleBlocking's limit back on top: FUN_0049be50 blocks those cars like any other.
+	void ApplyBlocksToFleeingCars();
 	void UpdatePedestrianAvoidance();
 
 	// Every car against every nearby pedestrian, once a frame: whoever the bodywork is inside gets
