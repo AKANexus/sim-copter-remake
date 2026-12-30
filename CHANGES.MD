@@ -15,14 +15,6 @@ project, and which PR brought it in.
 
 ## Registrados
 
-### Sports car in the traffic
-
-A seventh model for ordinary traffic: a low sports car with a rear wing, drawn like the original
-cars (flat colours, black windows, eight-sided wheels). The original game has six models and none of
-them is a sports car.
-
-A first version of the model exists, but it is not in the game yet.
-
 ### Firefighter radio
 
 A radio voice for the firefighters, like the ones the police and the paramedics have.
@@ -34,6 +26,17 @@ timers, fuel use and so on) while the player adjusts the chase camera with the s
 `W` `A` `S` `D` `Q` `E` `R` `F`. Leaving the mode unpauses everything.
 
 ## Em andamento
+
+### Sports car in the traffic
+
+[PR 25](https://github.com/AKANexus/sim-copter-remake/pull/25), open. Not compiled or tested in the game yet.
+
+A seventh model for ordinary traffic: a low sports car with a rear wing, drawn like the original
+cars (flat colours, black windows, eight-sided wheels) and painted in the same random colours. About
+8% of cars, as common as the pickup. The original game has six models and none is a sports car.
+
+**Builds on** the traffic generation fix in [FIXES.MD](FIXES.MD)
+([PR 24](https://github.com/AKANexus/sim-copter-remake/pull/24)), which is also open.
 
 ## Encerrados
 
