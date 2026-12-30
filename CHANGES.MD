@@ -31,7 +31,7 @@ timers, fuel use and so on) while the player adjusts the chase camera with the s
 
 ### Sports car in the traffic
 
-[PR 25](https://github.com/AKANexus/sim-copter-remake/pull/25), 2026-12-30. Merged; no in-game test recorded.
+[PR 25](https://github.com/AKANexus/sim-copter-remake/pull/25), 2026-12-30. Tested in the game.
 
 A seventh model for ordinary traffic: a low sports car with a rear wing, drawn like the original
 cars (flat colours, black windows, eight-sided wheels) and painted in the same random colours. About
@@ -48,7 +48,7 @@ missions have, for testing. `SimCopter.Speeder.Show 0` turns it off.
 
 ### Console, AI debug and debug camera keys
 
-[PR 26](https://github.com/AKANexus/sim-copter-remake/pull/26), 2026-12-30. Merged; no in-game test recorded.
+[PR 26](https://github.com/AKANexus/sim-copter-remake/pull/26), 2026-12-30. Tested in the game.
 
 | | Original project | This fork |
 | --- | --- | --- |
