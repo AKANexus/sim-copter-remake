@@ -38,8 +38,8 @@ cars (flat colours, black windows, eight-sided wheels) and painted in the same r
 The Speeder always drives one. In the original game it can be any ordinary car. The burglar keeps their
 own car.
 
-The console command `SimCopter.Speeder.Show 1` marks the nearest Speeder with a pylon and shows its
-distance and direction, for testing. `SimCopter.Speeder.Show 0` turns it off.
+The console command `SimCopter.Speeder.Show 1` gives the nearest Speeder a floating tag like the
+missions have, for testing. `SimCopter.Speeder.Show 0` turns it off.
 
 **Builds on** the traffic generation fix in [FIXES.MD](FIXES.MD)
 ([PR 24](https://github.com/AKANexus/sim-copter-remake/pull/24)), which is also open.
