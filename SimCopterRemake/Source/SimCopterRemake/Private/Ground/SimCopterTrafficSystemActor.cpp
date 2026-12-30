@@ -25,6 +25,7 @@
 #include "Ground/SimCopterGroundAgent.h"
 #include "Ground/SimCopterInteraction.h"
 #include "Ground/SimCopterOrdinaryCar.h"
+#include "Ground/SimCopterSportsCar.h"
 #include "Ground/SimCopterTrafficJam.h"
 #include "Kismet/GameplayStatics.h"
 #include "Missions/SimCopterMissionSystemActor.h"
@@ -4667,12 +4668,14 @@ bool ASimCopterTrafficSystemActor::TryDesignateSpeeder(const bool bForceNew)
 	// SCHOOK: DesignateSpeeder 0x0049af00/0x0049af70. The executable scans its ordinary
 	// 70-car pool, rejects emergency/mission cars and the previously selected slot, then sets
 	// veh[4] & 0x800. The remake's beamed traffic pool has different model identities, so the
-	// corresponding adaptation selects any live, moving ordinary car.
+	// corresponding adaptation selects any live, moving ordinary car. This fork narrows that to the
+	// sports car, which the original game does not have; TrySpawnAgent keeps one available.
 	for (const TWeakObjectPtr<ASimCopterGroundAgent>& CarPtr : VehicleAgents)
 	{
 		ASimCopterGroundAgent* Car = CarPtr.Get();
 		if (Car == nullptr || Car == LastSpeederAgent.Get() || Car->IsCriminalCar() ||
-			IsDispatchVehicle(*Car) || !Car->HasMoveTarget() || Car->IsHidden())
+			IsDispatchVehicle(*Car) || !Car->HasMoveTarget() || Car->IsHidden() ||
+			!FSimCopterSportsCar::IsTableName(Car->GetMeshTableName()))
 		{
 			continue;
 		}
@@ -4694,6 +4697,22 @@ bool ASimCopterTrafficSystemActor::TryDesignateSpeeder(const bool bForceNew)
 	return false;
 }
 
+bool ASimCopterTrafficSystemActor::HasSpareSportsCar() const
+{
+	return VehicleAgents.ContainsByPredicate([this](const TWeakObjectPtr<ASimCopterGroundAgent>& CarPtr)
+	{
+		const ASimCopterGroundAgent* Car = CarPtr.Get();
+		if (Car == nullptr || Car == LastSpeederAgent.Get() || Car->IsSpeeder() ||
+			!FSimCopterSportsCar::IsTableName(Car->GetMeshTableName()))
+		{
+			return false;
+		}
+		const FSimCopterVehicleTrafficState* TrafficState =
+			VehicleTrafficStates.Find(TObjectKey<ASimCopterGroundAgent>(Car));
+		return TrafficState == nullptr || (!TrafficState->bMissionJammed && !TrafficState->bMissionOnFire);
+	});
+}
+
 void ASimCopterTrafficSystemActor::UpdateSpeederDesignation()
 {
 	// SCHOOK: SchedulerTick 0x004a6e60. Before the first successful selection retail retries
@@ -4710,6 +4729,37 @@ void ASimCopterTrafficSystemActor::UpdateSpeederDesignation()
 	{
 		TryDesignateSpeeder();
 	}
+}
+
+bool ASimCopterTrafficSystemActor::TryGetNearestSpeederState(
+	const FVector& FromWorld,
+	FVector& OutWorldLocation,
+	int32& OutSpotlightMark) const
+{
+	const ASimCopterGroundAgent* Nearest = nullptr;
+	double NearestDistanceSq = TNumericLimits<double>::Max();
+	for (const TWeakObjectPtr<ASimCopterGroundAgent>& CarPtr : VehicleAgents)
+	{
+		const ASimCopterGroundAgent* Car = CarPtr.Get();
+		if (Car == nullptr || !Car->IsSpeeder())
+		{
+			continue;
+		}
+		const double DistanceSq = FVector::DistSquared2D(Car->GetActorLocation(), FromWorld);
+		if (DistanceSq < NearestDistanceSq)
+		{
+			NearestDistanceSq = DistanceSq;
+			Nearest = Car;
+		}
+	}
+	if (Nearest == nullptr)
+	{
+		return false;
+	}
+
+	OutWorldLocation = Nearest->GetActorLocation();
+	OutSpotlightMark = Nearest->GetSpotlightMark();
+	return true;
 }
 
 void ASimCopterTrafficSystemActor::UpdateSpeeders(const float DeltaSeconds)
@@ -9297,9 +9347,12 @@ bool ASimCopterTrafficSystemActor::TrySpawnAgent(bool bVehicle, const FVector& F
 		return false;
 	}
 
+	// Only a sports car can become the Speeder, so the next car is one when none is waiting its turn.
 	const FString MeshName = bVehicle
-		? FString(FSimCopterOrdinaryCar::GetModelTableName(
-			RandomStream.RandRange(0, FSimCopterOrdinaryCar::ModelRollCount - 1)))
+		? FString(HasSpareSportsCar()
+			? FSimCopterOrdinaryCar::GetModelTableName(
+				RandomStream.RandRange(0, FSimCopterOrdinaryCar::ModelRollCount - 1))
+			: FSimCopterSportsCar::TableName)
 		: (PedestrianMeshNames.Num() > 0 ? PedestrianMeshNames[RandomStream.RandRange(0, PedestrianMeshNames.Num() - 1)] : FString());
 
 	if (bVehicle)

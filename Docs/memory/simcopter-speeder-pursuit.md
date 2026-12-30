@@ -17,6 +17,10 @@ CARROBBR is created. `FUN_004a6e60` maintains that designation outside the missi
 police nearby, then `0x26` “Speeder Caught!” when police reach it, both with event id `-1`.
 See [the complete alignment note](simcopter-crime-rooftop-rescue.md).
 
+**In this fork the Speeder is always the sports car** (`FSimCopterSportsCar`), a model the original
+does not have. `TryDesignateSpeeder` skips every other model, and `TrySpawnAgent` makes the next car a
+sports car whenever none is waiting its turn. The burglar still drives CARROBBR.
+
 Criminal cars and police pursuit, decoded and ported 2026-07-26. Notes in repo
 `Docs/scratchpad/ghidra/criminal_car_and_pursuit_decode_20260725.md`; rules in
 `Public/Ground/SimCopterCriminalCar.h`; tests `SimCopter.Crime.*`.

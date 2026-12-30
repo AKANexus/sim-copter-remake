@@ -3,6 +3,7 @@
 #include "Ground/SimCopterOrdinaryCar.h"
 
 #include "Formats/MaxisMeshReader.h"
+#include "Ground/SimCopterSportsCar.h"
 
 const TCHAR* FSimCopterOrdinaryCar::GetModelTableName(int32 ModelRoll)
 {
@@ -11,7 +12,8 @@ const TCHAR* FSimCopterOrdinaryCar::GetModelTableName(int32 ModelRoll)
 	if (ModelRoll < 60) return TEXT("AUTO3"); // 0x7e
 	if (ModelRoll < 70) return TEXT("AUTO4"); // 0x12a
 	if (ModelRoll < 90) return TEXT("AUTO5"); // 0x12b
-	return TEXT("AUTO6");                     // 0x12c
+	if (ModelRoll < OriginalModelRollCount) return TEXT("AUTO6"); // 0x12c
+	return FSimCopterSportsCar::TableName;
 }
 
 int32 FSimCopterOrdinaryCar::ResolvePaintRamp(int32 FirstRoll, int32 GreyReroll)
@@ -30,6 +32,7 @@ int32 FSimCopterOrdinaryCar::GetBodyRamp(int32 ObjectId)
 	case 0x12a: return 0x8; // AUTO4 "Kar"
 	case 0x12b: return 0x3; // AUTO5 "wagon"
 	case 0x12c: return 0x5; // AUTO6 "vann"
+	case FSimCopterSportsCar::ObjectId: return FSimCopterSportsCar::BodyRamp;
 	default: return INDEX_NONE;
 	}
 }

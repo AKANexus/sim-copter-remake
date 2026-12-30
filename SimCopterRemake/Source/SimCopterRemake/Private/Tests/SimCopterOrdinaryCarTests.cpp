@@ -2,6 +2,7 @@
 
 #include "Formats/MaxisMeshLibrary.h"
 #include "Ground/SimCopterOrdinaryCar.h"
+#include "Ground/SimCopterSportsCar.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/Paths.h"
 
@@ -10,13 +11,15 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSimCopterOrdinaryCarTest,
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FSimCopterOrdinaryCarTest::RunTest(const FString& Parameters)
 {
-	// FUN_0049b740: how many of the 110 rolls give each model, and nothing but these six.
+	// FUN_0049b740: how many of the original 110 rolls give each of its six models. The sports car
+	// has ten rolls of its own after them.
 	TMap<FString, int32> Models;
 	for (int32 Roll = 0; Roll < FSimCopterOrdinaryCar::ModelRollCount; ++Roll)
 	{
 		++Models.FindOrAdd(FSimCopterOrdinaryCar::GetModelTableName(Roll));
 	}
-	TestEqual(TEXT("Six models"), Models.Num(), 6);
+	TestEqual(TEXT("Six original models and the sports car"), Models.Num(), 7);
+	TestEqual(TEXT("Sports car"), Models.FindRef(FSimCopterSportsCar::TableName), 10);
 	TestEqual(TEXT("AUTO"), Models.FindRef(TEXT("AUTO")), 10);
 	TestEqual(TEXT("AUTO2"), Models.FindRef(TEXT("AUTO2")), 40);
 	TestEqual(TEXT("AUTO3"), Models.FindRef(TEXT("AUTO3")), 10);
@@ -55,6 +58,19 @@ bool FSimCopterOrdinaryCarTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Body takes the lit shade of the new ramp"), int32(Pickup.Faces[0].MaterialIndex), 0x67);
 	TestEqual(TEXT("Tyres keep their colour"), int32(Pickup.Faces[1].MaterialIndex), 0x30);
 	TestEqual(TEXT("Other face types keep their colour"), int32(Pickup.Faces[2].MaterialIndex), 0xa0);
+
+	FMaxisMeshObject Sports = FSimCopterSportsCar::BuildMeshObject();
+	bool bIndicesValid = true;
+	for (const FMaxisMeshFace& Face : Sports.Faces)
+	{
+		bIndicesValid &= Face.VertexIndices.Num() >= 3;
+		for (const uint16 Index : Face.VertexIndices)
+		{
+			bIndicesValid &= Sports.Vertices.IsValidIndex(Index);
+		}
+	}
+	TestTrue(TEXT("Every sports car face is a valid polygon"), bIndicesValid);
+	TestEqual(TEXT("The sports car body is painted"), FSimCopterOrdinaryCar::PaintBody(Sports, 6), 29);
 
 	for (const int32 ServiceId : {0x11c, 0x11d, 0x11e, 0x11f})
 	{
