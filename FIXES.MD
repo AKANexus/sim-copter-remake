@@ -36,6 +36,7 @@ Fixes that already have code:
 | [Vehicles ignore the vehicles in front of them](#vehicles-ignore-the-vehicles-in-front-of-them) | No, PR open | No | No |
 | [Cars stop for the debug camera](#cars-stop-for-the-debug-camera) | No, PR open | No | No |
 | [Vehicles skate along the streets](#vehicles-skate-along-the-streets) | No, PR open | No | No |
+| [Police cars have no flashing lights](#police-cars-have-no-flashing-lights) | No, PR open | No | No |
 | [Black trees and signs](#black-trees-and-signs) | No, on hold | No | No |
 
 The first sixteen compile in Unreal. Their automation tests have not been run.
@@ -227,6 +228,30 @@ curves are kept.
 
 **How to test.** Follow cars through turns, dead ends, diagonal roads and corners close together. No car
 should slide, circle or leave the road. Check that a police car still reaches its call.
+
+### Police cars have no flashing lights
+
+- **Status:** PR open. Not compiled in Unreal and not tested in the game yet.
+- **Original issue:** none known
+- **Fork PR:** [PR 34](https://github.com/AKANexus/sim-copter-remake/pull/34)
+- **Branch to send:** [`claude/project-thread-3mgtnr`](https://github.com/AKANexus/sim-copter-remake/tree/claude/project-thread-3mgtnr)
+
+**Bug.** Dispatched police cars have no flashing red and blue lights on the roof.
+
+**Original game, from the decompile.** The lights are on from the station (`FUN_004be0c0`) until the
+vehicle is sent home (`FUN_004bdb50`), so they also flash at the scene. An ambulance keeps them on all
+the way back.
+
+**Cause.** The lights are marked in the car's model, but the remake never read those marks for vehicles,
+only for the helicopter and the buildings.
+
+**Fix.** Dispatched vehicles read the marks and follow the original's rule. The size of the lamps and the
+light they throw on the street are the remake's.
+
+**How to test.** Call the police with F4 and with F5. The lights should flash red and blue on the way and
+at the scene, and go out when the car heads back.
+
+**Known limit.** Cars in replays do not show the lights.
 
 ### Car headlights stay on during the day
 
