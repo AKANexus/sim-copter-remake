@@ -4,6 +4,22 @@
 
 *Recorded 2026-08-06.*
 
+## A jam grows, and every car in it is freed on its own (2026-12-30)
+
+- **Joining.** Two seconds behind a car with the jam flag, half of the cars join its jam
+  (`FUN_0049fe30`, event 0x19) and the other half try to turn round. The dice are rolled on every
+  update, so a car with no room to turn joins almost at once. **The third car turns a background jam
+  into a mission** (`JamCarCount >= 3`).
+- **Starting.** Anything else that blocks a car for 20 s (30 s for the helicopter) rolls
+  `1 in (0x40 >> tier)`: a new jam, or the one within three rings if there is one (`FUN_004a2240`).
+- **Turning round** (`FUN_0049ea70`, `FUN_0049e9a0`): not on tiles `0x23`-`0x2b`, and not while a car
+  on this tile or the one half a tile ahead is oncoming or crossing.
+- **Freeing.** One car at a time, event 0x1b each: the megaphone (`FUN_0049d7e0`), water
+  (`FUN_0049d660`), or a service vehicle touching it (`FUN_004a22e0`). The jam is over when as many
+  have been freed as joined. The megaphone also makes a car that is merely stuck turn round.
+
+Port: `ResolveBlockedCars`, `ReleaseJammedCar`, `TryTurnAround`; test `SimCopter.Traffic.BlockedCar`.
+
 ## Cars stop for people
 
 `FUN_0049ee30` walks the tile lists for people as well as cars. An entry without the vehicle flag
