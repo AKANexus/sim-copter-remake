@@ -32,6 +32,7 @@
 #include "Ground/SimCopterPopulationBody.h"
 #include "Ground/SimCopterPopulationSprite.h"
 #include "Ground/SimCopterTrafficSystemActor.h"
+#include "Ground/SimCopterVehiclePaint.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
@@ -5737,6 +5738,14 @@ bool ASimCopterGroundAgent::RestoreRuntimeSaveState(const TArray<uint8>& Data)
 			? 13.0f / FMath::Max(BehaviorTickRate, 1.0f)
 			: 0.0f;
 
+	// ConfigureAgent built the car before its paint had been read. A save from before cars were
+	// painted holds the figure's own 0..13 roll here, so its cars get a colour too.
+	if (AgentKind == ESimCopterGroundAgentKind::Vehicle && bUsingOriginalMesh &&
+		FSimCopterVehiclePaint::IsPaintRamp(FigureClothesOffset))
+	{
+		LoadOriginalMeshFromOriginalGameRoot();
+	}
+
 	BehaviorContext.SelectedObject.Reset();
 	BehaviorCarrier.Reset();
 	BehaviorStartingVehicle.Reset();
@@ -5832,6 +5841,12 @@ void ASimCopterGroundAgent::ResolveRuntimeSaveReferences(
 	}
 }
 
+void ASimCopterGroundAgent::SetVehiclePaintRamp(int32 PaintRamp)
+{
+	ForcedFigureClothesOffset = FSimCopterVehiclePaint::IsPaintRamp(PaintRamp) ? PaintRamp : 0;
+	FigureClothesOffset = ForcedFigureClothesOffset;
+}
+
 bool ASimCopterGroundAgent::LoadOriginalMeshFromOriginalGameRoot()
 {
 	if (AgentKind == ESimCopterGroundAgentKind::Pedestrian && FSimCopterPopulationSprite::IsPeople1Name(MeshTableName))
@@ -5887,8 +5902,13 @@ bool ASimCopterGroundAgent::LoadOriginalMeshFromOriginalGameRoot()
 	// the single-section build renders them as opaque grey/blue blocks: the "opaque headlights".)
 	FMaxisMeshSection MeshSection;
 	FMaxisMeshSection DiscardedBeamSection;
+	FMaxisMeshObject PaintedObject = *MeshObject;
+	if (AgentKind == ESimCopterGroundAgentKind::Vehicle)
+	{
+		FSimCopterVehiclePaint::PaintBody(PaintedObject, FigureClothesOffset);
+	}
 	FMaxisProceduralMeshBuilder::BuildPaletteColoredSections(
-		*MeshObject,
+		PaintedObject,
 		ColorMap,
 		ModelUnitsPerCentimeter,
 		ModelScale,

@@ -25,6 +25,7 @@
 #include "Ground/SimCopterGroundAgent.h"
 #include "Ground/SimCopterInteraction.h"
 #include "Ground/SimCopterTrafficJam.h"
+#include "Ground/SimCopterVehiclePaint.h"
 #include "Kismet/GameplayStatics.h"
 #include "Missions/SimCopterMissionSystemActor.h"
 #include "Misc/Paths.h"
@@ -9132,7 +9133,13 @@ bool ASimCopterTrafficSystemActor::TrySpawnAgent(bool bVehicle, const FVector& F
 		? VehicleMeshNames[RandomStream.RandRange(0, VehicleMeshNames.Num() - 1)]
 		: (!bVehicle && PedestrianMeshNames.Num() > 0 ? PedestrianMeshNames[RandomStream.RandRange(0, PedestrianMeshNames.Num() - 1)] : FString());
 
-	if (!bVehicle)
+	if (bVehicle)
+	{
+		// SCHOOK: PaintVehicleBody 0x004a2060. Models it does not paint ignore the ramp.
+		Agent->SetVehiclePaintRamp(FSimCopterVehiclePaint::ResolvePaintRamp(
+			RandomStream.RandRange(0, 0x7fff), RandomStream.RandRange(0, 0x7fff)));
+	}
+	else
 	{
 		Agent->SetInitialBehaviorClass(InitialBehaviorClass);
 	}
