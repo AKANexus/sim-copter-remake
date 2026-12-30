@@ -15,6 +15,14 @@ project, and which PR brought it in.
 
 ## Registrados
 
+### Sports car in the traffic
+
+A seventh model for ordinary traffic: a low sports car with a rear wing, drawn like the original
+cars (flat colours, black windows, eight-sided wheels). The original game has six models and none of
+them is a sports car.
+
+A first version of the model exists, but it is not in the game yet.
+
 ### Firefighter radio
 
 A radio voice for the firefighters, like the ones the police and the paramedics have.
