@@ -28,11 +28,11 @@
 #include "Ground/SimCopterAmbientVehicles.h"
 #include "Ground/SimCopterInteraction.h"
 #include "Ground/SimCopterOnFootPawn.h"
+#include "Ground/SimCopterOrdinaryCar.h"
 #include "Ground/SimCopterPeopleTrace.h"
 #include "Ground/SimCopterPopulationBody.h"
 #include "Ground/SimCopterPopulationSprite.h"
 #include "Ground/SimCopterTrafficSystemActor.h"
-#include "Ground/SimCopterVehiclePaint.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
@@ -5741,7 +5741,7 @@ bool ASimCopterGroundAgent::RestoreRuntimeSaveState(const TArray<uint8>& Data)
 	// ConfigureAgent built the car before its paint had been read. A save from before cars were
 	// painted holds the figure's own 0..13 roll here, so its cars get a colour too.
 	if (AgentKind == ESimCopterGroundAgentKind::Vehicle && bUsingOriginalMesh &&
-		FSimCopterVehiclePaint::IsPaintRamp(FigureClothesOffset))
+		FSimCopterOrdinaryCar::IsPaintRamp(FigureClothesOffset))
 	{
 		LoadOriginalMeshFromOriginalGameRoot();
 	}
@@ -5843,7 +5843,7 @@ void ASimCopterGroundAgent::ResolveRuntimeSaveReferences(
 
 void ASimCopterGroundAgent::SetVehiclePaintRamp(int32 PaintRamp)
 {
-	ForcedFigureClothesOffset = FSimCopterVehiclePaint::IsPaintRamp(PaintRamp) ? PaintRamp : 0;
+	ForcedFigureClothesOffset = FSimCopterOrdinaryCar::IsPaintRamp(PaintRamp) ? PaintRamp : 0;
 	FigureClothesOffset = ForcedFigureClothesOffset;
 }
 
@@ -5905,7 +5905,7 @@ bool ASimCopterGroundAgent::LoadOriginalMeshFromOriginalGameRoot()
 	FMaxisMeshObject PaintedObject = *MeshObject;
 	if (AgentKind == ESimCopterGroundAgentKind::Vehicle)
 	{
-		FSimCopterVehiclePaint::PaintBody(PaintedObject, FigureClothesOffset);
+		FSimCopterOrdinaryCar::PaintBody(PaintedObject, FigureClothesOffset);
 	}
 	FMaxisProceduralMeshBuilder::BuildPaletteColoredSections(
 		PaintedObject,

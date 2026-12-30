@@ -1,16 +1,26 @@
 // Copyright Epic Games, Inc. All Rights Reserved.
 
-#include "Ground/SimCopterVehiclePaint.h"
+#include "Ground/SimCopterOrdinaryCar.h"
 
 #include "Formats/MaxisMeshReader.h"
 
-int32 FSimCopterVehiclePaint::ResolvePaintRamp(int32 FirstRoll, int32 GreyReroll)
+const TCHAR* FSimCopterOrdinaryCar::GetModelTableName(int32 ModelRoll)
+{
+	if (ModelRoll < 10) return TEXT("AUTO");  // 0x7a
+	if (ModelRoll < 50) return TEXT("AUTO2"); // 0x7d
+	if (ModelRoll < 60) return TEXT("AUTO3"); // 0x7e
+	if (ModelRoll < 70) return TEXT("AUTO4"); // 0x12a
+	if (ModelRoll < 90) return TEXT("AUTO5"); // 0x12b
+	return TEXT("AUTO6");                     // 0x12c
+}
+
+int32 FSimCopterOrdinaryCar::ResolvePaintRamp(int32 FirstRoll, int32 GreyReroll)
 {
 	const int32 Ramp = FirstRoll % RampCount + 1;
 	return Ramp == GreyRamp ? GreyReroll % 5 + 1 + GreyRamp : Ramp;
 }
 
-int32 FSimCopterVehiclePaint::GetBodyRamp(int32 ObjectId)
+int32 FSimCopterOrdinaryCar::GetBodyRamp(int32 ObjectId)
 {
 	switch (ObjectId)
 	{
@@ -24,7 +34,7 @@ int32 FSimCopterVehiclePaint::GetBodyRamp(int32 ObjectId)
 	}
 }
 
-int32 FSimCopterVehiclePaint::PaintBody(FMaxisMeshObject& Object, int32 PaintRamp)
+int32 FSimCopterOrdinaryCar::PaintBody(FMaxisMeshObject& Object, int32 PaintRamp)
 {
 	const int32 BodyRamp = GetBodyRamp(Object.Header.Id);
 	if (BodyRamp == INDEX_NONE || !IsPaintRamp(PaintRamp))

@@ -1,29 +1,43 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Formats/MaxisMeshLibrary.h"
-#include "Ground/SimCopterVehiclePaint.h"
+#include "Ground/SimCopterOrdinaryCar.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/Paths.h"
 
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSimCopterVehiclePaintTest,
-	"SimCopter.Traffic.VehiclePaint",
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSimCopterOrdinaryCarTest,
+	"SimCopter.Traffic.OrdinaryCars",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
-bool FSimCopterVehiclePaintTest::RunTest(const FString& Parameters)
+bool FSimCopterOrdinaryCarTest::RunTest(const FString& Parameters)
 {
+	// FUN_0049b740: how many of the 110 rolls give each model, and nothing but these six.
+	TMap<FString, int32> Models;
+	for (int32 Roll = 0; Roll < FSimCopterOrdinaryCar::ModelRollCount; ++Roll)
+	{
+		++Models.FindOrAdd(FSimCopterOrdinaryCar::GetModelTableName(Roll));
+	}
+	TestEqual(TEXT("Six models"), Models.Num(), 6);
+	TestEqual(TEXT("AUTO"), Models.FindRef(TEXT("AUTO")), 10);
+	TestEqual(TEXT("AUTO2"), Models.FindRef(TEXT("AUTO2")), 40);
+	TestEqual(TEXT("AUTO3"), Models.FindRef(TEXT("AUTO3")), 10);
+	TestEqual(TEXT("AUTO4"), Models.FindRef(TEXT("AUTO4")), 10);
+	TestEqual(TEXT("AUTO5"), Models.FindRef(TEXT("AUTO5")), 20);
+	TestEqual(TEXT("AUTO6"), Models.FindRef(TEXT("AUTO6")), 20);
+
 	// FUN_004a2060's two rolls: twelve ramps, and never the greys.
 	TSet<int32> Ramps;
 	for (int32 First = 0; First < 13; ++First)
 	{
 		for (int32 Second = 0; Second < 5; ++Second)
 		{
-			const int32 Ramp = FSimCopterVehiclePaint::ResolvePaintRamp(First, Second);
-			TestTrue(TEXT("Every roll is a paint ramp"), FSimCopterVehiclePaint::IsPaintRamp(Ramp));
+			const int32 Ramp = FSimCopterOrdinaryCar::ResolvePaintRamp(First, Second);
+			TestTrue(TEXT("Every roll is a paint ramp"), FSimCopterOrdinaryCar::IsPaintRamp(Ramp));
 			Ramps.Add(Ramp);
 		}
 	}
 	TestEqual(TEXT("Twelve colours"), Ramps.Num(), 12);
-	TestEqual(TEXT("A grey roll lands on ramps 4..8, low end"), FSimCopterVehiclePaint::ResolvePaintRamp(2, 0), 4);
-	TestEqual(TEXT("A grey roll lands on ramps 4..8, high end"), FSimCopterVehiclePaint::ResolvePaintRamp(2, 4), 8);
+	TestEqual(TEXT("A grey roll lands on ramps 4..8, low end"), FSimCopterOrdinaryCar::ResolvePaintRamp(2, 0), 4);
+	TestEqual(TEXT("A grey roll lands on ramps 4..8, high end"), FSimCopterOrdinaryCar::ResolvePaintRamp(2, 4), 8);
 
 	FMaxisMeshObject Pickup;
 	Pickup.Header.Id = 0x7e;
@@ -36,8 +50,8 @@ bool FSimCopterVehiclePaintTest::RunTest(const FString& Parameters)
 	Pickup.Faces[2].MaterialIndex = 0xa0; // not a flat polygon
 
 	FMaxisMeshObject Unpainted = Pickup;
-	TestEqual(TEXT("Ramp 0 leaves the authored colour"), FSimCopterVehiclePaint::PaintBody(Unpainted, 0), 0);
-	TestEqual(TEXT("Only the body is painted"), FSimCopterVehiclePaint::PaintBody(Pickup, 6), 1);
+	TestEqual(TEXT("Ramp 0 leaves the authored colour"), FSimCopterOrdinaryCar::PaintBody(Unpainted, 0), 0);
+	TestEqual(TEXT("Only the body is painted"), FSimCopterOrdinaryCar::PaintBody(Pickup, 6), 1);
 	TestEqual(TEXT("Body takes the lit shade of the new ramp"), int32(Pickup.Faces[0].MaterialIndex), 0x67);
 	TestEqual(TEXT("Tyres keep their colour"), int32(Pickup.Faces[1].MaterialIndex), 0x30);
 	TestEqual(TEXT("Other face types keep their colour"), int32(Pickup.Faces[2].MaterialIndex), 0xa0);
@@ -49,7 +63,7 @@ bool FSimCopterVehiclePaintTest::RunTest(const FString& Parameters)
 		Service.Faces.SetNum(1);
 		Service.Faces[0].FaceType = 0x0f;
 		Service.Faces[0].MaterialIndex = 0xa0;
-		TestEqual(TEXT("Service and burglar cars are not painted"), FSimCopterVehiclePaint::PaintBody(Service, 6), 0);
+		TestEqual(TEXT("Service and burglar cars are not painted"), FSimCopterOrdinaryCar::PaintBody(Service, 6), 0);
 	}
 
 	const FString GameRoot = FPaths::ConvertRelativePathToFull(
@@ -79,7 +93,7 @@ bool FSimCopterVehiclePaintTest::RunTest(const FString& Parameters)
 		if (TestNotNull(Expected.TableName, Shipped))
 		{
 			FMaxisMeshObject Car = *Shipped;
-			TestEqual(Expected.TableName, FSimCopterVehiclePaint::PaintBody(Car, 6), Expected.FaceCount);
+			TestEqual(Expected.TableName, FSimCopterOrdinaryCar::PaintBody(Car, 6), Expected.FaceCount);
 		}
 	}
 	return true;

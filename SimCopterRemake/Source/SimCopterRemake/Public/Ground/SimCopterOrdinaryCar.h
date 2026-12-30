@@ -6,15 +6,24 @@
 
 struct FMaxisMeshObject;
 
-// The random body colour of an ordinary car.
+// The model and the random body colour of an ordinary car.
+//
+// SCHOOK: OrdinaryCarConstruct 0x0049b740
+//
+// The original's fifty street cars pick one of six models. Police cars, ambulances and fire trucks
+// are separate pools that only drive when dispatched, so they are never ordinary traffic.
 //
 // SCHOOK: PaintVehicleBody 0x004a2060
 //
 // FUN_0049dbb0 calls it for every vehicle whose object id is outside 0x11c..0x11f, so the fire
 // truck, police car, burglar's car and ambulance keep the colours authored in the GEO. It rolls one
 // of the sixteen-shade palette ramps and moves the faces authored in the model's body ramp to it.
-struct SIMCOPTERREMAKE_API FSimCopterVehiclePaint
+struct SIMCOPTERREMAKE_API FSimCopterOrdinaryCar
 {
+	// FUN_0049b740 rolls rand() % 110 and compares it against 10, 50, 60, 70, 90 and 110.
+	static constexpr int32 ModelRollCount = 110;
+	static const TCHAR* GetModelTableName(int32 ModelRoll);
+
 	// Paint ramps are 1..13 (palette 0x10..0xdf); anything else means "leave the authored colour".
 	// Ramp 3, the greys of the tyres and bumpers, is never rolled.
 	static constexpr int32 RampCount = 13;

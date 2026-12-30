@@ -24,8 +24,8 @@
 #include "Ground/SimCopterEffectFX.h"
 #include "Ground/SimCopterGroundAgent.h"
 #include "Ground/SimCopterInteraction.h"
+#include "Ground/SimCopterOrdinaryCar.h"
 #include "Ground/SimCopterTrafficJam.h"
-#include "Ground/SimCopterVehiclePaint.h"
 #include "Kismet/GameplayStatics.h"
 #include "Missions/SimCopterMissionSystemActor.h"
 #include "Misc/Paths.h"
@@ -693,17 +693,6 @@ ASimCopterTrafficSystemActor::ASimCopterTrafficSystemActor()
 	};
 	FarPedestrianInstances = MakeFarInstances(TEXT("FarPedestrianInstances"));
 	FarVehicleInstances = MakeFarInstances(TEXT("FarVehicleInstances"));
-
-	VehicleMeshNames = {
-		TEXT("AUTO"),
-		TEXT("AUTO2"),
-		TEXT("AUTO3"),
-		TEXT("AUTO4"),
-		TEXT("AUTO5"),
-		TEXT("AUTO6"),
-		TEXT("CARPOLIC"),
-		TEXT("CARAMBUL")
-	};
 
 	PedestrianMeshNames = {
 		TEXT("PEOPLE1")
@@ -4125,11 +4114,12 @@ ASimCopterGroundAgent* ASimCopterTrafficSystemActor::SpawnDispatchVehicleAgent(
 		ActiveOriginalGameRootPath.IsEmpty() ? ResolveOriginalGameRoot() : ActiveOriginalGameRootPath,
 		ServiceSpeedCmPerSec);
 
-	if (!Agent->IsUsingOriginalMesh() && VehicleMeshNames.Num() > 0)
+	if (!Agent->IsUsingOriginalMesh())
 	{
 		// The named service body is missing from this GEO dump; fall back to an ambient car
 		// so the dispatch is still visible and drivable.
-		MeshName = VehicleMeshNames[RandomStream.RandRange(0, VehicleMeshNames.Num() - 1)];
+		MeshName = FSimCopterOrdinaryCar::GetModelTableName(
+			RandomStream.RandRange(0, FSimCopterOrdinaryCar::ModelRollCount - 1));
 		Agent->ConfigureAgent(
 			ESimCopterGroundAgentKind::Vehicle,
 			MeshName,
@@ -9129,14 +9119,15 @@ bool ASimCopterTrafficSystemActor::TrySpawnAgent(bool bVehicle, const FVector& F
 		return false;
 	}
 
-	const FString MeshName = bVehicle && VehicleMeshNames.Num() > 0
-		? VehicleMeshNames[RandomStream.RandRange(0, VehicleMeshNames.Num() - 1)]
-		: (!bVehicle && PedestrianMeshNames.Num() > 0 ? PedestrianMeshNames[RandomStream.RandRange(0, PedestrianMeshNames.Num() - 1)] : FString());
+	const FString MeshName = bVehicle
+		? FString(FSimCopterOrdinaryCar::GetModelTableName(
+			RandomStream.RandRange(0, FSimCopterOrdinaryCar::ModelRollCount - 1)))
+		: (PedestrianMeshNames.Num() > 0 ? PedestrianMeshNames[RandomStream.RandRange(0, PedestrianMeshNames.Num() - 1)] : FString());
 
 	if (bVehicle)
 	{
-		// SCHOOK: PaintVehicleBody 0x004a2060. Models it does not paint ignore the ramp.
-		Agent->SetVehiclePaintRamp(FSimCopterVehiclePaint::ResolvePaintRamp(
+		// SCHOOK: PaintVehicleBody 0x004a2060.
+		Agent->SetVehiclePaintRamp(FSimCopterOrdinaryCar::ResolvePaintRamp(
 			RandomStream.RandRange(0, 0x7fff), RandomStream.RandRange(0, 0x7fff)));
 	}
 	else
