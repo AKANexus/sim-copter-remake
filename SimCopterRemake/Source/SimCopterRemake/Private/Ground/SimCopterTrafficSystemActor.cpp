@@ -24,6 +24,7 @@
 #include "Ground/SimCopterEffectFX.h"
 #include "Ground/SimCopterGroundAgent.h"
 #include "Ground/SimCopterInteraction.h"
+#include "Ground/SimCopterJamTest.h"
 #include "Ground/SimCopterOrdinaryCar.h"
 #include "Ground/SimCopterSportsCar.h"
 #include "Ground/SimCopterTrafficJam.h"
@@ -966,7 +967,9 @@ bool ASimCopterTrafficSystemActor::RestoreRuntimeSaveState(
 	};
 	int32 AgentCount = 0;
 	Reader << AgentCount;
-	if (AgentCount < 0 || AgentCount > MaxVehicleAgents + MaxPedestrianAgents + 64) return false;
+	// A game saved in the jam test mode holds more cars than normal traffic does.
+	if (AgentCount < 0 ||
+		AgentCount > FMath::Max(MaxVehicleAgents, SimCopterJamTest::MaxCars) + MaxPedestrianAgents + 64) return false;
 	TArray<FSavedAgentEntry> SavedAgents;
 	SavedAgents.SetNum(AgentCount);
 	for (FSavedAgentEntry& Entry : SavedAgents)
@@ -1041,6 +1044,7 @@ bool ASimCopterTrafficSystemActor::RestoreRuntimeSaveState(
 		}
 		if (Agent->IsCriminalCar()) CriminalCars.Add(Agent);
 	}
+	bHasJamTestCars = VehicleAgents.Num() > MaxVehicleAgents;
 	for (ASimCopterGroundAgent* Agent : RestoredAgents)
 	{
 		Agent->ResolveRuntimeSaveReferences(SavedActorMap, Helicopter);
@@ -1549,7 +1553,10 @@ bool ASimCopterTrafficSystemActor::TryStartCarFire(int32 EventId, int32& OutTile
 			{
 				const FSimCopterVehicleTrafficState* State =
 					VehicleTrafficStates.Find(TObjectKey<ASimCopterGroundAgent>(Vehicle));
-				if (State != nullptr && !State->bMissionOnFire)
+				// Setting a jammed car on fire takes it from its jam, which then never closes. Normally
+				// the jam expires anyway; in the jam test mode it would not.
+				if (State != nullptr && !State->bMissionOnFire &&
+					!(SimCopterJamTest::IsOn() && State->bMissionJammed))
 				{
 					EligibleVehicles.Add(Vehicle);
 				}
@@ -6779,6 +6786,12 @@ void ASimCopterTrafficSystemActor::UpdateAgentPool(float DeltaSeconds)
 {
 	UpdateTunnelTransits(DeltaSeconds);
 	const FVector FocusLocation = GetPopulationFocusLocation();
+	const bool bJamTest = SimCopterJamTest::IsOn();
+	if (bHasJamTestCars && !bJamTest)
+	{
+		RemoveJamTestCars();
+	}
+	bHasJamTestCars = bJamTest;
 	PruneAgentArray(VehicleAgents, FocusLocation);
 	PruneAgentArray(PedestrianAgents, FocusLocation);
 
@@ -6824,7 +6837,8 @@ void ASimCopterTrafficSystemActor::UpdateAgentPool(float DeltaSeconds)
 	SpawnThinkAccumulatorSeconds = 0.0f;
 
 	int32 SpawnAttemptsRemaining = MaxSpawnAttemptsPerThink;
-	while (VehicleAgents.Num() + TunnelTransits.Num() < MaxVehicleAgents && SpawnAttemptsRemaining-- > 0)
+	const int32 VehicleTarget = bJamTest ? SimCopterJamTest::GetCarCount() : MaxVehicleAgents;
+	while (VehicleAgents.Num() + TunnelTransits.Num() < VehicleTarget && SpawnAttemptsRemaining-- > 0)
 	{
 		if (!TrySpawnAgent(true, FocusLocation))
 		{
@@ -6956,6 +6970,26 @@ void ASimCopterTrafficSystemActor::UpdateTunnelTransits(float DeltaSeconds)
 	}
 }
 
+void ASimCopterTrafficSystemActor::RemoveJamTestCars()
+{
+	for (int32 Index = VehicleAgents.Num() - 1; Index >= 0 && VehicleAgents.Num() > MaxVehicleAgents; --Index)
+	{
+		ASimCopterGroundAgent* Vehicle = VehicleAgents[Index].Get();
+		if (Vehicle != nullptr)
+		{
+			const FSimCopterVehicleTrafficState* State =
+				VehicleTrafficStates.Find(TObjectKey<ASimCopterGroundAgent>(Vehicle));
+			if (Vehicle->MissionEventId != INDEX_NONE || Vehicle->IsCriminalCar() || Vehicle->IsSpeeder() ||
+				IsDispatchVehicle(*Vehicle) || (State != nullptr && State->bMissionJammed))
+			{
+				continue;
+			}
+			Vehicle->Destroy();
+		}
+		VehicleAgents.RemoveAtSwap(Index);
+	}
+}
+
 void ASimCopterTrafficSystemActor::PruneAgentArray(TArray<TWeakObjectPtr<ASimCopterGroundAgent>>& Agents, const FVector& FocusLocation)
 {
 	for (int32 Index = Agents.Num() - 1; Index >= 0; --Index)
@@ -6983,6 +7017,17 @@ void ASimCopterTrafficSystemActor::PruneAgentArray(TArray<TWeakObjectPtr<ASimCop
 		if (Agent->GetAgentKind() == ESimCopterGroundAgentKind::Pedestrian)
 		{
 			ActiveDespawnRadiusCm = FMath::Max(1.0f, OriginalAmbientDespawnRadiusTiles * ActiveTileSize);
+		}
+		else if (SimCopterJamTest::IsOn())
+		{
+			// Flying away from a jam removes the car that causes it, and with it the jam.
+			const FSimCopterVehicleTrafficState* State =
+				VehicleTrafficStates.Find(TObjectKey<ASimCopterGroundAgent>(Agent));
+			if (State != nullptr && State->bMissionJammed)
+			{
+				continue;
+			}
+			ActiveDespawnRadiusCm = SimCopterJamTest::DespawnRadiusCm;
 		}
 
 		const float DistanceSq = FVector::DistSquared2D(Agent->GetActorLocation(), FocusLocation);
@@ -8222,6 +8267,11 @@ void ASimCopterTrafficSystemActor::ResolveVehicleOverlaps()
 
 void ASimCopterTrafficSystemActor::UpdateVehicleBlockageRecovery()
 {
+	if (SimCopterJamTest::IsOn())
+	{
+		return;
+	}
+
 	for (TWeakObjectPtr<ASimCopterGroundAgent>& AgentPtr : VehicleAgents)
 	{
 		ASimCopterGroundAgent* Vehicle = AgentPtr.Get();
@@ -10097,7 +10147,8 @@ int32 ASimCopterTrafficSystemActor::ChooseNodeNearFocus(const TArray<FSimCopterG
 	}
 
 	const float MinDistanceSq = FMath::Square(MinSpawnDistanceCm);
-	const float MaxDistanceSq = FMath::Square(SpawnRadiusCm);
+	const bool bCrowdRoads = &Nodes == &RoadNodes && SimCopterJamTest::IsOn();
+	const float MaxDistanceSq = FMath::Square(bCrowdRoads ? SimCopterJamTest::SpawnRadiusCm : SpawnRadiusCm);
 	int32 BestFallbackIndex = INDEX_NONE;
 	float BestFallbackDistanceSq = TNumericLimits<float>::Max();
 

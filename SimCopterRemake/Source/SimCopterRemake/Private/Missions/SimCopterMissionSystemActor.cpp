@@ -8,6 +8,7 @@
 #include "Ground/SimCopterParticleFX.h"
 #include "Ground/SimCopterEffectFX.h"
 #include "Ground/SimCopterGroundAgent.h"
+#include "Ground/SimCopterJamTest.h"
 #include "Ground/SimCopterOnFootPawn.h"
 #include "Ground/SimCopterTrafficSystemActor.h"
 #include "Missions/SimCopterRiotLog.h"
@@ -501,6 +502,7 @@ void ASimCopterMissionSystemActor::Tick(float DeltaTime)
 
 	SessionElapsedSeconds += DeltaTime;
 
+	MissionSystem.SetTrafficJamsExpire(!SimCopterJamTest::IsOn());
 	MissionSystem.Tick(DeltaTime);
 	ProcessPassengerTransfers(DeltaTime);
 	ProcessRescueTransfers();
