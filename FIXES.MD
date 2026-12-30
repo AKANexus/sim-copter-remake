@@ -28,7 +28,9 @@ Fixes that already have code:
 | [Water runs out too fast in the air](#water-runs-out-too-fast-in-the-air) | Yes | Yes | No, waiting for my review |
 | [Water cannon puts fires out with a single drop](#water-cannon-puts-fires-out-with-a-single-drop) | Yes | Yes | No, waiting for my review |
 | [Bucket sits on top of the water and does not fill](#bucket-sits-on-top-of-the-water-and-does-not-fill) | Yes | Yes | No, waiting for my review |
-| [Traffic generation](#traffic-generation) | No, [PR 24](https://github.com/AKANexus/sim-copter-remake/pull/24) is open | No | No |
+| [Traffic generation](#traffic-generation) | Yes | No | No, waiting for the test |
+| [Officer never tickets the Speeder](#officer-never-tickets-the-speeder) | No, [PR 27](https://github.com/AKANexus/sim-copter-remake/pull/27) is open | No | No |
+| [Car headlights stay on during the day](#car-headlights-stay-on-during-the-day) | No, [PR 28](https://github.com/AKANexus/sim-copter-remake/pull/28) is open | No | No |
 | [Black trees and signs](#black-trees-and-signs) | No, on hold | No | No |
 
 The first thirteen compile in Unreal. Their automation tests have not been run.
@@ -103,17 +105,6 @@ camera, so the two uses have to be reconciled.
 slope of the ceiling is lit bright yellow all over, as if the roof cast no shadow on its own inside,
 while the walls and floor stay dark. The other slope is much dimmer, with a blurred black patch.
 
-### Car headlights stay on during the day
-
-**Bug.** Cars drive with their headlights on even in daylight, and the beam is visible in front of
-them. The headlights should come on only at night.
-
-**Severity:** low.
-
-**Checked so far.** `ASimCopterGroundAgent::RefreshHeadlightVisibility` never looks at the time of
-day. The lights are on whenever the vehicle has them and low-power mode is off. What the original
-game did in daylight has not been checked.
-
 ### Game starts before the city finishes rendering
 
 **Bug.** For a few seconds after the loading screen goes away, the engine is still finishing the
@@ -149,9 +140,63 @@ bake.
 
 ## Em andamento
 
-### Traffic generation
+### Car headlights stay on during the day
 
 - **Status:** waiting to be compiled and tested in the game. Nothing has been sent.
+- **Original issue:** none known
+- **Fork PR:** [PR 28](https://github.com/AKANexus/sim-copter-remake/pull/28)
+- **Branch to send:** [`claude/project-thread-n9wtat`](https://github.com/AKANexus/sim-copter-remake/tree/claude/project-thread-n9wtat)
+
+**Bug.** Cars drive with their headlights on even in daylight, and the beam is visible in front of
+them.
+
+**Severity:** low.
+
+**Original game, from the decompile.** The headlight beams are hidden by day and shown at night
+(`FUN_004a03a0`).
+
+**Cause.** The code is the same in the original project's `main` (`11977d3`).
+`ASimCopterGroundAgent::RefreshHeadlightVisibility` never looked at the time of day.
+
+**Fix.** The headlights follow the same night fade as the street lamps: off from 07:00 to 18:00, full
+from 19:00 to 06:00. This covers every ground vehicle, including the emergency ones. The original only
+switched them on and off; the fade is the remake's.
+
+**How to test.** Set a static time of day in Settings: no headlights at noon, all of them on at
+midnight. Then let the clock run through sunset: they should come on with the street lamps. Low Power
+Graphics keeps them off at any hour, as before.
+
+### Officer never tickets the Speeder
+
+- **Status:** waiting to be compiled and tested in the game. Nothing has been sent.
+- **Original issue:** none known
+- **Fork PR:** [PR 27](https://github.com/AKANexus/sim-copter-remake/pull/27)
+- **Branch to send:** [`claude/project-thread-rm5leq`](https://github.com/AKANexus/sim-copter-remake/tree/claude/project-thread-rm5leq)
+
+**Bug.** Police stop the Speeder, but the officer never talks to the driver. Either the officer gives up
+and the Speeder is left waiting, or "Speeder Caught!" appears as soon as the police car arrives.
+
+**Original game, from the decompile and `people.df`.** The officer walks to the stopped car, talks to
+the driver for several seconds and goes back to the police car (BHAV 1402). Only then is the capture
+paid and the Speeder drives off (`FUN_004b9e40` case 4, `FUN_0049be50`).
+
+**Cause.** The code is the same in the original project's `main` (`11977d3`). The officer's search for
+the car covers only the burglar's cars, while `FUN_0049b060` also includes the stopped Speeder. The
+capture is paid on arrival, and the officer can get out while the Speeder is still braking.
+
+**Fix.** The search includes the stopped Speeder, the officer waits until it has stopped, and the
+capture is paid when the officer gets back in.
+
+**How to test.** Light the Speeder and call the police in chase mode (F5). The officer should walk to
+the car, talk and walk back, and "Speeder Caught!" should appear only then. Check too that a burglar
+is still chased on foot.
+
+**Related.** Pulling over to the side is a separate bug: [Stopped cars do not always pull over to the
+side](#stopped-cars-do-not-always-pull-over-to-the-side).
+
+### Traffic generation
+
+- **Status:** merged into this fork's `main`, waiting to be tested in the game. Nothing has been sent.
 - **Original issue:** none known
 - **Fork PR:** [PR 24](https://github.com/AKANexus/sim-copter-remake/pull/24)
 - **Branch to send:** [`claude/project-thread-hxx5ba`](https://github.com/AKANexus/sim-copter-remake/tree/claude/project-thread-hxx5ba)
