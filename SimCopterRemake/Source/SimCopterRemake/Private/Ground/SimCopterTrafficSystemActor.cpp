@@ -3,6 +3,7 @@
 #include "Ground/SimCopterTrafficSystemActor.h"
 #include "Game/SimCopterLoadingSubsystem.h"
 #include "City/SimCopterTunnel.h"
+#include "Ground/SimCopterVehicleSteering.h"
 #include "Algo/Count.h"
 
 #include "Algo/Reverse.h"
@@ -28,7 +29,6 @@
 #include "Ground/SimCopterOrdinaryCar.h"
 #include "Ground/SimCopterSportsCar.h"
 #include "Ground/SimCopterTrafficJam.h"
-#include "Ground/SimCopterVehicleSteering.h"
 #include "Kismet/GameplayStatics.h"
 #include "Missions/SimCopterMissionSystemActor.h"
 #include "Misc/Paths.h"
