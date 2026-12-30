@@ -120,6 +120,13 @@ car joining the queue has any bypass in flight cancelled.
 and stops dead, but the remake's cars carry velocity, so the approach is a quadratic ramp over
 `TrafficJamQueueSlowDistanceCm` instead. It reaches zero at the original's own spacing.
 
+## Testing jams
+
+`SimCopter.Traffic.JamTest 1`, or **Jam test** in the debug panel, crowds the streets round the player
+and stops jams from ending on their own (`Ground/SimCopterJamTest.h`). Only the megaphone and the police
+clear them. **Any new rule that lets a blocked car get out by itself, such as the original's 20-second
+reroute, has to do nothing while `SimCopterJamTest::IsOn()`.** Test: `SimCopter.Missions.TrafficJamExpiry`.
+
 ## Traps
 
 * **`TrafficFlowMode` is never assigned at runtime** — `ESimCopterTrafficFlowMode::TrafficJam` is

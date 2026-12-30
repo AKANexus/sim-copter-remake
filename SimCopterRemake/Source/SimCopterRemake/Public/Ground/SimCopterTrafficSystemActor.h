@@ -1139,6 +1139,10 @@ public:
 	FVector GetPopulationFocusLocation() const;
 	void UpdateAgentPool(float DeltaSeconds);
 	void PruneAgentArray(TArray<TWeakObjectPtr<ASimCopterGroundAgent>>& Agents, const FVector& FocusLocation);
+	// Takes the traffic back down to MaxVehicleAgents once the jam test mode is off. The flag says the
+	// extra cars may still be there; a loaded game can bring them back too.
+	void RemoveJamTestCars();
+	bool bHasJamTestCars = false;
 	void UpdateTrafficInteractions(float DeltaSeconds);
 	void ApplyPlayerRoadBlocking();
 	void SyncVehicleTrafficStates(float DeltaSeconds);

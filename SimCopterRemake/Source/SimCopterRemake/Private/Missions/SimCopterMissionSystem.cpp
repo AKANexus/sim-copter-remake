@@ -1694,7 +1694,7 @@ void FSimCopterMissionSystem::UpdateLifecycle()
 				continue;
 			}
 
-			if (Rec.TimeAccum > 0x5a0000)
+			if (bTrafficJamsExpire && Rec.TimeAccum > 0x5a0000)
 			{
 				if (World)
 				{
