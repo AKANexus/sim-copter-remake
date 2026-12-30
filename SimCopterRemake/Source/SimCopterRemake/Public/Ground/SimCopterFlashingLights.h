@@ -138,6 +138,12 @@ public:
 		float ModelScale,
 		bool bApplyCityMeshOrientation,
 		TArray<FSimCopterFlashingLightPoint>& OutPoints);
+
+	// NOT in the original: CARAMBUL is the one dispatched vehicle with no markers of its own. Puts
+	// a red and a white lamp on each side of the highest part of the body, along its front edge.
+	static void BuildAmbulanceLightPoints(
+		const TArray<FVector>& BodyVertices,
+		TArray<FSimCopterFlashingLightPoint>& OutPoints);
 };
 
 // Draws a set of face-type-25 markers as camera-facing cards, showing only the colour whose phase
