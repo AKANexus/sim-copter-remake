@@ -460,15 +460,6 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "SimCopter|Movement", meta = (ClampMin = "0.0", ClampMax = "0.45"))
 	float VehicleLaneOffsetTileFraction = 0.20f;
 
-	UPROPERTY(EditAnywhere, Category = "SimCopter|Movement", meta = (ClampMin = "0.0", ClampMax = "0.35"))
-	float VehicleCornerClipTileFraction = 0.12f;
-
-	UPROPERTY(EditAnywhere, Category = "SimCopter|Movement", meta = (ClampMin = "0.0", ClampMax = "1.0"))
-	float VehicleRightTurnEarlyClipTileFraction = 0.12f;
-
-	UPROPERTY(EditAnywhere, Category = "SimCopter|Movement", meta = (ClampMin = "0.0", ClampMax = "1.0"))
-	float VehicleRightTurnCornerClipTileFraction = 0.14f;
-
 	// Original: the decoded no-stoplight traffic. Switching to Modernized is what turns the
 	// stoplight system on - ApplyTrafficLights is only reached on that branch of ApplyTrafficRules,
 	// and nothing logs that it was skipped, so a car that never stops at a junction means this.
@@ -1205,7 +1196,7 @@ public:
 	// Ordinary pedestrians on the pavement below do not count.
 	bool HasPedestrianInPersonStateNearTile(int32 TileX, int32 TileY, float RadiusTiles, int32 PersonState) const;
 	int32 ChooseNodeNearFocus(const TArray<FSimCopterGroundRouteNode>& Nodes, const FVector& FocusLocation);
-	FVector MakeVehicleRouteTargetLocation(const TArray<FSimCopterGroundRouteNode>& Nodes, int32 TargetIndex, int32 PreviousIndex, int32 ApproachIndex, int32 LookAheadIndex) const;
+	FVector MakeVehicleRouteTargetLocation(const TArray<FSimCopterGroundRouteNode>& Nodes, int32 TargetIndex, int32 PreviousIndex, int32 LookAheadIndex) const;
 	FVector MakeRoutePointLocation(const TArray<FSimCopterGroundRouteNode>& Nodes, int32 PointIndex, int32 PreviousIndex, int32 NextIndex, bool bVehicle) const;
 
 	// --- emergency dispatch internals ---
