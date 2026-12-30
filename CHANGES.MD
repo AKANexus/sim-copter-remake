@@ -36,6 +36,21 @@ timers, fuel use and so on) while the player adjusts the chase camera with the s
 
 ## Em andamento
 
+### Traffic jam test mode
+
+[PR 33](https://github.com/AKANexus/sim-copter-remake/pull/33), open. Not built or tested in the game yet.
+
+`SimCopter.Traffic.JamTest 1` in the console, or **Jam test** in the debug panel (`Ctrl+Alt+D`), crowds
+the streets for testing traffic jams. `SimCopter.Traffic.JamTest 0` goes back to normal traffic. It is
+always off when the game starts.
+
+| | Normal | Jam test |
+| --- | --- | --- |
+| Cars | 160, up to 65 tiles from the player | 600, up to 20 tiles from the player |
+| A traffic jam nobody clears | Ends after 90 seconds, or when the player flies away from it | Never ends |
+
+The megaphone and the police still clear jams. `SimCopter.Traffic.JamTestCars` sets the number of cars.
+
 ## Encerrados
 
 ### Sports car in the traffic
