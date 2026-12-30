@@ -28,6 +28,7 @@ Fixes that already have code:
 | [Water runs out too fast in the air](#water-runs-out-too-fast-in-the-air) | Yes | Yes | No, waiting for my review |
 | [Water cannon puts fires out with a single drop](#water-cannon-puts-fires-out-with-a-single-drop) | Yes | Yes | No, waiting for my review |
 | [Bucket sits on top of the water and does not fill](#bucket-sits-on-top-of-the-water-and-does-not-fill) | Yes | Yes | No, waiting for my review |
+| [Traffic generation](#traffic-generation) | No, [PR 24](https://github.com/AKANexus/sim-copter-remake/pull/24) is open | No | No |
 | [Black trees and signs](#black-trees-and-signs) | No, on hold | No | No |
 
 The first thirteen compile in Unreal. Their automation tests have not been run.
@@ -147,6 +148,31 @@ bake.
 **Workaround.** Run the bake script.
 
 ## Em andamento
+
+### Traffic generation
+
+- **Status:** waiting to be compiled and tested in the game. Nothing has been sent.
+- **Original issue:** none known
+- **Fork PR:** [PR 24](https://github.com/AKANexus/sim-copter-remake/pull/24)
+- **Branch to send:** [`claude/project-thread-hxx5ba`](https://github.com/AKANexus/sim-copter-remake/tree/claude/project-thread-hxx5ba)
+
+**Bug.** Every car of the same model has the same colour, usually almost black. Police cars and
+ambulances drive around in ordinary traffic, and all models are equally common.
+
+**Original game, from the decompile.** Ordinary traffic has six models with fixed odds
+(`FUN_0049b740`): `AUTO2` 36%, `AUTO5` and `AUTO6` 18% each, `AUTO`, `AUTO3` (the pickup) and `AUTO4`
+9% each. Each car then gets one of twelve colours at random (`FUN_004a2060`). Police cars, ambulances
+and fire trucks belong to separate pools for dispatch. They and the burglar's car are not painted.
+
+**Cause.** The remake drew from eight models with equal odds, including the police car and the
+ambulance, and never ported the painting.
+
+**Fix.** Port both draws. Dispatched vehicles do not change. The colour is kept in saves and replays.
+
+**How to test.** In a new session, watch the streets: cars of the same model should come in different
+colours, with no police car or ambulance unless you call one. Then call each service, and save and
+load to check that the cars keep their colours. A save made before this fix keeps the police cars and
+ambulances already on the map.
 
 ### Water runs out too fast in the air
 
