@@ -45,7 +45,7 @@ the move core, which answers with a result code and the blocker.
 
 1. **A blocked car does not move.** Any result but 0 skips the advance outright. `FUN_0049be50`
    accumulates the held time at `veh+0xaf` and does *nothing else* until 20 s (`0x140001`), when it
-   reroutes (`FUN_0049ea70`) or — for the emergency pools only — rolls
+   turns round (`FUN_0049ea70`) or rolls
    `1-in-(0x40 >> difficulty)` for a jam mission. **There is no nudge, no lane change and no
    reverse anywhere in it.** Cars stack nose to tail behind whatever stopped.
 

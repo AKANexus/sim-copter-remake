@@ -84,6 +84,10 @@ struct FSimCopterVehicleTrafficState
 	// How much of its speed the people and cars in front leave this car: 1 is a clear road, 0 is
 	// stopped. Recomputed every tick (ApplyCarBlocking, ApplyPeopleBlocking), so it is not serialised.
 	float BlockSpeedScale = 1.0f;
+	// The player's helicopter is what blocks it. Recomputed with BlockSpeedScale.
+	bool bBehindHelicopter = false;
+	// veh+0xaf: how long something has been keeping this car from moving. Not serialised.
+	float HeldSeconds = 0.0f;
 
 	// --- traffic-jam queue -------------------------------------------------------------------
 	// All three are derived state: ApplyTrafficJamQueue clears and recomputes them every tick, so
@@ -797,6 +801,8 @@ private:
 	TArray<TWeakObjectPtr<ASimCopterGroundAgent>> PedestrianAgents;
 	TMap<TObjectKey<ASimCopterGroundAgent>, FSimCopterVehicleTrafficState> VehicleTrafficStates;
 	TWeakObjectPtr<ASimCopterGroundAgent> NextCarFireTarget;
+	// The car the next TYPE_TrafficJam event is for. Unset, the event picks one at random.
+	TWeakObjectPtr<ASimCopterGroundAgent> NextTrafficJamTarget;
 	TWeakObjectPtr<ASimCopterGroundAgent> LastSpeederAgent;
 	bool bSpeederDesignationEstablished = false;
 	uint32 SpeederDesignationTick = 0;
@@ -894,6 +900,8 @@ public:
 	// Vehicle-class arm of FUN_0049a4f0. The person VM cannot handle cars: mode 2 continues
 	// through FUN_0049fc10/FUN_0049f680, where Report Traffic clears a jammed car.
 	bool ApplyVehicleInteraction(ASimCopterGroundAgent& Vehicle, const FSimCopterInteractionEvent& Event);
+	// Lets the jammed cars within RadiusCm go, each counted on its own. Returns how many.
+	int32 ReleaseJammedCarsNear(const FVector& WorldLocation, float RadiusCm);
 
 	// Live position of a mission's burglar car, for the world tag that follows it while driving.
 	// OutSpotlightMark is the 0..10 illumination counter. OutStopped switches the caller to the
@@ -1117,6 +1125,15 @@ public:
 	// FUN_0049ee30 result 3: a car stops for anybody standing in the road ahead of it, stays in its
 	// lane and waits for them to move.
 	void ApplyPeopleBlocking(float DeltaSeconds);
+	// FUN_0049be50: what an ordinary car does once it has been blocked for too long - join the jam in
+	// front of it, start one, or turn round. Original AI mode only.
+	void ResolveBlockedCars(float DeltaSeconds);
+	// FUN_0049fe30 / flag 0x200.
+	bool AddCarToTrafficJam(ASimCopterGroundAgent& Vehicle, int32 EventId);
+	void StartOrJoinTrafficJam(ASimCopterGroundAgent& Vehicle);
+	bool ReleaseJammedCar(ASimCopterGroundAgent& Vehicle);
+	// FUN_0049ea70 and FUN_0049e9a0: a U-turn, unless it is on a junction or anything is coming.
+	bool TryTurnAround(ASimCopterGroundAgent& Vehicle);
 	// UpdateSpeeders and UpdateCriminalCars write their own speed after the traffic passes. This puts
 	// the limit from the people and cars in front back on top: FUN_0049be50 blocks those cars like any other.
 	void ApplyBlocksToFleeingCars();
@@ -1145,9 +1162,6 @@ public:
 	// FUN_004a22e0: a special vehicle striking an ordinary car rolls 1-in-(0x200 >> difficulty) to
 	// set that car alight. Called once per fresh impact, never per frame of a sustained overlap.
 	void ApplyCollisionCarFireRoll(ASimCopterGroundAgent& A, ASimCopterGroundAgent& B);
-	// FUN_0049be50: a blocked emergency vehicle rolls 1-in-(0x40 >> difficulty) to raise a traffic
-	// jam mission. Only the dispatch pools run the original's routine, so only they roll here.
-	void ApplyBlockedVehicleJamRoll(ASimCopterGroundAgent& Vehicle);
 	bool TryStartVehicleRecovery(ASimCopterGroundAgent& Vehicle, FSimCopterVehicleTrafficState& State);
 	ASimCopterGroundAgent* FindClosestBlockingVehicle(const ASimCopterGroundAgent& Vehicle, const FVector& ForwardDirection) const;
 	FVector ChooseVehicleBypassDirection(const ASimCopterGroundAgent& Vehicle, const ASimCopterGroundAgent* BlockingVehicle, const FVector& ForwardDirection) const;

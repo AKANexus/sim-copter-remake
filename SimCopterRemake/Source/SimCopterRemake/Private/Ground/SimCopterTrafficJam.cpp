@@ -164,4 +164,29 @@ void RemoveCircularWaits(TArray<FCarWait>& Waits, const int32 NumCars)
 	}
 	Waits = MoveTemp(Kept);
 }
+
+EBlockedCarAction GetBlockedCarAction(
+	const float HeldSeconds,
+	const bool bBehindJammedCar,
+	const bool bBehindHelicopter,
+	const int32 DifficultyTier,
+	const int32 Roll)
+{
+	if (bBehindJammedCar && HeldSeconds > JoinJamHeldSeconds)
+	{
+		return (Roll & 1) == 0 ? EBlockedCarAction::JoinJam : EBlockedCarAction::TurnAround;
+	}
+	if (HeldSeconds <= (bBehindHelicopter ? HelicopterHeldSeconds : RerouteHeldSeconds))
+	{
+		return EBlockedCarAction::Wait;
+	}
+	return Roll % (0x40 >> FMath::Clamp(DifficultyTier, 0, 6)) == 0
+		? EBlockedCarAction::StartJam
+		: EBlockedCarAction::TurnAround;
+}
+
+bool CanTurnAroundOnTile(const uint8 BuildingId)
+{
+	return BuildingId < 0x23 || BuildingId > 0x2B;
+}
 }
