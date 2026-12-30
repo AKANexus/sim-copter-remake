@@ -169,6 +169,9 @@ struct FSimCopterDispatchVehicle
 	// The getaway car is in reach but the burglar is still in it, so the officer stays put. Set
 	// afresh by every police on-scene attempt; not saved.
 	bool bOfficerWaitingForBurglar = false;
+	// The ambient Speeder is in reach but still braking, so the officer stays put. Set afresh by
+	// every police on-scene attempt; not saved.
+	bool bOfficerWaitingForSpeeder = false;
 	// FUN_004b8f60 -> FUN_004bd980(0x0c, 5): the state-5 Medik this ambulance put
 	// on the ground. Its person+0x170 points back to Agent, so BHAV 269 can return
 	// to this exact ambulance and opcode 61 can release it.
@@ -807,6 +810,7 @@ private:
 	bool BeginTunnelTransit(ASimCopterGroundAgent& Agent, int32 EntryNode, int32 ApproachNode);
 	void UpdateTunnelTransits(float DeltaSeconds);
 	friend class FSimCopterParamedicCabinHandoffTest;
+	friend class FSimCopterSpeederTicketTest;
 	friend class FSimCopterPoliceRoofBoardingTest;
 	friend class FSimCopterPoliceChaseSpeedTest;
 	TArray<FSimCopterGroundRouteNode> RoadNodes;
@@ -1270,6 +1274,8 @@ public:
 	// FUN_004b9e40 case 0's three-ring sweep. Returns the nearest speeder within
 	// SimCopterCriminalCar::PursuitMaxTileSteps of FromTile, or null.
 	ASimCopterGroundAgent* FindPursuitTarget(const FIntPoint& FromTile) const;
+	// The ambient Speeder pulled over within the same reach of FromTile, or null.
+	ASimCopterGroundAgent* FindStoppedSpeeder(const FIntPoint& FromTile) const;
 
 	// FUN_0049df60's occupancy half: another stopped emergency vehicle already holds the tile.
 	bool CanVehicleStopOnTile(const FIntPoint& Tile) const;

@@ -54,8 +54,12 @@ then calls the preserving/replacement scan `FUN_0049af70` once every 64 simulati
 
 The stop flow is also independent. A stopped `0x800` car with no nearby CARPOLIC posts event
 `0x21`, **“Waiting For Cops!”**, once every `0xa0000` (10 seconds), paying `Speeder Inc Points`
-as cash. When police reach it, event `0x26`, **“Speeder Caught!”**, pays `Speeder End Money` and
-`Speeder End Points`, both with event id `-1`; no mission record completes. The remake therefore
+as cash. Police arriving is not the capture. The officer (state 14, BHAV 1402) walks to the car,
+talks to the driver and returns to the police car. BHAV 1402's opcode 61 sets that car's `veh[8]`,
+`FUN_004b9e40` case 4 then raises flag `0x1000`, and only then does event `0x26`, **“Speeder
+Caught!”**, pay `Speeder End Money` and `Speeder End Points`, both with event id `-1`; no mission
+record completes. The officer finds the car through object class 13: `FUN_0049b060` case 3 scans
+the CARROBBR pool **and** any ordinary car with flag `0x800` that has stopped (`0x20`). The remake therefore
 exposes Speeder as a separate debug button backed by the ambient traffic system, not as an alias
 for the Burglar catalog entry.
 
