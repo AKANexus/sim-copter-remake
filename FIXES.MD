@@ -236,7 +236,8 @@ should slide, circle or leave the road. Check that a police car still reaches it
 - **Fork PR:** [PR 34](https://github.com/AKANexus/sim-copter-remake/pull/34)
 - **Branch to send:** [`claude/project-thread-3mgtnr`](https://github.com/AKANexus/sim-copter-remake/tree/claude/project-thread-3mgtnr)
 
-**Bug.** Dispatched police cars have no flashing red and blue lights on the roof.
+**Bug.** Dispatched police cars have no flashing red and blue lights on the roof. Fire trucks lack
+theirs too.
 
 **Original game, from the decompile.** The lights are on from the station (`FUN_004be0c0`) until the
 vehicle is sent home (`FUN_004bdb50`), so they also flash at the scene. An ambulance keeps them on all
@@ -245,11 +246,12 @@ the way back.
 **Cause.** The lights are marked in the car's model, but the remake never read those marks for vehicles,
 only for the helicopter and the buildings.
 
-**Fix.** Dispatched vehicles read the marks and follow the original's rule. The size of the lamps and the
-light they throw on the street are the remake's.
+**Fix.** Police cars and fire trucks read the marks and follow the original's rule. The size of the lamps
+is the remake's. The ambulance's original model has no lights, so it stays without. Its lamps and the light
+on the street are in [CHANGES.MD](CHANGES.MD#emergency-lights-light-the-street).
 
 **How to test.** Call the police with F4 and with F5. The lights should flash red and blue on the way and
-at the scene, and go out when the car heads back.
+at the scene, and go out when the car heads back. Repeat with a fire truck (F2).
 
 **Known limit.** Cars in replays do not show the lights.
 

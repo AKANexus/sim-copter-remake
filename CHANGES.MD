@@ -36,6 +36,19 @@ timers, fuel use and so on) while the player adjusts the chase camera with the s
 
 ## Em andamento
 
+### Emergency lights light the street
+
+[PR 35](https://github.com/AKANexus/sim-copter-remake/pull/35), open. Not built or tested in the game yet.
+
+The flashing lights of dispatched police cars, fire trucks and ambulances light the street around them a
+little. The original has no such light. `SimCopter.Dispatch.RoofLightGlow` in the console sets the
+strength: 1 is the default, 0 is off.
+
+The ambulance also gets two red and two white lamps on its roof, because its original model has none.
+
+**Builds on** the police lights fix in [FIXES.MD](FIXES.MD#police-cars-have-no-flashing-lights)
+([PR 34](https://github.com/AKANexus/sim-copter-remake/pull/34)).
+
 ### Traffic jam test mode
 
 [PR 33](https://github.com/AKANexus/sim-copter-remake/pull/33), open. Not built or tested in the game yet.
