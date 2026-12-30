@@ -837,8 +837,6 @@ private:
 	TWeakObjectPtr<ASimCopterGroundAgent> LastSpeederAgent;
 	bool bSpeederDesignationEstablished = false;
 	uint32 SpeederDesignationTick = 0;
-	// Only while SimCopter.Speeder.Show is on.
-	TWeakObjectPtr<USimCopterDispatchMarkerComponent> SpeederMarker;
 	FRandomStream RandomStream;
 	uint16 PeopleRandomState = 1;
 	FTransform ActiveCityToWorldTransform = FTransform::Identity;
@@ -1263,8 +1261,9 @@ public:
 	void UpdateCriminalCars(float DeltaSeconds);
 	void UpdateSpeeders(float DeltaSeconds);
 	void UpdateSpeederDesignation();
-	// The SimCopter.Speeder.Show test aid.
-	void UpdateSpeederMarker();
+	// The Speeder nearest FromWorld, for the SimCopter.Speeder.Show tag. False when none is in traffic.
+	bool TryGetNearestSpeederState(
+		const FVector& FromWorld, FVector& OutWorldLocation, int32& OutSpotlightMark) const;
 	// Whether a sports car that is not, and was not last, the Speeder is in traffic.
 	bool HasSpareSportsCar() const;
 
