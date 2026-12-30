@@ -924,6 +924,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "SimCopter|Movement", meta = (ClampMin = "1.0"))
 	float MovementSpeedCmPerSec = 420.0f;
 
+	// People only. Cars steer by driving round a curve: see Ground/SimCopterVehicleSteering.h.
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "SimCopter|Movement", meta = (ClampMin = "1.0"))
 	float TurnRateDegPerSec = 420.0f;
 
