@@ -29,6 +29,7 @@ Fixes that already have code:
 | [Water cannon puts fires out with a single drop](#water-cannon-puts-fires-out-with-a-single-drop) | Yes | Yes | No, waiting for my review |
 | [Bucket sits on top of the water and does not fill](#bucket-sits-on-top-of-the-water-and-does-not-fill) | Yes | Yes | No, waiting for my review |
 | [Traffic generation](#traffic-generation) | No, [PR 24](https://github.com/AKANexus/sim-copter-remake/pull/24) is open | No | No |
+| [Officer never tickets the Speeder](#officer-never-tickets-the-speeder) | No, [PR 27](https://github.com/AKANexus/sim-copter-remake/pull/27) is open | No | No |
 | [Black trees and signs](#black-trees-and-signs) | No, on hold | No | No |
 
 The first thirteen compile in Unreal. Their automation tests have not been run.
@@ -148,6 +149,34 @@ bake.
 **Workaround.** Run the bake script.
 
 ## Em andamento
+
+### Officer never tickets the Speeder
+
+- **Status:** waiting to be compiled and tested in the game. Nothing has been sent.
+- **Original issue:** none known
+- **Fork PR:** [PR 27](https://github.com/AKANexus/sim-copter-remake/pull/27)
+- **Branch to send:** [`claude/project-thread-rm5leq`](https://github.com/AKANexus/sim-copter-remake/tree/claude/project-thread-rm5leq)
+
+**Bug.** Police stop the Speeder, but the officer never talks to the driver. Either the officer gives up
+and the Speeder is left waiting, or "Speeder Caught!" appears as soon as the police car arrives.
+
+**Original game, from the decompile and `people.df`.** The officer walks to the stopped car, talks to
+the driver for several seconds and goes back to the police car (BHAV 1402). Only then is the capture
+paid and the Speeder drives off (`FUN_004b9e40` case 4, `FUN_0049be50`).
+
+**Cause.** The code is the same in the original project's `main` (`11977d3`). The officer's search for
+the car covers only the burglar's cars, while `FUN_0049b060` also includes the stopped Speeder. The
+capture is paid on arrival, and the officer can get out while the Speeder is still braking.
+
+**Fix.** The search includes the stopped Speeder, the officer waits until it has stopped, and the
+capture is paid when the officer gets back in.
+
+**How to test.** Light the Speeder and call the police in chase mode (F5). The officer should walk to
+the car, talk and walk back, and "Speeder Caught!" should appear only then. Check too that a burglar
+is still chased on foot.
+
+**Related.** Pulling over to the side is a separate bug: [Stopped cars do not always pull over to the
+side](#stopped-cars-do-not-always-pull-over-to-the-side).
 
 ### Traffic generation
 
