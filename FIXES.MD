@@ -28,7 +28,7 @@ Fixes that already have code:
 | [Water runs out too fast in the air](#water-runs-out-too-fast-in-the-air) | Yes | Yes | No, waiting for my review |
 | [Water cannon puts fires out with a single drop](#water-cannon-puts-fires-out-with-a-single-drop) | Yes | Yes | No, waiting for my review |
 | [Bucket sits on top of the water and does not fill](#bucket-sits-on-top-of-the-water-and-does-not-fill) | Yes | Yes | No, waiting for my review |
-| [Traffic generation](#traffic-generation) | No, [PR 24](https://github.com/AKANexus/sim-copter-remake/pull/24) is open | No | No |
+| [Traffic generation](#traffic-generation) | Yes | No | No, waiting for the test |
 | [Officer never tickets the Speeder](#officer-never-tickets-the-speeder) | No, [PR 27](https://github.com/AKANexus/sim-copter-remake/pull/27) is open | No | No |
 | [Black trees and signs](#black-trees-and-signs) | No, on hold | No | No |
 
@@ -180,7 +180,7 @@ side](#stopped-cars-do-not-always-pull-over-to-the-side).
 
 ### Traffic generation
 
-- **Status:** waiting to be compiled and tested in the game. Nothing has been sent.
+- **Status:** merged into this fork's `main`, waiting to be tested in the game. Nothing has been sent.
 - **Original issue:** none known
 - **Fork PR:** [PR 24](https://github.com/AKANexus/sim-copter-remake/pull/24)
 - **Branch to send:** [`claude/project-thread-hxx5ba`](https://github.com/AKANexus/sim-copter-remake/tree/claude/project-thread-hxx5ba)
