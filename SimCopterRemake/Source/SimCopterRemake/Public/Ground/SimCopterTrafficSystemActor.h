@@ -450,9 +450,6 @@ protected:
 	int32 RandomSeed = 1996;
 
 	UPROPERTY(EditAnywhere, Category = "SimCopter|Population")
-	TArray<FString> VehicleMeshNames;
-
-	UPROPERTY(EditAnywhere, Category = "SimCopter|Population")
 	TArray<FString> PedestrianMeshNames;
 
 	UPROPERTY(EditAnywhere, Category = "SimCopter|Population")

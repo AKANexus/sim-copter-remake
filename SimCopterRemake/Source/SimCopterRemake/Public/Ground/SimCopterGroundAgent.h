@@ -112,6 +112,11 @@ public:
 	void SetInitialBehaviorProgramId(int32 NewInitialBehaviorProgramId);
 	void SetPedestrianFigureClothesOffset(int32 NewClothesOffset);
 
+	// Palette ramp for an ordinary car's body (FSimCopterOrdinaryCar), 0 for the authored colour.
+	// Call it before ConfigureAgent, which builds the mesh. The value lives in FigureClothesOffset,
+	// the same per-agent colour roll a person wears, so saves and replays already carry it.
+	void SetVehiclePaintRamp(int32 PaintRamp);
+
 	UFUNCTION(BlueprintCallable, Category = "SimCopter|Ground Agent")
 	bool LoadOriginalMeshFromOriginalGameRoot();
 
