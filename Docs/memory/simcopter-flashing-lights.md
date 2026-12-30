@@ -115,7 +115,9 @@ sets it when the vehicle is sent home (inlined again in `FUN_004bd770` and `FUN_
 on at the scene. `FUN_004bdb50` skips `0x11f`, so an ambulance keeps them on all the way back.
 `FUN_004bdd40`, the retarget, also touches face visibility but does not decompile; that it turns the
 lights on is assumed. Cards are 5x the default size, because at 5 cm they were one pixel from the air.
-Replay stand-ins do not show them.
+They cast no
+point light. Replay stand-ins do not show them. `CARAMBUL` is not among the objects the pack probe in
+`Docs/LightsImplementationPlan.md` found type-25 faces on, so the ambulance has nothing to blink.
 
 Still not wired up, though the data is there: the `UFO`, `PLANE1`, `TRAIN2`.
 

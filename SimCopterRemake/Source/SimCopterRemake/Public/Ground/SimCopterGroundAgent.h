@@ -203,7 +203,7 @@ public:
 
 	/**
 	 * Shows or hides this vehicle's roof lights: the face-type-25 blink markers authored on the
-	 * dispatched cars (CARPOLIC carries four red and four blue). Off until somebody turns them on,
+	 * dispatched cars (CARPOLIC carries four red and four blue; CARFIRET has some, CARAMBUL none). Off until somebody turns them on,
 	 * and nothing happens on a model with no markers. The traffic system decides when - see
 	 * AreDispatchRoofLightsOn.
 	 */
@@ -818,7 +818,7 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "SimCopter|Components")
 	TObjectPtr<USpotLightComponent> HeadlightRight;
 
-	// The roof lights' cards and point lights. Only created on a vehicle that turns them on, so the
+	// The roof lights' cards. Only created on a vehicle that turns them on, so the
 	// rest of the city's agents do not carry an empty component each.
 	UPROPERTY(Transient)
 	TObjectPtr<USimCopterFlashingLightsComponent> RoofLightsComponent;

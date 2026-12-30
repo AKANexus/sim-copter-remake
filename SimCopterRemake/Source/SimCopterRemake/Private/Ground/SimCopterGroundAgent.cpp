@@ -6385,10 +6385,8 @@ void ASimCopterGroundAgent::RefreshRoofLights()
 		// helicopter that is a single pixel on a car, where the original drew a 4x4 block at any
 		// distance; 25 cm is roughly a real lamp.
 		RoofLightsComponent->CardSizeScale = 5.0f;
-		RoofLightsComponent->PointLightAttenuationRadiusCm = 800.0f;
-		RoofLightsComponent->PointLightIntensity = 6.0f;
-		// The markers sit on the roof itself, which would shadow the street under them.
-		RoofLightsComponent->bPointLightsCastShadows = false;
+		// Cards only, as the original drew them: these light nothing around the car.
+		RoofLightsComponent->bCastPointLights = false;
 		RoofLightsComponent->RegisterComponent();
 	}
 	RoofLightsComponent->SetLightPoints(RoofLightPoints);
