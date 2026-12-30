@@ -3018,6 +3018,35 @@ void ASimCopterTrafficSystemActor::NotifyCrewMemberMessagedVehicle(
 		(void)MessageId; // Both BHAV 269 messages set the same veh[8] completion flag.
 		return;
 	}
+
+	const int32 PoliceIndex = static_cast<int32>(SimCopterDispatch::EService::Police);
+	for (const FSimCopterDispatchVehicle& Vehicle : DispatchVehicles[PoliceIndex])
+	{
+		if (Vehicle.Agent.Get() != StartingVehicle)
+		{
+			continue;
+		}
+
+		// SCHOOK: PoliceUpdate 0x004b9e40 case 4. BHAV 1402 rec[14] sets the police car's veh[8] as
+		// the officer gets back in, and only that raises flag 0x1000 on the stopped Speeder.
+		// SpeederTick 0x0049be50 then posts 0x26 with event id -1 and clears 0x800/0x1000. This is
+		// an ambient encounter payout, never completion of the Burglar record. The car itself
+		// leaves through the shared officer-aboard check.
+		FIntPoint PoliceTile;
+		ASimCopterGroundAgent* Speeder = TryGetDispatchVehicleTile(Vehicle, PoliceTile)
+			? FindStoppedSpeeder(PoliceTile)
+			: nullptr;
+		if (Speeder != nullptr)
+		{
+			if (ASimCopterMissionSystemActor* Missions = ResolveMissionSystem())
+			{
+				Missions->PostMissionEvent(
+					SimCopterMissions::EVT_SpeederCaught, INDEX_NONE, 1, /*bSilent=*/false);
+			}
+			Speeder->ClearSpeeder();
+		}
+		return;
+	}
 }
 
 ASimCopterGroundAgent* ASimCopterTrafficSystemActor::FindNearestServiceVehicleAgent(
@@ -3041,12 +3070,22 @@ ASimCopterGroundAgent* ASimCopterTrafficSystemActor::FindNearestServiceVehicleAg
 		}
 	};
 
-	// The cop programs' service 3 is the speeder pool, not a fourth emergency service.
+	// Service 3 is not a fourth emergency service. FUN_0049b060 case 3 scans the CARROBBR pool and
+	// then the ordinary cars, taking any that carries the Speeder flag 0x800 and has stopped (0x20).
+	// Without the second scan BHAV 1402 "Cop speeder" finds nobody and gets straight back in.
 	if (Service == 3)
 	{
 		for (const TWeakObjectPtr<ASimCopterGroundAgent>& CarPtr : CriminalCars)
 		{
 			Consider(CarPtr.Get());
+		}
+		for (const TWeakObjectPtr<ASimCopterGroundAgent>& CarPtr : VehicleAgents)
+		{
+			ASimCopterGroundAgent* Car = CarPtr.Get();
+			if (Car != nullptr && Car->IsSpeeder() && Car->IsStopped())
+			{
+				Consider(Car);
+			}
 		}
 		return Best;
 	}
@@ -4651,6 +4690,29 @@ ASimCopterGroundAgent* ASimCopterTrafficSystemActor::FindPursuitTarget(const FIn
 	return Best;
 }
 
+ASimCopterGroundAgent* ASimCopterTrafficSystemActor::FindStoppedSpeeder(const FIntPoint& FromTile) const
+{
+	ASimCopterGroundAgent* Best = nullptr;
+	int32 BestSteps = SimCopterCriminalCar::PursuitMaxTileSteps;
+	for (const TWeakObjectPtr<ASimCopterGroundAgent>& CarPtr : VehicleAgents)
+	{
+		ASimCopterGroundAgent* Car = CarPtr.Get();
+		int32 CarX = 0;
+		int32 CarY = 0;
+		if (Car == nullptr || !Car->IsSpeeder() || !Car->IsStopped() || !Car->TryGetTileCoordinate(CarX, CarY))
+		{
+			continue;
+		}
+		const int32 Steps = SimCopterCriminalCar::GetTileStepDistance(FromTile, FIntPoint(CarX, CarY));
+		if (Steps < BestSteps)
+		{
+			BestSteps = Steps;
+			Best = Car;
+		}
+	}
+	return Best;
+}
+
 bool ASimCopterTrafficSystemActor::TryDesignateSpeeder(const bool bForceNew)
 {
 	ASimCopterGroundAgent* Existing = nullptr;
@@ -4759,8 +4821,8 @@ void ASimCopterTrafficSystemActor::UpdateSpeeders(const float DeltaSeconds)
 
 			// SCHOOK: SpeederTick 0x0049be50 -> FUN_0049bc60. Once stopped, event 0x21
 			// repeats every ten seconds only while no CARPOLIC is in the local tile sweep. Police
-			// arrival posts event 0x26 from RunDispatchOnSceneAction instead; merely reaching zero
-			// speed is not a capture.
+			// arrival is not a capture either: event 0x26 waits for the officer to get back in
+			// (NotifyCrewMemberMessagedVehicle).
 			bool bPoliceNearby = false;
 			int32 CarX = 0;
 			int32 CarY = 0;
@@ -5219,6 +5281,7 @@ bool ASimCopterTrafficSystemActor::RunDispatchOnSceneAction(SimCopterDispatch::E
 	{
 		bool bActed = false;
 		Vehicle.bOfficerWaitingForBurglar = false;
+		Vehicle.bOfficerWaitingForSpeeder = false;
 
 		// FUN_004b9e40 case 0: sweep three rings around the car itself for a getaway car, and order
 		// the nearest one to pull over. The order only sticks against a car the player has held
@@ -5227,7 +5290,6 @@ bool ASimCopterTrafficSystemActor::RunDispatchOnSceneAction(SimCopterDispatch::E
 		bool bTargetIsSpeeder = false;
 		if (Target != nullptr)
 		{
-			// Read before ClearSpeeder below drops it.
 			bTargetIsSpeeder = Target->IsSpeeder();
 			int32 TargetX = 0;
 			int32 TargetY = 0;
@@ -5245,19 +5307,12 @@ bool ASimCopterTrafficSystemActor::RunDispatchOnSceneAction(SimCopterDispatch::E
 					Tile.X, Tile.Y, TargetX, TargetY);
 			}
 
-			if (Target->IsSpeeder() && Target->IsStopped())
+			// BHAV 1402 rec[3] only finds a Speeder that has already stopped (FUN_0049b060 case 3
+			// tests 0x20), so an officer put out while it is still braking gives up at once.
+			if (!Vehicle.bActedAtScene && Target->IsSpeeder() && !Target->IsStopped())
 			{
-				// SCHOOK: PoliceUpdate 0x004b9e40 case 4 raises speeder flag 0x1000 once
-				// CARPOLIC reaches the stopped target. SpeederTick 0x0049be50 then posts 0x26
-				// with event id -1 and clears 0x800/0x1000. This is an ambient encounter payout,
-				// never completion of the Burglar record.
-				if (Missions != nullptr)
-				{
-					Missions->PostMissionEvent(
-						SimCopterMissions::EVT_SpeederCaught, INDEX_NONE, 1, /*bSilent=*/false);
-				}
-				Target->ClearSpeeder();
-				bActed = true;
+				Vehicle.bOfficerWaitingForSpeeder = true;
+				return false;
 			}
 
 			// With a target in reach, FUN_004b9e40 case 0 deploys nobody until that target can be
@@ -5313,6 +5368,12 @@ bool ASimCopterTrafficSystemActor::RunDispatchOnSceneAction(SimCopterDispatch::E
 				UE_LOG(LogSimCopterTrafficSystem, Display,
 					TEXT("Dispatch: police officer (state %d) got out at (%d,%d)."),
 					OfficerState, Tile.X, Tile.Y);
+				if (OfficerState == SimCopterCriminalCar::OfficerStateAgainstFleeing && Officer != nullptr)
+				{
+					// FUN_004bd980 -> FUN_0049bd00 stores the police car at person+0x170. BHAV 1402
+					// reports back to it through opcode 61, and that is what books the Speeder.
+					Officer->SetBehaviorStartingVehicle(Vehicle.Agent.Get());
+				}
 			}
 			bActed |= bDeployed;
 		}
@@ -5560,8 +5621,9 @@ void ASimCopterTrafficSystemActor::UpdateOneDispatchVehicle(SimCopterDispatch::E
 				// truck pick up the next fire in range - one that spread, or a second
 				// building that was already burning - instead of idling for half a minute.
 				// Police and ambulances deploy their crew once, so they keep the long gap -
-				// except an officer waiting for the burglar to get out, who looks every update.
-				Vehicle.ActionTimerSeconds = Vehicle.bOfficerWaitingForBurglar
+				// except an officer waiting for the burglar to get out or for the Speeder to stop,
+				// who looks every update.
+				Vehicle.ActionTimerSeconds = (Vehicle.bOfficerWaitingForBurglar || Vehicle.bOfficerWaitingForSpeeder)
 					? 0.0f
 					: (Service == SimCopterDispatch::EService::FireTruck)
 						? SimCopterDispatch::JetRetargetSeconds
