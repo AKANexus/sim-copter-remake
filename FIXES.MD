@@ -124,10 +124,11 @@ bake.
 
 ## Em andamento
 
-The next six are meant to be tested together. The branch
+The next seven are meant to be tested together. The branch
 [`claude/traffic-test`](https://github.com/AKANexus/sim-copter-remake/tree/claude/traffic-test) is this fork's `main` plus
 all of them, the emergency lights and the traffic changes in [CHANGES.MD](CHANGES.MD), for testing only.
-An earlier version of it compiled and was tried in the game on 2026-12-30.
+Two earlier versions of it compiled and were tried in the game on 2026-12-30. What failed then has been
+corrected since, but not tested again.
 
 ### Cars run people over
 
@@ -170,7 +171,7 @@ changed.
 **Cause.** `ApplyVehicleFollowing` never went below 12% of the speed, and `ResolveVehicleOverlaps`
 pushed cars apart.
 
-**Fix.** Cars stop behind the one ahead, and nobody is pushed. When two touch at an angle, the one that is
+**Fix.** Cars stop behind the one ahead, with a gap between the bodies, and nobody is pushed. When two touch at an angle, the one that is
 further along goes first.
 
 **How to test.** Queues should stop with a gap and drive off again. Watch an intersection for a few
@@ -235,7 +236,9 @@ round. Any other blocked car may start a jam, or turns round, after 20 seconds (
 `FUN_0049ea70`). Every car is freed on its own, by megaphone (`FUN_0049d7e0`), water (`FUN_0049d660`) or a
 service vehicle touching it (`FUN_004a22e0`).
 
-**Cause.** The remake jammed one car per mission and never added others.
+**Cause.** The remake jammed one car per mission and never added others. A jam that became a mission
+also ended one frame later and left its cars stuck for good, so nobody could free them (seen in the game
+on 2026-12-30; `FUN_004a73e0` keeps it open).
 
 **Fix.** The rules above. The jam ends when every car has been freed.
 
@@ -271,8 +274,7 @@ trucks and ambulances still reach their calls.
 
 ### Intersections are always chaotic
 
-- **Status:** PR open. Not compiled in Unreal and not tested in the game yet. Not in `claude/traffic-test`
-  yet.
+- **Status:** PR open. Not compiled in Unreal and not tested in the game yet.
 - **Original issue:** none known
 - **Fork PR:** [PR 39](https://github.com/AKANexus/sim-copter-remake/pull/39)
 - **Branch to send:** [`claude/traffic-intersections`](https://github.com/AKANexus/sim-copter-remake/tree/claude/traffic-intersections)
