@@ -25,10 +25,11 @@
 //      radius of zero and is ignored outright - so a queue down one side of the street never stops
 //      the other side, while two cars sharing a heading can never slip past one another.
 //
-// veh+0x127 is a yield counter: a car that defers to another at an intersection increments it, and
-// because it sits on the left of that test, the longer a car has been giving way the stricter it
-// gets about what counts as a blocker. That is the original's entire anti-deadlock mechanism, and
-// it is a great deal gentler than steering around the queue.
+// veh+0x127 is a pass for the tile a car is on; FUN_0049e270 clears it on the next one. Any value but
+// 0 lets the car onto an occupied junction. It goes up when a car on one junction tile moves on to
+// another, when two cars touch, and when the megaphone reaches a car that has been stuck for 5 seconds
+// and cannot turn round (FUN_0049d7e0). It never goes up from waiting. Because it also sits on the left
+// of that test, it makes the car stricter about what counts as a blocker.
 //
 // Functions:
 //
@@ -73,8 +74,8 @@ constexpr int32 HeldHornOneIn = 64;
 SIMCOPTERREMAKE_API float GetHeadingBlockScale(float HeadingDot);
 
 // `veh[0x127] * 0x2666 + 0x8000 <= dot`: is that car in front actually going my way? YieldCount is
-// the original's veh+0x127, which only its intersection rule ever increments - a car queued in a
-// jam never yields, so the remake's jam queue passes 0 and gets the plain 60-degree cone.
+// the original's veh+0x127. A car queued in a jam has none, so the remake passes 0 and gets the
+// plain 60-degree cone.
 SIMCOPTERREMAKE_API bool IsSameDirectionBlocker(float HeadingDot, int32 YieldCount);
 
 // Centre-to-centre distance a follower holds behind the car in front of it, from FUN_0049ee30's
@@ -158,14 +159,53 @@ struct FCarWait
 	int32 Waiter = 0;
 	int32 Blocker = 0;
 	float SpeedScale = 1.0f;
+	// It waits for its turn at a junction rather than behind the other car.
+	bool bJunction = false;
 };
 
 // Drops every wait that would close a circle of cars all waiting for one another, so that at least
 // one of them can always go. Earlier entries win.
 //
-// DIVERGENCE: the original has no such check. Its cars leave a deadlock through the yield counter at
-// veh+0x127, which is not ported, or the U-turn after 20 seconds.
+// DIVERGENCE: the original has no such check. Its cars only leave a deadlock by the U-turn after 20
+// seconds.
 SIMCOPTERREMAKE_API void RemoveCircularWaits(TArray<FCarWait>& Waits, int32 NumCars);
+
+// --- Junctions -----------------------------------------------------------------------------------
+//
+// FUN_0049ee30, result 1: a car does not drive onto a junction tile (0x27 to 0x2b) while any other
+// vehicle is on it, whichever way that one is going. A car already on a junction ignores the rule, so
+// it can always leave, and so do police cars, ambulances and fire engines.
+
+// Centre to tile edge: the car stops where the tile probe (its radius + 5 units + 8 units) would
+// reach the junction.
+SIMCOPTERREMAKE_API float GetJunctionHoldDistanceCm(float CarRadiusCm, float CmPerOriginalUnit);
+
+// How far along Path the square tile begins, 0 if the path starts on it, or a negative number if the
+// path never gets there. Path and TileCenter are in the city's own axes.
+SIMCOPTERREMAKE_API float GetDistanceToTileCm(
+	TConstArrayView<FVector2D> Path,
+	const FVector2D& TileCenter,
+	float TileHalfSizeCm);
+
+// The first car in line on one of the roads into a free or busy junction.
+struct FJunctionCar
+{
+	float DistanceCm = 0.0f;
+	// How long it has been first in line without getting its turn.
+	float WaitSeconds = 0.0f;
+	bool bHasTurn = false;
+	// Police car, ambulance or fire engine.
+	bool bService = false;
+	// Somebody on foot or the helicopter is in its way, so it could not use its turn.
+	bool bHeldUp = false;
+};
+
+// Index of the car that goes next, or INDEX_NONE.
+//
+// DIVERGENCE: the original needs no such choice, because its cars stop within the frame: whichever
+// moves onto the tile first has it. The remake's need room to brake, so it is settled beforehand. A car
+// keeps its turn until it has used it; the next one goes to whoever has waited longest.
+SIMCOPTERREMAKE_API int32 ChooseNextAtJunction(TConstArrayView<FJunctionCar> Cars);
 
 // --- Blocked for too long ------------------------------------------------------------------------
 //

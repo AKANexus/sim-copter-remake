@@ -1299,12 +1299,26 @@ bool ASimCopterTrafficSystemActor::ApplyVehicleInteraction(
 	FSimCopterVehicleTrafficState* State =
 		VehicleTrafficStates.Find(TObjectKey<ASimCopterGroundAgent>(&Vehicle));
 	if (State == nullptr || State->bMissionJammed || State->HeldSeconds <= 0.0f ||
-		IsDispatchVehicle(Vehicle) || Vehicle.IsStopOrdered() || !TryTurnAround(Vehicle))
+		IsDispatchVehicle(Vehicle) || Vehicle.IsStopOrdered())
 	{
 		return false;
 	}
-	State->HeldSeconds = 0.0f;
-	return true;
+	if (TryTurnAround(Vehicle))
+	{
+		State->HeldSeconds = 0.0f;
+		return true;
+	}
+
+	// No room to turn: after five seconds it may drive onto an occupied junction (veh+0x127 goes up).
+	FIntPoint JunctionTile;
+	float JunctionDistanceCm = 0.0f;
+	if (State->HeldSeconds > SimCopterTrafficJam::HornHeldSeconds &&
+		TryGetJunctionAhead(Vehicle, JunctionTile, JunctionDistanceCm))
+	{
+		State->JunctionPass = JunctionTile;
+		return true;
+	}
+	return false;
 }
 
 bool ASimCopterTrafficSystemActor::ReleaseJammedCar(ASimCopterGroundAgent& Vehicle)
@@ -6720,7 +6734,9 @@ void ASimCopterTrafficSystemActor::UpdateTrafficInteractions(float DeltaSeconds)
 	for (TPair<TObjectKey<ASimCopterGroundAgent>, FSimCopterVehicleTrafficState>& Pair : VehicleTrafficStates)
 	{
 		Pair.Value.BlockSpeedScale = 1.0f;
+		Pair.Value.bWasHeldUp = Pair.Value.bBehindHelicopter || Pair.Value.bPersonInWay;
 		Pair.Value.bBehindHelicopter = false;
+		Pair.Value.bPersonInWay = false;
 		Pair.Value.Blocker.Reset();
 	}
 	for (TArray<FSimCopterDispatchVehicle>& Fleet : DispatchVehicles)
@@ -6813,11 +6829,58 @@ void ASimCopterTrafficSystemActor::GetRouteAhead(
 	}
 }
 
-// SCHOOK: VehicleMoveCore 0x0049ee30 (result 4) / VehicleAdvance 0x0049be50
+bool ASimCopterTrafficSystemActor::TryGetJunctionAhead(
+	const ASimCopterGroundAgent& Vehicle,
+	FIntPoint& OutTile,
+	float& OutDistanceCm) const
+{
+	FIntPoint OwnTile;
+	if (!TryGetPeopleTileCoordinateAtWorldLocation(Vehicle.GetActorLocation(), OwnTile.X, OwnTile.Y) ||
+		SimCopterDispatch::IsIntersectionTileId(GetXbldTileId(OwnTile.X, OwnTile.Y)))
+	{
+		return false;
+	}
+
+	for (const int32 NodeIndex : { Vehicle.GetRouteTargetNode(), Vehicle.GetRoutePlannedNextNode() })
+	{
+		if (!RoadNodes.IsValidIndex(NodeIndex))
+		{
+			return false;
+		}
+		const FIntPoint Tile(RoadNodes[NodeIndex].FileX, RoadNodes[NodeIndex].FileY);
+		if (!SimCopterDispatch::IsIntersectionTileId(GetXbldTileId(Tile.X, Tile.Y)))
+		{
+			continue;
+		}
+
+		// In the city's own axes, where the tile is a square along X and Y.
+		TArray<FVector2D, TInlineAllocator<3>> Path;
+		GetRouteAhead(Vehicle, Path);
+		for (FVector2D& Point : Path)
+		{
+			const FVector Local = ActiveCityToWorldTransform.InverseTransformPosition(
+				FVector(Point.X, Point.Y, Vehicle.GetActorLocation().Z));
+			Point = FVector2D(Local.X, Local.Y);
+		}
+		const float HalfMapSize = FSimCity2000City::MapSize * ActiveTileSize * 0.5f;
+		const FVector2D Center(
+			(Tile.X + 0.5f) * ActiveTileSize - HalfMapSize,
+			HalfMapSize - (Tile.Y + 0.5f) * ActiveTileSize);
+		OutTile = Tile;
+		OutDistanceCm = SimCopterTrafficJam::GetDistanceToTileCm(Path, Center, ActiveTileSize * 0.5f);
+		return OutDistanceCm >= 0.0f;
+	}
+	return false;
+}
+
+// SCHOOK: VehicleMoveCore 0x0049ee30 (results 1 and 4) / VehicleAdvance 0x0049be50
 //
-// Two ways to be blocked by another car: it is ahead and going the same way, or the two are already
-// touching. The original settles the second with its intersection yield counter (veh+0x127), which is
-// not ported; here the car that is further along goes first.
+// Three ways to be blocked by another car: it is ahead and going the same way, it is on the junction
+// this one is about to drive onto, or the two are already touching. In the last case the car that is
+// further along goes first; the original compares veh+0x127.
+//
+// A junction holds one car at a time. Only the first car of each queue waits for it, the ones behind
+// just queue.
 //
 // The original ignores cars that are stopping or stopped (flags 0x30), because they move to the side
 // first (FUN_0049ed20). Here such a car stops being in the way once it is beside the lane, and one that
@@ -6837,6 +6900,7 @@ void ASimCopterTrafficSystemActor::ApplyCarBlocking(const float DeltaSeconds)
 		// It has somewhere to go and nothing is holding it on purpose.
 		bool bDriving = false;
 		bool bService = false;
+		FIntPoint Tile = FIntPoint(INDEX_NONE, INDEX_NONE);
 	};
 
 	TArray<FCar> Cars;
@@ -6865,6 +6929,7 @@ void ASimCopterTrafficSystemActor::ApplyCarBlocking(const float DeltaSeconds)
 		Car.bDriving = Vehicle->HasMoveTarget() && !Vehicle->IsStopOrdered() && !State->bMissionJammed &&
 			State->PullOver != ESimCopterPullOver::Stopped;
 		Car.bService = bService;
+		TryGetPeopleTileCoordinateAtWorldLocation(Car.Location, Car.Tile.X, Car.Tile.Y);
 	};
 	for (const TWeakObjectPtr<ASimCopterGroundAgent>& AgentPtr : VehicleAgents)
 	{
@@ -6895,6 +6960,13 @@ void ASimCopterTrafficSystemActor::ApplyCarBlocking(const float DeltaSeconds)
 	// Queues first, so that they win over the crossing waits when a circle has to be broken.
 	TArray<SimCopterTrafficJam::FCarWait> Waits;
 	TArray<SimCopterTrafficJam::FCarWait> CrossingWaits;
+	// The first car on each road into a junction, by junction tile. Cars holds indices into the list above.
+	struct FJunction
+	{
+		TArray<int32, TInlineAllocator<4>> Cars;
+		TArray<SimCopterTrafficJam::FJunctionCar, TInlineAllocator<4>> Line;
+	};
+	TMap<FIntPoint, FJunction> Junctions;
 	TArray<FVector2D, TInlineAllocator<3>> Path;
 	for (int32 Index = 0; Index < Cars.Num(); ++Index)
 	{
@@ -6908,6 +6980,7 @@ void ASimCopterTrafficSystemActor::ApplyCarBlocking(const float DeltaSeconds)
 		SimCopterTrafficJam::FCarWait Queue;
 		Queue.Waiter = Index;
 		Queue.Blocker = INDEX_NONE;
+		float NearestAheadCm = TNumericLimits<float>::Max();
 		for (int32 OtherIndex = 0; OtherIndex < Cars.Num(); ++OtherIndex)
 		{
 			const FCar& Other = Cars[OtherIndex];
@@ -6928,6 +7001,7 @@ void ASimCopterTrafficSystemActor::ApplyCarBlocking(const float DeltaSeconds)
 				Path, OtherLocation, Other.Heading, RadiiSum);
 			if (Ahead > 0.0f)
 			{
+				NearestAheadCm = FMath::Min(NearestAheadCm, Ahead);
 				const float SpeedScale = SimCopterTrafficJam::GetStoppingSpeedScale(
 					Ahead - HoldDistance, BrakingDistance);
 				if (SpeedScale < Queue.SpeedScale)
@@ -6960,6 +7034,82 @@ void ASimCopterTrafficSystemActor::ApplyCarBlocking(const float DeltaSeconds)
 		{
 			Waits.Add(Queue);
 		}
+
+		FIntPoint JunctionTile;
+		float JunctionDistanceCm = 0.0f;
+		if (TryGetJunctionAhead(*Car.Vehicle, JunctionTile, JunctionDistanceCm) &&
+			JunctionDistanceCm < NearestAheadCm &&
+			JunctionDistanceCm <= BrakingDistance +
+				SimCopterTrafficJam::GetJunctionHoldDistanceCm(Car.RadiusCm, CmPerOriginalUnit))
+		{
+			FJunction& Junction = Junctions.FindOrAdd(JunctionTile);
+			Junction.Cars.Add(Index);
+			SimCopterTrafficJam::FJunctionCar& Entry = Junction.Line.AddDefaulted_GetRef();
+			Entry.DistanceCm = JunctionDistanceCm;
+			Entry.WaitSeconds = Car.State->JunctionWaitSeconds;
+			Entry.bHasTurn = Car.State->JunctionTurn == JunctionTile;
+			Entry.bService = Car.bService;
+			Entry.bHeldUp = Car.State->bWasHeldUp;
+		}
+	}
+
+	for (FCar& Car : Cars)
+	{
+		Car.State->JunctionTurn = FIntPoint(INDEX_NONE, INDEX_NONE);
+	}
+	TSet<int32> FirstInLine;
+	for (const TPair<FIntPoint, FJunction>& Pair : Junctions)
+	{
+		const FJunction& Junction = Pair.Value;
+		const int32 Next = SimCopterTrafficJam::ChooseNextAtJunction(Junction.Line);
+		if (Next != INDEX_NONE)
+		{
+			Cars[Junction.Cars[Next]].State->JunctionTurn = Pair.Key;
+		}
+		for (int32 LineIndex = 0; LineIndex < Junction.Cars.Num(); ++LineIndex)
+		{
+			const int32 CarIndex = Junction.Cars[LineIndex];
+			const FCar& Car = Cars[CarIndex];
+			FirstInLine.Add(CarIndex);
+			if (LineIndex != Next)
+			{
+				Car.State->JunctionWaitSeconds += DeltaSeconds;
+			}
+			// SCHOOK: FUN_0049ee30 gives 0x11c, 0x11d and 0x11f a veh+0x127 of 1 here, so they never wait.
+			if (Car.bService || Car.State->JunctionPass == Pair.Key)
+			{
+				continue;
+			}
+
+			SimCopterTrafficJam::FCarWait Wait;
+			Wait.Waiter = CarIndex;
+			Wait.SpeedScale = SimCopterTrafficJam::GetStoppingSpeedScale(
+				Junction.Line[LineIndex].DistanceCm -
+					SimCopterTrafficJam::GetJunctionHoldDistanceCm(Car.RadiusCm, CmPerOriginalUnit),
+				BrakingDistance);
+			Wait.bJunction = true;
+			for (int32 OtherIndex = 0; OtherIndex < Cars.Num(); ++OtherIndex)
+			{
+				if (OtherIndex != CarIndex && Cars[OtherIndex].Tile == Pair.Key)
+				{
+					Wait.Blocker = OtherIndex;
+					Waits.Add(Wait);
+				}
+			}
+			if (Next != INDEX_NONE && LineIndex != Next)
+			{
+				Wait.Blocker = Junction.Cars[Next];
+				Waits.Add(Wait);
+			}
+		}
+	}
+	for (int32 Index = 0; Index < Cars.Num(); ++Index)
+	{
+		if (!FirstInLine.Contains(Index))
+		{
+			Cars[Index].State->JunctionWaitSeconds = 0.0f;
+			Cars[Index].State->JunctionPass = FIntPoint(INDEX_NONE, INDEX_NONE);
+		}
 	}
 
 	Waits.Append(CrossingWaits);
@@ -6971,7 +7121,8 @@ void ASimCopterTrafficSystemActor::ApplyCarBlocking(const float DeltaSeconds)
 		if (Wait.SpeedScale < Car.State->BlockSpeedScale)
 		{
 			Car.State->BlockSpeedScale = Wait.SpeedScale;
-			Car.State->Blocker = Cars[Wait.Blocker].Vehicle;
+			// FUN_0049be50 joins a jam behind a car (result 4), not in front of a junction (result 1).
+			Car.State->Blocker = Wait.bJunction ? nullptr : Cars[Wait.Blocker].Vehicle;
 		}
 		Car.Vehicle->ApplyTrafficBrake(Wait.SpeedScale, DeltaSeconds, CarBrakeRate);
 
@@ -7079,6 +7230,7 @@ void ASimCopterTrafficSystemActor::ApplyPeopleBlocking(const float DeltaSeconds)
 		if (PeopleSpeedScale < 1.0f)
 		{
 			State->BlockSpeedScale = FMath::Min(State->BlockSpeedScale, PeopleSpeedScale);
+			State->bPersonInWay = PeopleSpeedScale < 0.5f;
 			Vehicle->ApplyTrafficBrake(PeopleSpeedScale, DeltaSeconds, PeopleBrakeRate);
 			// Waiting for somebody is not being stuck, so it never adds up to a dig-out.
 			State->BlockedSeconds = 0.0f;

@@ -128,6 +128,83 @@ float GetDistanceToCarAheadCm(
 	return -1.0f;
 }
 
+float GetJunctionHoldDistanceCm(const float CarRadiusCm, const float CmPerOriginalUnit)
+{
+	return FMath::Max(0.0f, CarRadiusCm) +
+		(BlockProbeOriginalUnits + TileProbeOriginalUnits) * FMath::Max(0.0f, CmPerOriginalUnit);
+}
+
+float GetDistanceToTileCm(
+	const TConstArrayView<FVector2D> Path,
+	const FVector2D& TileCenter,
+	const float TileHalfSizeCm)
+{
+	double Travelled = 0.0;
+	for (int32 Index = 0; Index + 1 < Path.Num(); ++Index)
+	{
+		const FVector2D Start = Path[Index] - TileCenter;
+		const FVector2D Segment = Path[Index + 1] - Path[Index];
+		const double Length = Segment.Size();
+
+		// The part of the segment, from 0 to 1, that lies between both pairs of edges.
+		double Enter = 0.0;
+		double Leave = 1.0;
+		const double Starts[] = { Start.X, Start.Y };
+		const double Deltas[] = { Segment.X, Segment.Y };
+		for (int32 Axis = 0; Axis < 2; ++Axis)
+		{
+			if (FMath::Abs(Deltas[Axis]) <= KINDA_SMALL_NUMBER)
+			{
+				if (FMath::Abs(Starts[Axis]) > TileHalfSizeCm)
+				{
+					Leave = -1.0;
+				}
+				continue;
+			}
+			const double ToLow = (-TileHalfSizeCm - Starts[Axis]) / Deltas[Axis];
+			const double ToHigh = (TileHalfSizeCm - Starts[Axis]) / Deltas[Axis];
+			Enter = FMath::Max(Enter, FMath::Min(ToLow, ToHigh));
+			Leave = FMath::Min(Leave, FMath::Max(ToLow, ToHigh));
+		}
+		if (Enter <= Leave)
+		{
+			return static_cast<float>(Travelled + Enter * Length);
+		}
+		Travelled += Length;
+	}
+	return -1.0f;
+}
+
+int32 ChooseNextAtJunction(const TConstArrayView<FJunctionCar> Cars)
+{
+	int32 Best = INDEX_NONE;
+	for (int32 Index = 0; Index < Cars.Num(); ++Index)
+	{
+		const FJunctionCar& Car = Cars[Index];
+		if (Car.bHeldUp)
+		{
+			continue;
+		}
+		if (Best == INDEX_NONE)
+		{
+			Best = Index;
+			continue;
+		}
+
+		const FJunctionCar& Other = Cars[Best];
+		const bool bGoesBefore =
+			Car.bService != Other.bService ? Car.bService :
+			Car.bHasTurn != Other.bHasTurn ? Car.bHasTurn :
+			Car.WaitSeconds != Other.WaitSeconds ? Car.WaitSeconds > Other.WaitSeconds :
+			Car.DistanceCm < Other.DistanceCm;
+		if (bGoesBefore)
+		{
+			Best = Index;
+		}
+	}
+	return Best;
+}
+
 void RemoveCircularWaits(TArray<FCarWait>& Waits, const int32 NumCars)
 {
 	TArray<TArray<int32>> BlockersByCar;
