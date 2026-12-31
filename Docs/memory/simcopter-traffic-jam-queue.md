@@ -127,8 +127,6 @@ Other numbers off the same pair:
   centre-to-centre gap is `myRadius + 5 units + leaderRadius`. **Use half the body length for the
   radii** (`GetVehicleHalfLengthCm`). With the remake's 33.75 cm capsule it comes to 98.75 cm, and the
   bodies are about 100 cm long or more, so queues stood bumper in bumper.
-  centre-to-centre gap is `myRadius + 5 units + leaderRadius` — **98.75 cm** for two stock cars at
-  the remake's 33.75 cm capsule and 6.25 cm/unit, comfortably clear of the ~70 cm rendered body.
 * `veh+0x127` is a **pass for the current tile**, not a count of times a car gave way: see the junction
   section above.
 * Horn: `veh+0xaf > 0x50000` (5 s held) rolls `rand() & 0x3f`; a car flying the **jam flag 0x200**
