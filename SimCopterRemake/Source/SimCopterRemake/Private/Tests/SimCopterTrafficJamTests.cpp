@@ -216,6 +216,16 @@ bool FSimCopterTrafficBlockedCarTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("A straight road"), CanTurnAroundOnTile(0x1D));
 	TestFalse(TEXT("A bend"), CanTurnAroundOnTile(0x23));
 	TestFalse(TEXT("A crossroads"), CanTurnAroundOnTile(0x2B));
+
+	const FVector2D Forward(1.0, 0.0);
+	TestTrue(TEXT("A car beside it in the other lane leaves no room to turn"),
+		IsInTurningSpace(FVector2D(50.0, -160.0), Forward, 100.0f, 100.0f, 80.0f));
+	TestTrue(TEXT("Nor does one that has just gone past"),
+		IsInTurningSpace(FVector2D(-200.0, -160.0), Forward, 100.0f, 100.0f, 80.0f));
+	TestFalse(TEXT("One standing further along the other lane does not matter"),
+		IsInTurningSpace(FVector2D(300.0, -160.0), Forward, 100.0f, 100.0f, 80.0f));
+	TestFalse(TEXT("Nor does one on the next road"),
+		IsInTurningSpace(FVector2D(50.0, -400.0), Forward, 100.0f, 100.0f, 80.0f));
 	return true;
 }
 

@@ -266,4 +266,19 @@ bool CanTurnAroundOnTile(const uint8 BuildingId)
 {
 	return BuildingId < 0x23 || BuildingId > 0x2B;
 }
+
+bool IsInTurningSpace(
+	const FVector2D& ToOther,
+	const FVector2D& Heading,
+	const float HalfLengthCm,
+	const float OtherHalfLengthCm,
+	const float TurnRadiusCm)
+{
+	// The other lane is two radii away, and a car in it reaches about half a lane further. The bonnet
+	// swings one radius ahead, and the car ends up beside where it started.
+	const double Along = FVector2D::DotProduct(ToOther, Heading);
+	const double Lateral = FMath::Abs(FVector2D::CrossProduct(Heading, ToOther));
+	const double Reach = HalfLengthCm + OtherHalfLengthCm + TurnRadiusCm;
+	return Lateral < TurnRadiusCm * 3.0 && FMath::Abs(Along) < Reach;
+}
 }
