@@ -226,6 +226,15 @@ bool FSimCopterTrafficBlockedCarTest::RunTest(const FString& Parameters)
 		IsInTurningSpace(FVector2D(300.0, -160.0), Forward, 100.0f, 100.0f, 80.0f));
 	TestFalse(TEXT("Nor does one on the next road"),
 		IsInTurningSpace(FVector2D(50.0, -400.0), Forward, 100.0f, 100.0f, 80.0f));
+
+	TestEqual(TEXT("An oncoming car stops short of a car that waits to turn"),
+		GetSpeedScaleForWaitingTurn(300.0f, 100.0f, 100.0f, 80.0f, 200.0f), 0.0f);
+	TestFalse(TEXT("And where it stops, it is out of the way"),
+		IsInTurningSpace(FVector2D(285.0, -160.0), Forward, 100.0f, 100.0f, 80.0f));
+	TestEqual(TEXT("One already in the way drives on"),
+		GetSpeedScaleForWaitingTurn(200.0f, 100.0f, 100.0f, 80.0f, 200.0f), 1.0f);
+	TestEqual(TEXT("So does one whose road does not lead past it"),
+		GetSpeedScaleForWaitingTurn(-1.0f, 100.0f, 100.0f, 80.0f, 200.0f), 1.0f);
 	return true;
 }
 

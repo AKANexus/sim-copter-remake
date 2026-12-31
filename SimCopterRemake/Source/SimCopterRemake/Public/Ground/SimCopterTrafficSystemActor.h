@@ -120,6 +120,8 @@ struct FSimCopterVehicleTrafficState
 	// for nobody then, and the others wait for it. Not serialised.
 	float TurnRoundSeconds = 0.0f;
 	FVector TurnRoundHeading = FVector::ZeroVector;
+	// Above zero: police told it to turn round and it is waiting for room. The oncoming lane stops for it.
+	float TurnWaitSeconds = 0.0f;
 
 	// --- traffic-jam queue -------------------------------------------------------------------
 	// All three are derived state: ApplyTrafficJamQueue clears and recomputes them every tick, so
@@ -196,6 +198,10 @@ struct FSimCopterDispatchVehicle
 	float JetTimerSeconds = 0.0f;
 	// Until this police car sorts out the next stuck car (WorkOnTrafficJam). Not serialised.
 	float TrafficTimerSeconds = 0.0f;
+	// How long traffic has been holding this police car up, and until it sees to the next car in its way
+	// (ClearWayForPolice). Not serialised.
+	float HeldUpSeconds = 0.0f;
+	float ClearWayTimerSeconds = 0.0f;
 	// Planned road-node route (the original walked FUN_004bef30's back-links instead).
 	TArray<int32> RouteNodes;
 	int32 RouteCursor = 0;
@@ -1239,6 +1245,10 @@ public:
 	FVector GetPullOverOffset(const FVector& LaneDirection) const;
 	// CHANGE: police free one car at a time, from up to three tiles away and without touching it.
 	void WorkOnTrafficJam(FSimCopterDispatchVehicle& Vehicle, float DeltaSeconds);
+	// CHANGE: sees to the nearest car in front of a police car that needs it. False when it can do nothing.
+	bool ClearWayForPolice(const ASimCopterGroundAgent& Police);
+	// Turns a car round, or has the oncoming lane make room for it.
+	bool SendCarBack(ASimCopterGroundAgent& Vehicle, bool bHoldOncomingLane);
 	bool HasJammedCarNear(const FIntPoint& Tile) const;
 	// FUN_0049fe30 / flag 0x200.
 	bool AddCarToTrafficJam(ASimCopterGroundAgent& Vehicle, int32 EventId);
