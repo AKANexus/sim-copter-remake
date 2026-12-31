@@ -38,6 +38,7 @@ Fixes that already have code:
 | [Vehicles skate along the streets](#vehicles-skate-along-the-streets) | No, PR open | No | No |
 | [Only one car is ever in a traffic jam](#only-one-car-is-ever-in-a-traffic-jam) | No, PR open | No | No |
 | [Cars do not make way for police](#cars-do-not-make-way-for-police) | No, PR open | No | No |
+| [Intersections are always chaotic](#intersections-are-always-chaotic) | No, PR open | No | No |
 | [Police cars have no flashing lights](#police-cars-have-no-flashing-lights) | No, PR open | No | No |
 | [Black trees and signs](#black-trees-and-signs) | No, on hold | No | No |
 
@@ -48,15 +49,8 @@ The first sixteen compile in Unreal. Their automation tests have not been run.
 ### Vehicle driving
 
 Decided on 2026-12-30: correct the current rules one at a time instead of rewriting the vehicle AI. The
-first six corrections are in [Em andamento](#em-andamento). Intersections come next. Replacing the
+first seven corrections are in [Em andamento](#em-andamento). Replacing the
 rules with Unreal's own traffic system is kept as an idea in [CHANGES.MD](CHANGES.MD).
-
-#### Intersections are always chaotic
-
-**Bug.** Vehicles do not take turns at intersections.
-
-**Original game, from the decompile.** A vehicle does not enter an intersection tile that another one
-holds (`FUN_0049ee30` result 1).
 
 #### Vehicles get too close to burning vehicles
 
@@ -274,6 +268,30 @@ jammed car they reach.
 trucks and ambulances still reach their calls.
 
 **Known limit.** Cars standing in a queue do not make way, as in the original.
+
+### Intersections are always chaotic
+
+- **Status:** PR open. Not compiled in Unreal and not tested in the game yet. Not in `claude/traffic-test`
+  yet.
+- **Original issue:** none known
+- **Fork PR:** [PR 39](https://github.com/AKANexus/sim-copter-remake/pull/39)
+- **Branch to send:** [`claude/traffic-intersections`](https://github.com/AKANexus/sim-copter-remake/tree/claude/traffic-intersections)
+  It sits on top of the branch from [the making way fix](#cars-do-not-make-way-for-police), so that one
+  goes first.
+
+**Bug.** Vehicles do not take turns at intersections.
+
+**Original game, from the decompile.** A car does not drive onto an intersection tile while another
+vehicle is on it (`FUN_0049ee30` result 1). Police cars, ambulances and fire engines ignore the rule.
+
+**Cause.** The rule was never ported.
+
+**Fix.** One car at a time. When several wait, the one that has waited longest goes first.
+
+**How to test.** Watch a busy intersection for a few minutes: one car at a time, and every road should get
+its turn. Look for places where nobody moves any more.
+
+**Known limit.** Queues get longer, so there will be more traffic jams, as in the original.
 
 ### Police cars have no flashing lights
 
