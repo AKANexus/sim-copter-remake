@@ -242,7 +242,8 @@ on 2026-12-30; `FUN_004a73e0` keeps it open).
 
 **Fix.** The rules above. The jam ends when every car has been freed.
 A jam is announced only when its third car joins, which is also when the map and the mission list show
-it (`FUN_004a7a10`, `FUN_004a89c0`).
+it (`FUN_004a7a10`, `FUN_004a89c0`). A car turns round only with the space free, and the others wait until it
+has finished; it used to stop across both lanes (seen in the game on 2026-12-30).
 
 **How to test.** Wait near a jam: more cars should join. Free them one at a time with the megaphone and
 with water. The mission should end only after the last one.
@@ -266,7 +267,8 @@ in a queue (`FUN_0049df60`). Fire engines and ambulances give no such order.
 
 **Cause.** This was never ported, and dispatched vehicles were left out of every rule about other cars.
 
-**Fix.** Cars pull over and drive on 4 seconds later. Dispatched vehicles stop behind cars, and free a
+**Fix.** Cars pull over and drive on 4 seconds later. Only a moving police car gives the order: one stuck in
+traffic used to hold the cars around it for ever (seen in the game on 2026-12-30). Dispatched vehicles stop behind cars, and free a
 jammed car they reach.
 
 **How to test.** Call the police with F4 on a busy street: cars should move aside. Check that police, fire
