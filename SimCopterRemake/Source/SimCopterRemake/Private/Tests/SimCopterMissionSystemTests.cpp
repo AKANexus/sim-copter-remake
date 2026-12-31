@@ -1002,9 +1002,21 @@ bool FSimCopterTrafficJamGrowsTest::RunTest(const FString& Parameters)
 		return Record != nullptr && Record->bActive;
 	};
 
+	const auto CountStartMessages = [&World]()
+	{
+		int32 Count = 0;
+		for (const FSimCopterMissionUiMessage& Message : World.UiMessages)
+		{
+			Count += Message.Kind == 5 ? 1 : 0;
+		}
+		return Count;
+	};
+
 	// The third car makes it a mission, which must not end on the next tick.
 	System.PostEvent(EVT_JamCarAdded, EventId, 1);
+	TestEqual(TEXT("Two cars are not announced"), CountStartMessages(), 0);
 	System.PostEvent(EVT_JamCarAdded, EventId, 1);
+	TestEqual(TEXT("The third car announces the jam once"), CountStartMessages(), 1);
 	for (int32 Second = 0; Second < 120; ++Second)
 	{
 		System.Tick(1.0f);

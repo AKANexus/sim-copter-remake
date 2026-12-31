@@ -838,6 +838,16 @@ void FSimCopterMissionSystem::AnnounceCreated(const FSimCopterMissionRecord& Rec
 		ActiveCount++;
 		SpawnCountdown = EasyIntervalCache;
 	}
+
+	// SCHOOK: CreateMission 0x004a7a10. A jam of one or two cars starts without a word: the function
+	// returns before the message for category 2, and never calls the voice for 0x800. The third car
+	// announces it (EVT_JamCarAdded), which is also when the map and the mission list show it.
+	// The plane and train crashes are silent there too, but nothing here announces them when they
+	// become active, so they keep their message.
+	if (Record.Category == CAT_Background && (Record.TypeMask & TYPE_TrafficJam) != 0)
+	{
+		return;
+	}
 	PostTypedUiMessage(5, &Record, Record.EventId, GetTypeTextId(Record.TypeMask), 0, 0, false);
 	PostAnnouncementVoice(Record);
 }

@@ -18,6 +18,9 @@
   (`FUN_0049d660`), or a service vehicle touching it (`FUN_004a22e0`). The jam is over when as many
   have been freed as joined. The megaphone also makes a car that is merely stuck turn round.
 
+- **Announcing.** A jam of one or two cars is silent, and neither the map nor the mission list shows it
+  (`FUN_004a7a10` returns before the message for category 2). The third car brings the message, the
+  voice, the map and the list together (`FUN_004a89c0`, event 0x19).
 - **Ending** (`FUN_004a73e0`). Only a background jam dissolves after 90 s. From the third car on it is a
   mission: it nags with event 0x2d and ends when every car is free. The remake had no such test, so the
   mission completed one frame after the third car and left its cars jammed for good.
