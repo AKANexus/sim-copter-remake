@@ -81,6 +81,18 @@ struct FSimCopterVehicleTrafficState
 	bool bMissionOnFire = false;
 	int32 MissionEventId = INDEX_NONE;
 
+	// How much of its speed the people and cars in front leave this car: 1 is a clear road, 0 is
+	// stopped. Recomputed every tick (ApplyCarBlocking, ApplyPeopleBlocking), so it is not serialised.
+	float BlockSpeedScale = 1.0f;
+	// The player's helicopter is what blocks it. Recomputed with BlockSpeedScale.
+	bool bBehindHelicopter = false;
+	// veh+0xaf: how long something has been keeping this car from moving. Not serialised.
+	float HeldSeconds = 0.0f;
+	// Above zero while the car is turning round (TryTurnAround): the time it still has for that. It waits
+	// for nobody then, and the others wait for it. Not serialised.
+	float TurnRoundSeconds = 0.0f;
+	FVector TurnRoundHeading = FVector::ZeroVector;
+
 	// --- traffic-jam queue -------------------------------------------------------------------
 	// All three are derived state: ApplyTrafficJamQueue clears and recomputes them every tick, so
 	// none of them is serialised. See Ground/SimCopterTrafficJam.h for what they are ports of.
@@ -477,15 +489,6 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "SimCopter|Movement", meta = (ClampMin = "0.0", ClampMax = "0.45"))
 	float VehicleLaneOffsetTileFraction = 0.20f;
 
-	UPROPERTY(EditAnywhere, Category = "SimCopter|Movement", meta = (ClampMin = "0.0", ClampMax = "0.35"))
-	float VehicleCornerClipTileFraction = 0.12f;
-
-	UPROPERTY(EditAnywhere, Category = "SimCopter|Movement", meta = (ClampMin = "0.0", ClampMax = "1.0"))
-	float VehicleRightTurnEarlyClipTileFraction = 0.12f;
-
-	UPROPERTY(EditAnywhere, Category = "SimCopter|Movement", meta = (ClampMin = "0.0", ClampMax = "1.0"))
-	float VehicleRightTurnCornerClipTileFraction = 0.14f;
-
 	// Original: the decoded no-stoplight traffic. Switching to Modernized is what turns the
 	// stoplight system on - ApplyTrafficLights is only reached on that branch of ApplyTrafficRules,
 	// and nothing logs that it was skipped, so a car that never stops at a junction means this.
@@ -546,40 +549,23 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "SimCopter|Traffic|Normal", meta = (ClampMin = "0.0"))
 	float NormalTrafficBrakeRate = 5.5f;
 
-	// --- Driving around a riot (divergence; see ApplyRioterAvoidance) ---
+	// --- Stopping behind the car in front (FUN_0049ee30, result 4; see ApplyCarBlocking) ---
 
-	// How far ahead a car looks for rioters. Roughly a tile and a half, so a driver reacts about
-	// as early as they do to the car in front (NormalVehicleFollowLookAheadCm).
-	UPROPERTY(EditAnywhere, Category = "SimCopter|Traffic|Rioters", meta = (ClampMin = "0.0"))
-	float RioterAvoidanceLookAheadCm = 600.0f;
+	// How far before the stopping point a car starts to brake.
+	UPROPERTY(EditAnywhere, Category = "SimCopter|Traffic|Cars", meta = (ClampMin = "1.0"))
+	float CarBrakingDistanceCm = 200.0f;
 
-	// Added to the car's own radius to give the corridor its half width - the room a driver wants
-	// beside somebody, not the width at which they would actually hit them.
-	UPROPERTY(EditAnywhere, Category = "SimCopter|Traffic|Rioters", meta = (ClampMin = "0.0"))
-	float RioterAvoidanceClearanceCm = 45.0f;
+	UPROPERTY(EditAnywhere, Category = "SimCopter|Traffic|Cars", meta = (ClampMin = "0.0"))
+	float CarBrakeRate = 9.0f;
 
-	// The crawl a car eases down to, as a fraction of its normal speed. Sits just above the 0.18
-	// creep ApplyVehicleFollowing uses inside a queue, because a car picking its way past a crowd
-	// is still making progress.
-	UPROPERTY(EditAnywhere, Category = "SimCopter|Traffic|Rioters", meta = (ClampMin = "0.0", ClampMax = "1.0"))
-	float RioterAvoidanceSpeedScale = 0.22f;
+	// --- Stopping for people (FUN_0049ee30, result 3; see ApplyPeopleBlocking) ---
 
-	// One swerve hop: how far along the chosen heading the car commits before re-checking.
-	UPROPERTY(EditAnywhere, Category = "SimCopter|Traffic|Rioters", meta = (ClampMin = "1.0"))
-	float RioterAvoidanceStepCm = 240.0f;
+	// How far before the stopping point a car starts to brake.
+	UPROPERTY(EditAnywhere, Category = "SimCopter|Traffic|People", meta = (ClampMin = "1.0"))
+	float PeopleBrakingDistanceCm = 200.0f;
 
-	// How long that hop stays the car's target. It expires on its own, and that expiry is what
-	// hands the car back to the road network.
-	UPROPERTY(EditAnywhere, Category = "SimCopter|Traffic|Rioters", meta = (ClampMin = "0.05"))
-	float RioterAvoidanceStepDurationSeconds = 0.6f;
-
-	// The steering search: try +/- this angle, then twice it, and so on, up to Steps. Taking the
-	// first clear heading is what makes the car turn by the *nearest* angle away from the crowd.
-	UPROPERTY(EditAnywhere, Category = "SimCopter|Traffic|Rioters", meta = (ClampMin = "1.0"))
-	float RioterAvoidanceSteerStepDegrees = 15.0f;
-
-	UPROPERTY(EditAnywhere, Category = "SimCopter|Traffic|Rioters", meta = (ClampMin = "1"))
-	int32 RioterAvoidanceSteerSteps = 6; // 15..90 degrees either side
+	UPROPERTY(EditAnywhere, Category = "SimCopter|Traffic|People", meta = (ClampMin = "0.0"))
+	float PeopleBrakeRate = 9.0f;
 
 	// How long one axis holds green before the other gets it.
 	UPROPERTY(EditAnywhere, Category = "SimCopter|Traffic|Normal", meta = (ClampMin = "0.5"))
@@ -707,9 +693,9 @@ protected:
 
 	// --- Cars hit people (DIVERGENCE - see ESimCopterKnockdownPhase) ---------------------------
 	//
-	// The original has no vehicle-vs-person collision at all: a car and a pedestrian pass straight
-	// through one another. The remake sends them flying instead, and the car is never told - it
-	// does not brake, swerve, lose speed or raise a mission, because none of those exist for it.
+	// The original has no such collision: its cars stop for people (ApplyPeopleBlocking) and do so
+	// within the frame. The remake's cars need room to brake, so somebody who steps out too late is
+	// sent flying. The hit itself does not slow the car down or raise a mission.
 	UPROPERTY(EditAnywhere, Category = "SimCopter|Traffic Avoidance")
 	bool bVehiclesKnockDownPedestrians = true;
 
@@ -838,6 +824,8 @@ private:
 	TArray<TWeakObjectPtr<ASimCopterGroundAgent>> PedestrianAgents;
 	TMap<TObjectKey<ASimCopterGroundAgent>, FSimCopterVehicleTrafficState> VehicleTrafficStates;
 	TWeakObjectPtr<ASimCopterGroundAgent> NextCarFireTarget;
+	// The car the next TYPE_TrafficJam event is for. Unset, the event picks one at random.
+	TWeakObjectPtr<ASimCopterGroundAgent> NextTrafficJamTarget;
 	TWeakObjectPtr<ASimCopterGroundAgent> LastSpeederAgent;
 	bool bSpeederDesignationEstablished = false;
 	uint32 SpeederDesignationTick = 0;
@@ -942,6 +930,8 @@ public:
 	// Vehicle-class arm of FUN_0049a4f0. The person VM cannot handle cars: mode 2 continues
 	// through FUN_0049fc10/FUN_0049f680, where Report Traffic clears a jammed car.
 	bool ApplyVehicleInteraction(ASimCopterGroundAgent& Vehicle, const FSimCopterInteractionEvent& Event);
+	// Lets the jammed cars within RadiusCm go, each counted on its own. Returns how many.
+	int32 ReleaseJammedCarsNear(const FVector& WorldLocation, float RadiusCm);
 
 	// Live position of a mission's burglar car, for the world tag that follows it while driving.
 	// OutSpotlightMark is the 0..10 illumination counter. OutStopped switches the caller to the
@@ -1157,15 +1147,26 @@ public:
 	void ResolveVehicleOverlaps();
 	void UpdateVehicleBlockageRecovery();
 	void ApplyVehicleLaneGuidance(float DeltaSeconds);
-	// DIVERGENCE, whole-cloth: retail traffic cannot see people at all. Slows a car that has
-	// rioters in front of it, steers it by the smallest angle that clears them, and creeps it
-	// forward a step at a time - re-checking every tick - until the road ahead is clear again.
-	// Braking reuses ApplyTrafficBrake at the jam queue's rate so it composes with every other
-	// speed-limiting pass. See the definition for the full rationale.
-	void ApplyRioterAvoidance(float DeltaSeconds);
-	// Tail of a swerve: hand the car its next road node when the one it was aiming at has ended up
-	// behind it, so it does not turn round to reach a point it already passed.
-	void FinishRioterAvoidance(ASimCopterGroundAgent& Vehicle, const FVector& Heading);
+	// FUN_0049ee30 result 4: a car stops behind the one in front of it, and when two are touching at an
+	// angle one of them waits for the other to clear. Nobody is ever pushed. Original AI mode only.
+	void ApplyCarBlocking(float DeltaSeconds);
+	// The road a car is about to drive: from where it is to its target, then on to the node after it.
+	void GetRouteAhead(const ASimCopterGroundAgent& Vehicle, TArray<FVector2D, TInlineAllocator<3>>& OutPath) const;
+	// FUN_0049ee30 result 3: a car stops for anybody standing in the road ahead of it, stays in its
+	// lane and waits for them to move.
+	void ApplyPeopleBlocking(float DeltaSeconds);
+	// FUN_0049be50: what an ordinary car does once it has been blocked for too long - join the jam in
+	// front of it, start one, or turn round. Original AI mode only.
+	void ResolveBlockedCars(float DeltaSeconds);
+	// FUN_0049fe30 / flag 0x200.
+	bool AddCarToTrafficJam(ASimCopterGroundAgent& Vehicle, int32 EventId);
+	void StartOrJoinTrafficJam(ASimCopterGroundAgent& Vehicle);
+	bool ReleaseJammedCar(ASimCopterGroundAgent& Vehicle);
+	// FUN_0049ea70 and FUN_0049e9a0: a U-turn, unless it is on a junction or anything is coming.
+	bool TryTurnAround(ASimCopterGroundAgent& Vehicle);
+	// UpdateSpeeders and UpdateCriminalCars write their own speed after the traffic passes. This puts
+	// the limit from the people and cars in front back on top: FUN_0049be50 blocks those cars like any other.
+	void ApplyBlocksToFleeingCars();
 	void UpdatePedestrianAvoidance();
 
 	// Every car against every nearby pedestrian, once a frame: whoever the bodywork is inside gets
@@ -1191,9 +1192,6 @@ public:
 	// FUN_004a22e0: a special vehicle striking an ordinary car rolls 1-in-(0x200 >> difficulty) to
 	// set that car alight. Called once per fresh impact, never per frame of a sustained overlap.
 	void ApplyCollisionCarFireRoll(ASimCopterGroundAgent& A, ASimCopterGroundAgent& B);
-	// FUN_0049be50: a blocked emergency vehicle rolls 1-in-(0x40 >> difficulty) to raise a traffic
-	// jam mission. Only the dispatch pools run the original's routine, so only they roll here.
-	void ApplyBlockedVehicleJamRoll(ASimCopterGroundAgent& Vehicle);
 	bool TryStartVehicleRecovery(ASimCopterGroundAgent& Vehicle, FSimCopterVehicleTrafficState& State);
 	ASimCopterGroundAgent* FindClosestBlockingVehicle(const ASimCopterGroundAgent& Vehicle, const FVector& ForwardDirection) const;
 	FVector ChooseVehicleBypassDirection(const ASimCopterGroundAgent& Vehicle, const ASimCopterGroundAgent* BlockingVehicle, const FVector& ForwardDirection) const;
@@ -1231,7 +1229,7 @@ public:
 	// Ordinary pedestrians on the pavement below do not count.
 	bool HasPedestrianInPersonStateNearTile(int32 TileX, int32 TileY, float RadiusTiles, int32 PersonState) const;
 	int32 ChooseNodeNearFocus(const TArray<FSimCopterGroundRouteNode>& Nodes, const FVector& FocusLocation);
-	FVector MakeVehicleRouteTargetLocation(const TArray<FSimCopterGroundRouteNode>& Nodes, int32 TargetIndex, int32 PreviousIndex, int32 ApproachIndex, int32 LookAheadIndex) const;
+	FVector MakeVehicleRouteTargetLocation(const TArray<FSimCopterGroundRouteNode>& Nodes, int32 TargetIndex, int32 PreviousIndex, int32 LookAheadIndex) const;
 	FVector MakeRoutePointLocation(const TArray<FSimCopterGroundRouteNode>& Nodes, int32 PointIndex, int32 PreviousIndex, int32 NextIndex, bool bVehicle) const;
 
 	// --- emergency dispatch internals ---
