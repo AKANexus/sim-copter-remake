@@ -18,12 +18,19 @@
   (`FUN_0049d660`), or a service vehicle touching it (`FUN_004a22e0`). The jam is over when as many
   have been freed as joined. The megaphone also makes a car that is merely stuck turn round.
 
-Port: `ResolveBlockedCars`, `ReleaseJammedCar`, `TryTurnAround`; test `SimCopter.Traffic.BlockedCar`.
+- **Ending** (`FUN_004a73e0`). Only a background jam dissolves after 90 s. From the third car on it is a
+  mission: it nags with event 0x2d and ends when every car is free. The remake had no such test, so the
+  mission completed one frame after the third car and left its cars jammed for good.
+
+A jammed car is never removed for distance, and one that disappears any other way counts as freed.
+
+Port: `ResolveBlockedCars`, `ReleaseJammedCar`, `TryTurnAround`; tests `SimCopter.Traffic.BlockedCar`,
+`SimCopter.Missions.TrafficJamLastsUntilEveryCarIsFree`.
 
 ## One car at a time on a junction (2026-12-31)
 
 `FUN_0049ee30`, result 1: a car does not drive onto a junction tile (`0x27`-`0x2b`) while any other
-vehicle is on it, whichever way that one is going. It waits radius + 13 units before the edge.
+vehicle is on it, whichever way that one is going. It waits half its length + 13 units before the edge.
 
 - **Exempt:** police cars, ambulances and fire engines, and a car already on a junction tile.
 - `veh+0x127` lets a car in regardless, until its next tile (`FUN_0049e270` clears it). **Waiting never
@@ -106,10 +113,18 @@ the move core, which answers with a result code and the blocker.
 Other numbers off the same pair:
 
 * Probe point = `pos + heading * (radius + 5 units)`; the tile lookup takes 8 more. So the resting
+<<<<<<< HEAD
   centre-to-centre gap is `myRadius + 5 units + leaderRadius` — **98.75 cm** for two stock cars at
   the remake's 33.75 cm capsule and 6.25 cm/unit, comfortably clear of the ~70 cm rendered body.
 * `veh+0x127` is a **pass for the current tile**, not a count of times a car gave way: see the junction
   section above.
+=======
+  centre-to-centre gap is `myRadius + 5 units + leaderRadius`. **Use half the body length for the
+  radii** (`GetVehicleHalfLengthCm`). With the remake's 33.75 cm capsule it comes to 98.75 cm, and the
+  bodies are about 100 cm long or more, so queues stood bumper in bumper.
+* `veh+0x127` is an **intersection yield ticket**: a car that defers increments it, which loosens
+  its own blocker test. That is the original's entire anti-deadlock mechanism.
+>>>>>>> claude/traffic-make-way
 * Horn: `veh+0xaf > 0x50000` (5 s held) rolls `rand() & 0x3f`; a car flying the **jam flag 0x200**
   takes its own branch at the top of the function and rolls `rand() & 0xf` every update with no
   time gate. The remake had only the second one.

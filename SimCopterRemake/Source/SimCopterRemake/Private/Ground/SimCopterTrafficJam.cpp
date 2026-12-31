@@ -128,9 +128,9 @@ float GetDistanceToCarAheadCm(
 	return -1.0f;
 }
 
-float GetJunctionHoldDistanceCm(const float CarRadiusCm, const float CmPerOriginalUnit)
+float GetJunctionHoldDistanceCm(const float CarHalfLengthCm, const float CmPerOriginalUnit)
 {
-	return FMath::Max(0.0f, CarRadiusCm) +
+	return FMath::Max(0.0f, CarHalfLengthCm) +
 		(BlockProbeOriginalUnits + TileProbeOriginalUnits) * FMath::Max(0.0f, CmPerOriginalUnit);
 }
 

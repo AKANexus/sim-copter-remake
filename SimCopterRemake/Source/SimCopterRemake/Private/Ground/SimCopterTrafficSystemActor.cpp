@@ -718,6 +718,17 @@ FVector GetFlatSafeNormal(const FVector& Vector)
 	return Flat.GetSafeNormal();
 }
 
+// From the middle of the car to its bumper. The collision capsule is only wide enough for the lane:
+// the bodies are nearly three times as long as its radius, so spacing a queue by it leaves them touching.
+float GetVehicleHalfLengthCm(const ASimCopterGroundAgent& Vehicle)
+{
+	const float RadiusCm = Vehicle.GetCollisionRadiusCm();
+	FBox BodyBounds(ForceInit);
+	return Vehicle.TryGetBodyLocalBoundsCm(BodyBounds)
+		? FMath::Max(RadiusCm, static_cast<float>(FMath::Max(FMath::Abs(BodyBounds.Min.X), FMath::Abs(BodyBounds.Max.X))))
+		: RadiusCm;
+}
+
 FVector GetAgentTravelDirection(const ASimCopterGroundAgent& Agent)
 {
 	const FVector VelocityDirection = GetFlatSafeNormal(Agent.GetCurrentVelocityCmPerSec());
@@ -1331,10 +1342,10 @@ bool ASimCopterTrafficSystemActor::ReleaseJammedCar(ASimCopterGroundAgent& Vehic
 		return false;
 	}
 
-	ASimCopterMissionSystemActor* Missions = ResolveMissionSystem();
-	if (Missions == nullptr || !Missions->ReportTrafficJamCarCleared(State->MissionEventId))
+	// Even if the mission is already gone: the car must not stay stuck because of it.
+	if (ASimCopterMissionSystemActor* Missions = ResolveMissionSystem())
 	{
-		return false;
+		Missions->ReportTrafficJamCarCleared(State->MissionEventId);
 	}
 
 	// The original clears flag 0x200 on this car, not every car in the event. Each affected
@@ -1572,7 +1583,8 @@ bool ASimCopterTrafficSystemActor::TryStartCarFire(int32 EventId, int32& OutTile
 			{
 				const FSimCopterVehicleTrafficState* State =
 					VehicleTrafficStates.Find(TObjectKey<ASimCopterGroundAgent>(Vehicle));
-				if (State != nullptr && !State->bMissionOnFire)
+				// FUN_0049fd00 refuses a jammed car (flags 0x300). Its jam could never be solved.
+				if (State != nullptr && !State->bMissionOnFire && !State->bMissionJammed)
 				{
 					EligibleVehicles.Add(Vehicle);
 				}
@@ -1588,6 +1600,8 @@ bool ASimCopterTrafficSystemActor::TryStartCarFire(int32 EventId, int32& OutTile
 	
 	if (FSimCopterVehicleTrafficState* State = VehicleTrafficStates.Find(TObjectKey<ASimCopterGroundAgent>(ChosenVehicle)))
 	{
+		// A missile can still hit a jammed car. That takes it out of its jam.
+		ReleaseJammedCar(*ChosenVehicle);
 		// A burning car stops (jams) and shows flames until doused.
 		State->bMissionJammed = true;
 		State->bMissionOnFire = true;
@@ -6717,6 +6731,13 @@ void ASimCopterTrafficSystemActor::PruneAgentArray(TArray<TWeakObjectPtr<ASimCop
 		{
 			ActiveDespawnRadiusCm = FMath::Max(1.0f, OriginalAmbientDespawnRadiusTiles * ActiveTileSize);
 		}
+		else if (const FSimCopterVehicleTrafficState* State =
+			VehicleTrafficStates.Find(TObjectKey<ASimCopterGroundAgent>(Agent));
+			State != nullptr && State->bMissionJammed)
+		{
+			// The jam waits for the player. Without its cars it could never be solved.
+			continue;
+		}
 
 		const float DistanceSq = FVector::DistSquared2D(Agent->GetActorLocation(), FocusLocation);
 		if (DistanceSq > FMath::Square(ActiveDespawnRadiusCm))
@@ -6897,6 +6918,7 @@ void ASimCopterTrafficSystemActor::ApplyCarBlocking(const float DeltaSeconds)
 		FVector Location = FVector::ZeroVector;
 		FVector2D Heading = FVector2D::ZeroVector;
 		float RadiusCm = 0.0f;
+		float HalfLengthCm = 0.0f;
 		// It has somewhere to go and nothing is holding it on purpose.
 		bool bDriving = false;
 		bool bService = false;
@@ -6926,6 +6948,7 @@ void ASimCopterTrafficSystemActor::ApplyCarBlocking(const float DeltaSeconds)
 		Car.Location = Vehicle->GetActorLocation();
 		Car.Heading = FVector2D(Heading.X, Heading.Y);
 		Car.RadiusCm = Vehicle->GetCollisionRadiusCm();
+		Car.HalfLengthCm = GetVehicleHalfLengthCm(*Vehicle);
 		Car.bDriving = Vehicle->HasMoveTarget() && !Vehicle->IsStopOrdered() && !State->bMissionJammed &&
 			State->PullOver != ESimCopterPullOver::Stopped;
 		Car.bService = bService;
@@ -6987,7 +7010,7 @@ void ASimCopterTrafficSystemActor::ApplyCarBlocking(const float DeltaSeconds)
 			const FVector ToOther = Other.Location - Car.Location;
 			const float RadiiSum = Car.RadiusCm + Other.RadiusCm;
 			const float HoldDistance = SimCopterTrafficJam::GetQueueHoldDistanceCm(
-				Car.RadiusCm, Other.RadiusCm, CmPerOriginalUnit);
+				Car.HalfLengthCm, Other.HalfLengthCm, CmPerOriginalUnit);
 			// The height gate keeps a bridge from stopping the road under it.
 			if (OtherIndex == Index ||
 				ToOther.SizeSquared2D() > FMath::Square(HoldDistance + BrakingDistance) ||
@@ -7040,7 +7063,7 @@ void ASimCopterTrafficSystemActor::ApplyCarBlocking(const float DeltaSeconds)
 		if (TryGetJunctionAhead(*Car.Vehicle, JunctionTile, JunctionDistanceCm) &&
 			JunctionDistanceCm < NearestAheadCm &&
 			JunctionDistanceCm <= BrakingDistance +
-				SimCopterTrafficJam::GetJunctionHoldDistanceCm(Car.RadiusCm, CmPerOriginalUnit))
+				SimCopterTrafficJam::GetJunctionHoldDistanceCm(Car.HalfLengthCm, CmPerOriginalUnit))
 		{
 			FJunction& Junction = Junctions.FindOrAdd(JunctionTile);
 			Junction.Cars.Add(Index);
@@ -7085,7 +7108,7 @@ void ASimCopterTrafficSystemActor::ApplyCarBlocking(const float DeltaSeconds)
 			Wait.Waiter = CarIndex;
 			Wait.SpeedScale = SimCopterTrafficJam::GetStoppingSpeedScale(
 				Junction.Line[LineIndex].DistanceCm -
-					SimCopterTrafficJam::GetJunctionHoldDistanceCm(Car.RadiusCm, CmPerOriginalUnit),
+					SimCopterTrafficJam::GetJunctionHoldDistanceCm(Car.HalfLengthCm, CmPerOriginalUnit),
 				BrakingDistance);
 			Wait.bJunction = true;
 			for (int32 OtherIndex = 0; OtherIndex < Cars.Num(); ++OtherIndex)
@@ -7285,6 +7308,7 @@ void ASimCopterTrafficSystemActor::ApplyTrafficJamQueue(const float DeltaSeconds
 		FVector Location = FVector::ZeroVector;
 		FVector Heading = FVector::ZeroVector;
 		float RadiusCm = 0.0f;
+		float HalfLengthCm = 0.0f;
 		int32 BlockerIndex = INDEX_NONE;
 		float BlockerForwardDistanceCm = 0.0f;
 		bool bJammed = false;
@@ -7315,7 +7339,11 @@ void ASimCopterTrafficSystemActor::ApplyTrafficJamQueue(const float DeltaSeconds
 		State->JamBlocker.Reset();
 
 		const FVector Heading = GetAgentTravelDirection(*Vehicle);
-		if (!bAnyJammedVehicle || Heading.IsNearlyZero())
+		// A car that has been told to turn round no longer waits for the one in front of it, or it could
+		// never start to turn.
+		const bool bTurningRound = !State->bMissionJammed && Vehicle->HasMoveTarget() &&
+			FVector::DotProduct(Vehicle->GetMoveTargetLocation() - Vehicle->GetActorLocation(), Heading) < 0.0f;
+		if (!bAnyJammedVehicle || Heading.IsNearlyZero() || bTurningRound)
 		{
 			State->JamHeldSeconds = 0.0f;
 			continue;
@@ -7327,6 +7355,7 @@ void ASimCopterTrafficSystemActor::ApplyTrafficJamQueue(const float DeltaSeconds
 		Entry.Location = Vehicle->GetActorLocation();
 		Entry.Heading = Heading;
 		Entry.RadiusCm = Vehicle->GetCollisionRadiusCm();
+		Entry.HalfLengthCm = GetVehicleHalfLengthCm(*Vehicle);
 		Entry.bJammed = State->bMissionJammed;
 	}
 
@@ -7451,7 +7480,7 @@ void ASimCopterTrafficSystemActor::ApplyTrafficJamQueue(const float DeltaSeconds
 			Entry.State->JamBlocker = Leader.Vehicle;
 			SpeedScale = SimCopterTrafficJam::GetQueueSpeedScale(
 				Entry.BlockerForwardDistanceCm,
-				SimCopterTrafficJam::GetQueueHoldDistanceCm(Entry.RadiusCm, Leader.RadiusCm, CmPerOriginalUnit),
+				SimCopterTrafficJam::GetQueueHoldDistanceCm(Entry.HalfLengthCm, Leader.HalfLengthCm, CmPerOriginalUnit),
 				SlowDistance);
 		}
 
@@ -7593,6 +7622,14 @@ void ASimCopterTrafficSystemActor::SyncVehicleTrafficStates(float DeltaSeconds)
 	{
 		if (!LiveVehicleKeys.Contains(StateIt.Key()))
 		{
+			// A jammed car that is gone for any other reason counts as freed, or the jam would never end.
+			if (StateIt.Value().bMissionJammed && !StateIt.Value().bMissionOnFire)
+			{
+				if (ASimCopterMissionSystemActor* Missions = ResolveMissionSystem())
+				{
+					Missions->ReportTrafficJamCarCleared(StateIt.Value().MissionEventId);
+				}
+			}
 			StateIt.RemoveCurrent();
 		}
 	}

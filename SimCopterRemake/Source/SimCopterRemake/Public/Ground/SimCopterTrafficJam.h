@@ -79,7 +79,8 @@ SIMCOPTERREMAKE_API float GetHeadingBlockScale(float HeadingDot);
 SIMCOPTERREMAKE_API bool IsSameDirectionBlocker(float HeadingDot, int32 YieldCount);
 
 // Centre-to-centre distance a follower holds behind the car in front of it, from FUN_0049ee30's
-// probe: my radius + 5 units + the leader's radius.
+// probe: my radius + 5 units + the leader's radius. Pass half the length of the bodies, not the
+// remake's collision radius, which is much shorter than a car.
 SIMCOPTERREMAKE_API float GetQueueHoldDistanceCm(
 	float FollowerRadiusCm,
 	float LeaderRadiusCm,
@@ -176,9 +177,9 @@ SIMCOPTERREMAKE_API void RemoveCircularWaits(TArray<FCarWait>& Waits, int32 NumC
 // vehicle is on it, whichever way that one is going. A car already on a junction ignores the rule, so
 // it can always leave, and so do police cars, ambulances and fire engines.
 
-// Centre to tile edge: the car stops where the tile probe (its radius + 5 units + 8 units) would
+// Centre to tile edge: the car stops where the tile probe (half its length + 5 units + 8 units) would
 // reach the junction.
-SIMCOPTERREMAKE_API float GetJunctionHoldDistanceCm(float CarRadiusCm, float CmPerOriginalUnit);
+SIMCOPTERREMAKE_API float GetJunctionHoldDistanceCm(float CarHalfLengthCm, float CmPerOriginalUnit);
 
 // How far along Path the square tile begins, 0 if the path starts on it, or a negative number if the
 // path never gets there. Path and TileCenter are in the city's own axes.
