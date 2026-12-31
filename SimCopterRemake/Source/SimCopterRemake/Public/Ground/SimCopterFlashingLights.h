@@ -122,6 +122,14 @@ public:
 		return GetPhaseForPaletteIndex(PaletteIndex) == Phase;
 	}
 
+	// Whether a marker's added point light is on, when it is held for HoldPhases steps from the one
+	// its card shows on. One step is the original's 0.05 s.
+	static bool IsGlowLitAtPhase(uint8 PaletteIndex, int32 Phase, int32 HoldPhases)
+	{
+		const int32 Elapsed = (Phase - GetPhaseForPaletteIndex(PaletteIndex) + PhaseCount) % PhaseCount;
+		return Elapsed < HoldPhases;
+	}
+
 	static bool IsLitAtTime(uint8 PaletteIndex, double GameTimeSeconds)
 	{
 		return IsLitAtPhase(PaletteIndex, GetPhaseAtTime(GameTimeSeconds));
@@ -141,6 +149,7 @@ public:
 
 	// NOT in the original: CARAMBUL is the one dispatched vehicle with no markers of its own. Puts
 	// a red and a white lamp on each side of the highest part of the body, along its front edge.
+	// The white ones blink on blue's step, so the two colours alternate as evenly as the police's.
 	static void BuildAmbulanceLightPoints(
 		const TArray<FVector>& BodyVertices,
 		TArray<FSimCopterFlashingLightPoint>& OutPoints);
@@ -212,6 +221,9 @@ public:
 	// the same persisted number without either having to know about the other.
 	UPROPERTY(EditAnywhere, Category = "SimCopter|Lights", meta = (ClampMin = "0.0"))
 	float PointLightIntensityScale = 0.02f;
+
+	// How many of the eight blink steps a point light stays on for. The cards always show for one.
+	int32 PointLightHoldPhases = 1;
 
 	static const TCHAR* GetConfigSection() { return TEXT("SimCopter.FlashingLights"); }
 	static const TCHAR* GetIntensityScaleConfigKey() { return TEXT("IntensityScale"); }

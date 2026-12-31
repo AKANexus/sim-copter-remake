@@ -6469,6 +6469,9 @@ void ASimCopterGroundAgent::RefreshRoofLights()
 		RoofLightsComponent->PointLightAttenuationRadiusCm = 1000.0f;
 		// The markers sit on the roof itself, which would shadow the street under them.
 		RoofLightsComponent->bPointLightsCastShadows = false;
+		// Three steps, 0.15 s: red then blue with no overlap. One step is too short to read as light
+		// on the ground.
+		RoofLightsComponent->PointLightHoldPhases = 3;
 		RoofLightsComponent->RegisterComponent();
 	}
 	RoofLightsComponent->SetLightPoints(RoofLightPoints);
@@ -6480,8 +6483,12 @@ void ASimCopterGroundAgent::SyncRoofLights()
 	// clock the helicopter's and the buildings' markers do.
 	if (RoofLightsComponent != nullptr && RoofLightsComponent->HasLightPoints() && GetWorld() != nullptr)
 	{
+		// Not scaled by the blink slider, whose saved 0.02 left the street dark: these lights have no
+		// inverse-square falloff, so this is directly comparable with a headlight, 9000 * 16 / d^2 in
+		// centimetres, or about 2 on the road 2.5 m ahead.
+		RoofLightsComponent->PointLightIntensityScale = 1.0f;
 		RoofLightsComponent->PointLightIntensity =
-			12.0f * FMath::Max(CVarRoofLightGlow.GetValueOnGameThread(), 0.0f);
+			4.0f * FMath::Max(CVarRoofLightGlow.GetValueOnGameThread(), 0.0f);
 		RoofLightsComponent->SyncLightsFromPlayerCamera(GetWorld()->GetTimeSeconds());
 	}
 }
