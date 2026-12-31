@@ -221,11 +221,11 @@ cities felt no busier than easy ones:**
 | `FUN_004a92f0` param_1 == 1 | which BUILDINGS a scheduled fire may start in — tier 1 is 1x1 only, and each tier up admits bigger, occupied ones | `IsBuildingFireTargetAllowedByDifficulty`, plus the missing `FUN_004a6860` "nothing already burning here" reject in the same loop |
 | `FUN_0049fd00` tail | setting a car alight rolls `1 in (0x40 >> tier)` for a **MedEvac** at the same tile — 1-in-32 easy, 1-in-4 hard | `CreateEventAt`'s `TYPE_CarFireEvent` arm |
 | `FUN_004a22e0` | a **special** vehicle striking an **ordinary** car rolls `1 in (0x200 >> tier)` to set that car alight (asymmetric: the ordinary one burns) | `ApplyCollisionCarFireRoll`, on a fresh impact only |
-| `FUN_0049be50` (5 sites) | a blocked **emergency** vehicle rolls `1 in (0x40 >> tier)` to raise a TYPE_TrafficJam | `ApplyBlockedVehicleJamRoll` |
+| `FUN_0049be50` (5 sites) | an **ordinary** car blocked for 20 s rolls `1 in (0x40 >> tier)` to raise a TYPE_TrafficJam, and otherwise tries to turn round | `ResolveBlockedCars` |
 
-One trap on the last one: `FUN_0049be50` has **no callers except the emergency/criminal vehicle
-state machines** — ordinary ambient cars never run it, so the jam roll is gated on the dispatch
-pools, not on "any blocked car".
+Correction to an earlier version of this note: the last one is *not* limited to emergency vehicles.
+Its direct callers are, but ordinary cars reach `FUN_0049be50` through their vtable, and all five
+sites return early for the special ones (models `0x11c`-`0x11f` and 400, flags `0xb00`).
 
 Covered by `SimCopter.Missions.BuildingFireDifficulty`.
 

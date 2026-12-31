@@ -256,6 +256,9 @@ public:
 	// SCHOOK: VehicleMegaphoneReaction 0x0049d7e0. Message 0 clears one jammed car and posts
 	// EVT_CarCleared; the mission closes only after every car counted by EVT_JamCarAdded clears.
 	bool ReportTrafficJamCarCleared(int32 EventId);
+	// SCHOOK: FUN_0049fe30 posts {0x19, event, ..., 1} for every car that joins. The third one turns a
+	// background jam into a mission.
+	bool ReportTrafficJamCarAdded(int32 EventId);
 
 	// FUN_004b8c90: the outside phase expired without a nonzero return message. Posts
 	// EVT_CriminalCaught, which flips FUN_004a73e0's burglar-specific caught/casualty test and

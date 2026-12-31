@@ -32,13 +32,13 @@ enum class ESimCopterGroundAgentKind : uint8
 /**
  * What a pedestrian who has just been hit by a car is doing.
  *
- * DIVERGENCE, deliberate and whole-cloth: the original has no vehicle-vs-person collision of any
- * kind. `FUN_0049ee30`/`FUN_0049be50` only ever queue a car behind another car, and the person move
- * core (`FUN_004c9000`) searches for *people*, so a pedestrian and a car simply pass through one
- * another. Nothing below is ported from anything, and there is no `FUN_004xxxxx` to cite for it.
+ * DIVERGENCE, deliberate and whole-cloth: the original has no such impact. Its cars stop dead for a
+ * person in the road (`FUN_0049ee30` result 3, ported as `ApplyPeopleBlocking`), so nobody is ever
+ * hit. Nothing below is ported from anything, and there is no `FUN_004xxxxx` to cite for it.
  *
- * The rule the remake adds instead: the car does not brake, does not swerve and loses no speed. The
- * person takes the whole exchange, launched proportionally to how fast the car was going and then
+ * The remake's cars need room to brake, so somebody who steps out too late is still hit. The hit
+ * itself costs the car no speed. The person takes the whole exchange, launched proportionally to
+ * how fast the car was going and then
  * exaggerated well past what the momentum would really do - the goofy 1996-cartoon reading, not a
  * physics one. They tumble as one rigid body (a privanim figure is line segments with no skeleton,
  * so there is nothing to articulate), bounce off the ground, the buildings and into the water, and
@@ -212,6 +212,7 @@ public:
 	FVector GetCurrentVelocityCmPerSec() const { return CurrentVelocityCmPerSec; }
 	float GetCollisionRadiusCm() const;
 
+	float GetTrafficSpeedScale() const { return TrafficSpeedScale; }
 	void SetTrafficSpeedScale(float NewSpeedScale);
 	void LimitTrafficSpeedScale(float MaxSpeedScale);
 	// A factor of its own on top of TrafficSpeedScale, so a car the traffic stopped stays stopped.
@@ -940,6 +941,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "SimCopter|Movement", meta = (ClampMin = "1.0"))
 	float MovementSpeedCmPerSec = 420.0f;
 
+	// People only. Cars steer by driving round a curve: see Ground/SimCopterVehicleSteering.h.
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "SimCopter|Movement", meta = (ClampMin = "1.0"))
 	float TurnRateDegPerSec = 420.0f;
 
