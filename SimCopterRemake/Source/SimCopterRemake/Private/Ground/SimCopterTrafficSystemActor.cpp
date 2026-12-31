@@ -1609,6 +1609,15 @@ void ASimCopterTrafficSystemActor::WorkOnTrafficJam(FSimCopterDispatchVehicle& V
 		{
 			if (ReleaseJammedCar(*Candidate.Car))
 			{
+				// Behind a car that stands still it cannot drive on, so it is sent back if there is room.
+				const FSimCopterVehicleTrafficState* State =
+					VehicleTrafficStates.Find(TObjectKey<ASimCopterGroundAgent>(Candidate.Car));
+				const ASimCopterGroundAgent* InFront = State != nullptr ? State->JamBlocker.Get() : nullptr;
+				if (InFront != nullptr &&
+					InFront->GetCurrentVelocityCmPerSec().Size2D() <= VehicleBlockedSpeedThresholdCmPerSec)
+				{
+					TryTurnAround(*Candidate.Car);
+				}
 				return;
 			}
 		}
@@ -8501,16 +8510,21 @@ void ASimCopterTrafficSystemActor::UpdateVehicleBlockageRecovery()
 void ASimCopterTrafficSystemActor::OrderCarsToMakeWay()
 {
 	TArray<FIntPoint, TInlineAllocator<16>> Tiles;
-	const auto AddTile = [this, &Tiles](const ASimCopterGroundAgent& Vehicle)
+	// The same, with the ones that stand still.
+	TArray<FIntPoint, TInlineAllocator<16>> NearbyTiles;
+	const auto AddTile = [this, &Tiles, &NearbyTiles](const ASimCopterGroundAgent& Vehicle)
 	{
 		// FUN_0049be50 gives the order as part of driving on. A car that stands still must not give it:
 		// stuck in a queue it would hold everybody around it, and with them itself, for ever.
 		FIntPoint Tile;
 		if (!IsInTunnelTransit(&Vehicle) &&
-			Vehicle.GetCurrentVelocityCmPerSec().Size2D() > VehicleBlockedSpeedThresholdCmPerSec &&
 			TryGetPeopleTileCoordinateAtWorldLocation(Vehicle.GetActorLocation(), Tile.X, Tile.Y))
 		{
-			Tiles.Add(Tile);
+			NearbyTiles.Add(Tile);
+			if (Vehicle.GetCurrentVelocityCmPerSec().Size2D() > VehicleBlockedSpeedThresholdCmPerSec)
+			{
+				Tiles.Add(Tile);
+			}
 		}
 	};
 	for (const FSimCopterDispatchVehicle& Vehicle :
@@ -8532,27 +8546,39 @@ void ASimCopterTrafficSystemActor::OrderCarsToMakeWay()
 			AddTile(*Vehicle);
 		}
 	}
-	if (Tiles.Num() == 0)
+	const auto IsNextTo = [](const TConstArrayView<FIntPoint> Others, const FIntPoint& Tile)
 	{
-		return;
-	}
+		return Others.ContainsByPredicate([&Tile](const FIntPoint& Other)
+		{
+			return FMath::Abs(Other.X - Tile.X) <= 1 && FMath::Abs(Other.Y - Tile.Y) <= 1;
+		});
+	};
 
 	for (const TWeakObjectPtr<ASimCopterGroundAgent>& AgentPtr : VehicleAgents)
 	{
 		ASimCopterGroundAgent* Vehicle = AgentPtr.Get();
-		FIntPoint Tile;
-		if (Vehicle == nullptr ||
-			!TryGetPeopleTileCoordinateAtWorldLocation(Vehicle->GetActorLocation(), Tile.X, Tile.Y))
+		FSimCopterVehicleTrafficState* State = Vehicle != nullptr
+			? VehicleTrafficStates.Find(TObjectKey<ASimCopterGroundAgent>(Vehicle))
+			: nullptr;
+		// Most of the time there is nobody to make way for, and nothing to forget.
+		if (State == nullptr ||
+			(NearbyTiles.Num() == 0 && !State->bDonePullingOver && State->PulledOverTotalSeconds <= 0.0f))
 		{
 			continue;
 		}
-		for (const FIntPoint& OrderTile : Tiles)
+		FIntPoint Tile;
+		if (!TryGetPeopleTileCoordinateAtWorldLocation(Vehicle->GetActorLocation(), Tile.X, Tile.Y))
 		{
-			if (FMath::Abs(OrderTile.X - Tile.X) <= 1 && FMath::Abs(OrderTile.Y - Tile.Y) <= 1)
-			{
-				TryOrderPullOver(*Vehicle);
-				break;
-			}
+			continue;
+		}
+		if (!IsNextTo(NearbyTiles, Tile))
+		{
+			State->PulledOverTotalSeconds = 0.0f;
+			State->bDonePullingOver = false;
+		}
+		else if (!State->bDonePullingOver && IsNextTo(Tiles, Tile))
+		{
+			TryOrderPullOver(*Vehicle);
 		}
 	}
 }
@@ -8658,7 +8684,9 @@ FVector ASimCopterTrafficSystemActor::UpdatePullOver(
 
 	Vehicle.ApplyTrafficBrake(0.0f, DeltaSeconds, CarBrakeRate);
 	State.PullOverSeconds -= DeltaSeconds;
-	if (State.PullOverSeconds <= 0.0f)
+	State.PulledOverTotalSeconds += DeltaSeconds;
+	State.bDonePullingOver = State.PulledOverTotalSeconds >= SimCopterTrafficJam::MaxPulledOverSeconds;
+	if (State.PullOverSeconds <= 0.0f || State.bDonePullingOver)
 	{
 		State.PullOver = ESimCopterPullOver::None;
 	}
