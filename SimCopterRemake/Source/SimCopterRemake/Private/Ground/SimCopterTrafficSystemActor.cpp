@@ -7037,8 +7037,12 @@ void ASimCopterTrafficSystemActor::ApplyCarBlocking(const float DeltaSeconds)
 			}
 
 			const FVector2D OtherLocation(Other.Location.X, Other.Location.Y);
+			// The lane a turning car is heading for waits from the start, not only once it gets there.
+			const bool bTurningIntoLane = Other.bTurningRound && FVector2D::DotProduct(Car.Heading,
+				FVector2D(Other.State->TurnRoundHeading.X, Other.State->TurnRoundHeading.Y)) >= SimCopterTrafficJam::SameDirectionDot;
 			const float Ahead = Other.bTurningRound
-				? SimCopterTrafficJam::GetDistanceAlongPathCm(Path, OtherLocation, RadiiSum)
+				? SimCopterTrafficJam::GetDistanceAlongPathCm(Path, OtherLocation,
+					bTurningIntoLane ? SimCopterVehicleSteering::TurnRadiusCm * 3.0f : RadiiSum)
 				: SimCopterTrafficJam::GetDistanceToCarAheadCm(Path, OtherLocation, Other.Heading, RadiiSum);
 			if (Ahead > 0.0f)
 			{
