@@ -78,7 +78,8 @@ SIMCOPTERREMAKE_API float GetHeadingBlockScale(float HeadingDot);
 SIMCOPTERREMAKE_API bool IsSameDirectionBlocker(float HeadingDot, int32 YieldCount);
 
 // Centre-to-centre distance a follower holds behind the car in front of it, from FUN_0049ee30's
-// probe: my radius + 5 units + the leader's radius.
+// probe: my radius + 5 units + the leader's radius. Pass half the length of the bodies, not the
+// remake's collision radius, which is much shorter than a car.
 SIMCOPTERREMAKE_API float GetQueueHoldDistanceCm(
 	float FollowerRadiusCm,
 	float LeaderRadiusCm,
