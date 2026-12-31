@@ -57,6 +57,9 @@ Police at the scene (F4), at the spotlight (F5) or held up by traffic free one c
 within three tiles, from the front of the queue. No car disappears. A freed car that cannot drive on turns
 round at once, if there is room.
 
+On the way to a call they clear their own path first, starting with the car right in front. If it has no room
+to turn round, the oncoming lane stops and makes room.
+
 A car that has stood aside for the police for 10 seconds drives on, and ignores the order until that police
 car is gone. The original has no such limit.
 
