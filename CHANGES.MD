@@ -51,10 +51,14 @@ The ambulance also gets two red and two white lamps on its roof, because its ori
 
 ### Police clear a traffic jam one car at a time
 
-[PR 37](https://github.com/AKANexus/sim-copter-remake/pull/37), open. Not built or tested in the game yet.
+[PR 37](https://github.com/AKANexus/sim-copter-remake/pull/37), open. Tested in part; the latest version is not built or tested yet.
 
 Police at the scene (F4), at the spotlight (F5) or held up by traffic free one car every 1.5 seconds,
-within three tiles, from the front of the queue. No car disappears.
+within three tiles, from the front of the queue. No car disappears. A freed car that cannot drive on turns
+round at once, if there is room.
+
+A car that has stood aside for the police for 10 seconds drives on, and ignores the order until that police
+car is gone. The original has no such limit.
 
 In the original, police free a car only by running into it, and it is taken off the map (`FUN_0049be50`).
 Before this change, the whole jam ended when F4 police arrived, and F5 police did nothing.
