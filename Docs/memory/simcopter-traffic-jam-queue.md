@@ -20,6 +20,23 @@
 
 Port: `ResolveBlockedCars`, `ReleaseJammedCar`, `TryTurnAround`; test `SimCopter.Traffic.BlockedCar`.
 
+## One car at a time on a junction (2026-12-31)
+
+`FUN_0049ee30`, result 1: a car does not drive onto a junction tile (`0x27`-`0x2b`) while any other
+vehicle is on it, whichever way that one is going. It waits radius + 13 units before the edge.
+
+- **Exempt:** police cars, ambulances and fire engines, and a car already on a junction tile.
+- `veh+0x127` lets a car in regardless, until its next tile (`FUN_0049e270` clears it). **Waiting never
+  raises it.** The megaphone does, for a car stuck for 5 s that cannot turn round (`FUN_0049d7e0`).
+- A car can stop on the junction when its exit is full, and then it blocks every road into it. The
+  U-turn after 20 s is what ends that.
+- **Not ported:** a person anywhere on the junction tile also stops the car there. The remake's
+  pavements are part of that tile, so cars would probably hardly ever move.
+
+Port: `TryGetJunctionAhead`, `ChooseNextAtJunction`, inside `ApplyCarBlocking`; test
+`SimCopter.Traffic.Junction`. Whose turn it is gets decided before the tile, because the remake's cars
+need room to brake.
+
 ## Making way (2026-12-30)
 
 `FUN_0049dad0` tells the ordinary cars on a vehicle's own tile and the eight round it to pull over.
@@ -34,23 +51,6 @@ frees it and leaves it on the road. A car that cannot get far enough to the side
 on, or the police car would wait for it while its own order keeps it there.
 
 Port: `OrderCarsToMakeWay`, `TryOrderPullOver`, `UpdatePullOver`.
-
-## One car at a time on a junction (2026-12-31)
-
-`FUN_0049ee30`, result 1: a car does not drive onto a junction tile (`0x27`-`0x2b`) while any other
-vehicle is on it, whichever way that one is going. It waits radius + 13 units before the edge.
-
-- **Exempt:** police cars, ambulances and fire engines, and a car already on a junction tile.
-- `veh+0x127` lets a car in regardless, until its next tile (`FUN_0049e270` clears it). **Waiting never
-  raises it.** The megaphone does, for a car stuck for 5 s that cannot turn round (`FUN_0049d7e0`).
-- A car can stop on the junction when its exit is full, and then it blocks every road into it. The
-  U-turn after 20 s is what ends that.
-- **Not ported:** a person anywhere on the junction tile also stops the car there. The remake's
-  pavements are part of that tile, so cars would hardly ever move.
-
-Port: `TryGetJunctionAhead`, `ChooseNextAtJunction`, inside `ApplyCarBlocking`; test
-`SimCopter.Traffic.Junction`. Whose turn it is gets decided before the tile, because the remake's cars
-need room to brake.
 
 ## Cars stop for people
 
