@@ -40,6 +40,7 @@ Fixes that already have code:
 | [Cars do not make way for police](#cars-do-not-make-way-for-police) | No, PR open | No | No |
 | [Intersections are always chaotic](#intersections-are-always-chaotic) | No, PR open | No | No |
 | [Police cars have no flashing lights](#police-cars-have-no-flashing-lights) | No, PR open | No | No |
+| [Returning vehicles cannot be called again](#returning-vehicles-cannot-be-called-again) | No, PR open | No | No |
 | [Black trees and signs](#black-trees-and-signs) | No, on hold | No | No |
 
 The first sixteen compile in Unreal. Their automation tests have not been run.
@@ -324,6 +325,34 @@ on the street are in [CHANGES.MD](CHANGES.MD#emergency-lights-light-the-street).
 at the scene, and go out when the car heads back. Repeat with a fire truck (F2).
 
 **Known limit.** Cars in replays do not show the lights.
+
+### Returning vehicles cannot be called again
+
+- **Status:** PR open. Not compiled in Unreal and not tested in the game yet.
+- **Original issue:** none known
+- **Fork PR:** [PR 40](https://github.com/AKANexus/sim-copter-remake/pull/40)
+- **Branch to send:** [`claude/project-thread-cktaif`](https://github.com/AKANexus/sim-copter-remake/tree/claude/project-thread-cktaif)
+
+**Bug.** A police car, fire truck or ambulance on its way back to its station cannot take a new call, even
+when it is the closest one. After loading a saved game, a station whose vehicle is still out can send a
+second one.
+
+**Original game, from the decompile and the player's executable.** Each station has one vehicle, and sends
+another only once it is back. A vehicle driving home can be called again: the closest one answers, whether
+it is that vehicle or a free station (`FUN_004bc250`, `FUN_004b9e40`). Police, fire trucks and ambulances
+follow the same rules, with at most five vehicles of each out in the city.
+
+**Cause.** The project's notes said, wrongly, that only a vehicle parked at its station could be called
+again, and none ever parks there. Saved games did not keep how many vehicles each station had out.
+
+**Fix.** A returning vehicle can be called again, and the counts are rebuilt when a game is loaded.
+
+**How to test.** Call the police with F4, send the car back with Shift+F4, then call again near it: the same
+car should turn round. Repeat with a fire truck (F2) and an ambulance (F3). Then save with a police car out,
+load, and call the police next to its station: that station should not send another.
+
+**Known limit.** With several stations in the city, a second call while the first car is busy still brings a
+car from another station, as in the original.
 
 ### Car headlights stay on during the day
 
