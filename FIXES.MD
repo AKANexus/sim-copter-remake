@@ -241,6 +241,8 @@ also ended one frame later and left its cars stuck for good, so nobody could fre
 on 2026-12-30; `FUN_004a73e0` keeps it open).
 
 **Fix.** The rules above. The jam ends when every car has been freed.
+A jam is announced only when its third car joins, which is also when the map and the mission list show
+it (`FUN_004a7a10`, `FUN_004a89c0`).
 
 **How to test.** Wait near a jam: more cars should join. Free them one at a time with the megaphone and
 with water. The mission should end only after the last one.
