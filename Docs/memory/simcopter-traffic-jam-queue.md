@@ -18,7 +18,14 @@
   (`FUN_0049d660`), or a service vehicle touching it (`FUN_004a22e0`). The jam is over when as many
   have been freed as joined. The megaphone also makes a car that is merely stuck turn round.
 
-Port: `ResolveBlockedCars`, `ReleaseJammedCar`, `TryTurnAround`; test `SimCopter.Traffic.BlockedCar`.
+- **Ending** (`FUN_004a73e0`). Only a background jam dissolves after 90 s. From the third car on it is a
+  mission: it nags with event 0x2d and ends when every car is free. The remake had no such test, so the
+  mission completed one frame after the third car and left its cars jammed for good.
+
+A jammed car is never removed for distance, and one that disappears any other way counts as freed.
+
+Port: `ResolveBlockedCars`, `ReleaseJammedCar`, `TryTurnAround`; tests `SimCopter.Traffic.BlockedCar`,
+`SimCopter.Missions.TrafficJamLastsUntilEveryCarIsFree`.
 
 ## Cars stop for people
 

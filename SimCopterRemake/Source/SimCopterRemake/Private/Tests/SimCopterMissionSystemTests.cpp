@@ -916,6 +916,48 @@ bool FSimCopterTrafficJamCarClearTest::RunTest(const FString& Parameters)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FSimCopterTrafficJamGrowsTest,
+	"SimCopter.Missions.TrafficJamLastsUntilEveryCarIsFree",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FSimCopterTrafficJamGrowsTest::RunTest(const FString& Parameters)
+{
+	FSimCopterTrafficJamTestWorld World;
+	FSimCopterMissionSystem System;
+	System.Initialize(&World, 1);
+
+	const int32 EventId = System.CreateEventOfType(TYPE_TrafficJam);
+	if (EventId == INDEX_NONE)
+	{
+		AddError(TEXT("Could not create the traffic-jam fixture"));
+		return false;
+	}
+	const auto IsJamOpen = [&System, EventId]()
+	{
+		const FSimCopterMissionRecord* Record = System.FindRecord(EventId);
+		return Record != nullptr && Record->bActive;
+	};
+
+	// The third car makes it a mission, which must not end on the next tick.
+	System.PostEvent(EVT_JamCarAdded, EventId, 1);
+	System.PostEvent(EVT_JamCarAdded, EventId, 1);
+	for (int32 Second = 0; Second < 120; ++Second)
+	{
+		System.Tick(1.0f);
+	}
+	TestTrue(TEXT("A jam of three cars lasts longer than 90 seconds"), IsJamOpen());
+
+	System.PostEvent(EVT_CarCleared, EventId, 2);
+	System.Tick(1.0f / 30.0f);
+	TestTrue(TEXT("With one car left it is still open"), IsJamOpen());
+
+	System.PostEvent(EVT_CarCleared, EventId, 1);
+	System.Tick(1.0f / 30.0f);
+	TestFalse(TEXT("The last car ends it"), IsJamOpen());
+	return true;
+}
+
 // FUN_00408210 (enter city) + FUN_00407f30/FUN_004080c0 (open session).
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSimCopterMissionSessionStartTest, "SimCopter.Missions.SessionStart", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 

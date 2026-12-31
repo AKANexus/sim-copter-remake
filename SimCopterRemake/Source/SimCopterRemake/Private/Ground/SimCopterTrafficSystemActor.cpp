@@ -1328,10 +1328,10 @@ bool ASimCopterTrafficSystemActor::ReleaseJammedCar(ASimCopterGroundAgent& Vehic
 		return false;
 	}
 
-	ASimCopterMissionSystemActor* Missions = ResolveMissionSystem();
-	if (Missions == nullptr || !Missions->ReportTrafficJamCarCleared(State->MissionEventId))
+	// Even if the mission is already gone: the car must not stay stuck because of it.
+	if (ASimCopterMissionSystemActor* Missions = ResolveMissionSystem())
 	{
-		return false;
+		Missions->ReportTrafficJamCarCleared(State->MissionEventId);
 	}
 
 	// The original clears flag 0x200 on this car, not every car in the event. Each affected
@@ -1564,7 +1564,8 @@ bool ASimCopterTrafficSystemActor::TryStartCarFire(int32 EventId, int32& OutTile
 			{
 				const FSimCopterVehicleTrafficState* State =
 					VehicleTrafficStates.Find(TObjectKey<ASimCopterGroundAgent>(Vehicle));
-				if (State != nullptr && !State->bMissionOnFire)
+				// FUN_0049fd00 refuses a jammed car (flags 0x300). Its jam could never be solved.
+				if (State != nullptr && !State->bMissionOnFire && !State->bMissionJammed)
 				{
 					EligibleVehicles.Add(Vehicle);
 				}
@@ -1580,6 +1581,8 @@ bool ASimCopterTrafficSystemActor::TryStartCarFire(int32 EventId, int32& OutTile
 	
 	if (FSimCopterVehicleTrafficState* State = VehicleTrafficStates.Find(TObjectKey<ASimCopterGroundAgent>(ChosenVehicle)))
 	{
+		// A missile can still hit a jammed car. That takes it out of its jam.
+		ReleaseJammedCar(*ChosenVehicle);
 		// A burning car stops (jams) and shows flames until doused.
 		State->bMissionJammed = true;
 		State->bMissionOnFire = true;
@@ -6700,6 +6703,13 @@ void ASimCopterTrafficSystemActor::PruneAgentArray(TArray<TWeakObjectPtr<ASimCop
 		{
 			ActiveDespawnRadiusCm = FMath::Max(1.0f, OriginalAmbientDespawnRadiusTiles * ActiveTileSize);
 		}
+		else if (const FSimCopterVehicleTrafficState* State =
+			VehicleTrafficStates.Find(TObjectKey<ASimCopterGroundAgent>(Agent));
+			State != nullptr && State->bMissionJammed)
+		{
+			// The jam waits for the player. Without its cars it could never be solved.
+			continue;
+		}
 
 		const float DistanceSq = FVector::DistSquared2D(Agent->GetActorLocation(), FocusLocation);
 		if (DistanceSq > FMath::Square(ActiveDespawnRadiusCm))
@@ -7115,7 +7125,11 @@ void ASimCopterTrafficSystemActor::ApplyTrafficJamQueue(const float DeltaSeconds
 		State->JamBlocker.Reset();
 
 		const FVector Heading = GetAgentTravelDirection(*Vehicle);
-		if (!bAnyJammedVehicle || Heading.IsNearlyZero())
+		// A car that has been told to turn round no longer waits for the one in front of it, or it could
+		// never start to turn.
+		const bool bTurningRound = !State->bMissionJammed && Vehicle->HasMoveTarget() &&
+			FVector::DotProduct(Vehicle->GetMoveTargetLocation() - Vehicle->GetActorLocation(), Heading) < 0.0f;
+		if (!bAnyJammedVehicle || Heading.IsNearlyZero() || bTurningRound)
 		{
 			State->JamHeldSeconds = 0.0f;
 			continue;
@@ -7394,6 +7408,14 @@ void ASimCopterTrafficSystemActor::SyncVehicleTrafficStates(float DeltaSeconds)
 	{
 		if (!LiveVehicleKeys.Contains(StateIt.Key()))
 		{
+			// A jammed car that is gone for any other reason counts as freed, or the jam would never end.
+			if (StateIt.Value().bMissionJammed && !StateIt.Value().bMissionOnFire)
+			{
+				if (ASimCopterMissionSystemActor* Missions = ResolveMissionSystem())
+				{
+					Missions->ReportTrafficJamCarCleared(StateIt.Value().MissionEventId);
+				}
+			}
 			StateIt.RemoveCurrent();
 		}
 	}
