@@ -276,7 +276,7 @@ Candidates:
 | Kind | Source | Gate | Heap entry |
 | ---: | --- | --- | --- |
 | 2 | station `i` | `station[i].Outstanding <= 0` | `{cost(station.tile, target), 2, i}` |
-| 1 | vehicle `j` | vehicle is spawned (`veh[4] & 2`) **and** `veh.State == 2` (idle) | `{cost(veh.tile, target), 1, j}` |
+| 1 | vehicle `j` | vehicle is spawned (`veh[4] & 2`) **and** `veh.State == 2` (returning) | `{cost(veh.tile, target), 1, j}` |
 
 A vehicle that is **not** spawned (`!(veh[4] & 2)`) is not a candidate; instead
 its index is remembered in `manager[0x30]` as the free slot a station spawn will
@@ -472,7 +472,7 @@ Vehicle fields used by the dispatch layer:
 | State | Meaning |
 | ---: | --- |
 | 1 | on scene / working (dispatch complete, doing the job) |
-| 2 | idle - parked at the station, and the only state that makes an already-spawned vehicle a redispatch candidate |
+| 2 | returning - driving home, and the only state that makes an already-spawned vehicle a redispatch candidate. An earlier version of this note called it "parked at the station"; case 1 of the switch moves the vehicle and removes it on arrival, so nothing parks there |
 | 3 | **chase**: destination re-read from the helicopter spotlight every frame |
 | 4 | responding: drive to the fixed destination tile |
 | 5 | wrap-up, falls back to returning |
@@ -513,8 +513,8 @@ stay timer. If the vehicle never manages to act, `FUN_004bdb50` sends it home.
 ### Returning (state 1 via recall, state 2 target) - Confirmed
 
 `FUN_004bdc70(veh)` is the **recall**: it unlinks the vehicle from its tile list
-and, for states 1/3/4/5/6, sets flag `0x10` and state 1. State 2 (already idle)
-returns 0 and is left alone.
+and, for states 1/3/4/5/6, sets flag `0x10` and state 1. State 2 (already on its
+way home) returns 0 and is left alone.
 
 `FUN_004b9e40` case 1 (state 2 target) checks arrival at the home tile
 `veh[0x12b]` and then:

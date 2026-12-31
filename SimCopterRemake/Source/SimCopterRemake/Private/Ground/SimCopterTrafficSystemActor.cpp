@@ -993,6 +993,7 @@ bool ASimCopterTrafficSystemActor::RestoreRuntimeSaveState(
 		Reader << SlotCount;
 		if (SlotCount < 0 || SlotCount > 32) return false;
 		DispatchVehicles[ServiceIndex].SetNum(SlotCount);
+		TArray<int32> VehicleStationIndices;
 		for (FSimCopterDispatchVehicle& Vehicle : DispatchVehicles[ServiceIndex])
 		{
 			FName AgentName;
@@ -1014,7 +1015,13 @@ bool ASimCopterTrafficSystemActor::RestoreRuntimeSaveState(
 			Vehicle.DeployedOfficer = Cast<ASimCopterGroundAgent>(SavedActorMap.FindRef(OfficerName));
 			Vehicle.DeployedParamedic = Cast<ASimCopterGroundAgent>(SavedActorMap.FindRef(ParamedicName));
 			Vehicle.Marker.Reset();
+			if (Vehicle.State != ESimCopterDispatchVehicleState::Empty)
+			{
+				VehicleStationIndices.Add(Vehicle.StationIndex);
+			}
 		}
+		// Without this a station whose vehicle is still out could send a second one after a load.
+		SimCopterDispatch::RestoreOutstanding(DispatchStations[ServiceIndex], VehicleStationIndices);
 	}
 	if (Version >= 2)
 	{
@@ -3004,6 +3011,12 @@ void ASimCopterTrafficSystemActor::NotifyCrewMemberMessagedVehicle(
 		{
 			continue;
 		}
+		if (Vehicle.State != ESimCopterDispatchVehicleState::OnScene)
+		{
+			// Already on its way home, or sent to a new call since. FUN_004b8f60 reads veh[8] at
+			// the scene (state 1) and not while driving to a call (state 4).
+			return;
+		}
 		Vehicle.DeployedParamedic.Reset();
 		RecallDispatchVehicle(Vehicle);
 		(void)MessageId; // Both BHAV 269 messages set the same veh[8] completion flag.
@@ -3850,7 +3863,7 @@ SimCopterDispatch::EDispatchResult ASimCopterTrafficSystemActor::RequestEmergenc
 		const FSimCopterDispatchVehicle& Vehicle = Vehicles[Index];
 		SimCopterDispatch::FVehicleSlotView& Slot = Slots[Index];
 		Slot.bSpawned = Vehicle.State != ESimCopterDispatchVehicleState::Empty && Vehicle.Agent.IsValid();
-		Slot.bIdle = Slot.bSpawned && Vehicle.State == ESimCopterDispatchVehicleState::Idle;
+		Slot.bIdle = Slot.bSpawned && CanRedispatchVehicleInState(Vehicle.State);
 		if (Slot.bSpawned)
 		{
 			TryGetDispatchVehicleTile(Vehicle, Slot.Tile);
@@ -3918,6 +3931,12 @@ SimCopterDispatch::EDispatchResult ASimCopterTrafficSystemActor::RequestEmergenc
 	Vehicle.ActionTimerSeconds = 0.0f;
 	Vehicle.bActedAtScene = false;
 	Vehicle.TargetEventId = INDEX_NONE;
+	// A redirected vehicle must not carry its last call over: a crew member already back aboard
+	// would send it home the moment it arrived, and a fire truck would spray at the old fire.
+	Vehicle.bHasJetTarget = false;
+	Vehicle.DeployedOfficer.Reset();
+	Vehicle.bOfficerDeployed = false;
+	Vehicle.DeployedParamedic.Reset();
 
 	if (!TryRetargetDispatchVehicle(Vehicle, Outcome.DestinationTile))
 	{
@@ -4367,7 +4386,7 @@ void ASimCopterTrafficSystemActor::RecallDispatchVehicle(FSimCopterDispatchVehic
 {
 	if (Vehicle.State == ESimCopterDispatchVehicleState::Empty || Vehicle.State == ESimCopterDispatchVehicleState::Idle)
 	{
-		// FUN_004bdc70 returns 0 for state 2 and leaves the vehicle alone.
+		// Nothing to recall.
 		return;
 	}
 
