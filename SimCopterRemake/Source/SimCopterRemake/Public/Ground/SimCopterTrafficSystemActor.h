@@ -199,6 +199,30 @@ struct FSimCopterBurningVehicle
 	FVector World = FVector::ZeroVector;
 };
 
+// SCHOOK: roof light switch 0x004bdb50 / 0x004be0c0
+//
+// The blink markers on a dispatched vehicle (face type 0x19) carry a hidden bit, 0x80000000.
+// FUN_004be0c0 clears it when the vehicle leaves its station, and FUN_004bdb50 sets it when the
+// vehicle is sent home, so the lights stay on at the scene as well as on the way there.
+// FUN_004bdb50 skips message id 0x11f: an ambulance keeps its lights on all the way back.
+constexpr bool AreDispatchRoofLightsOn(
+	const SimCopterDispatch::EService Service,
+	const ESimCopterDispatchVehicleState State)
+{
+	switch (State)
+	{
+	case ESimCopterDispatchVehicleState::Responding:
+	case ESimCopterDispatchVehicleState::Chasing:
+	case ESimCopterDispatchVehicleState::OnScene:
+		return true;
+	case ESimCopterDispatchVehicleState::Returning:
+	case ESimCopterDispatchVehicleState::Idle:
+		return Service == SimCopterDispatch::EService::Ambulance;
+	default:
+		return false;
+	}
+}
+
 UCLASS()
 class SIMCOPTERREMAKE_API ASimCopterTrafficSystemActor : public AActor
 {

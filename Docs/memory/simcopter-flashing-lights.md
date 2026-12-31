@@ -108,7 +108,21 @@ coloured lights that is a seizure risk, not a traffic signal. `FSimCopterFlashin
 bCastPointLight` is the per-marker opt-out, defaulting true, and only the city's `SIGNAL1`
 extraction clears it. Do not "fix" the omission.
 
-Still not wired up, though the data is there: `CARPOLIC`, the `UFO`, `PLANE1`, `TRAIN2`.
+**The dispatched vehicles are lit since 2026-12-30.** `ASimCopterGroundAgent` reads the markers and
+`AreDispatchRoofLightsOn` switches them. In the original each vehicle's type-25 faces carry a hidden
+bit (`0x80000000`): `FUN_004be0c0` clears it when the vehicle leaves its station and `FUN_004bdb50`
+sets it when the vehicle is sent home (inlined again in `FUN_004bd770` and `FUN_004bd980`). They stay
+on at the scene. `FUN_004bdb50` skips `0x11f`, so an ambulance keeps them on all the way back.
+`FUN_004bdd40`, the retarget, also touches face visibility but does not decompile; that it turns the
+lights on is assumed. Cards are 5x the default size, because at 5 cm they were one pixel from the air.
+They cast no
+point light. Replay stand-ins do not show them. `CARAMBUL` is not among the objects the pack probe in
+`Docs/LightsImplementationPlan.md` found type-25 faces on, so the ambulance has nothing to blink.
+
+**This fork only:** the roof lights do cast point lights (`SimCopter.Dispatch.RoofLightGlow`), and
+`BuildAmbulanceLightPoints` gives the ambulance two red and two white lamps. Neither is original.
+
+Still not wired up, though the data is there: the `UFO`, `PLANE1`, `TRAIN2`.
 
 Separately, face types 15 and 19 carry `lightType == 4` on 99 faces (`BR86`, `TRAIN2`, `RD75`,
 `RD76`). Those are big polygons, not point markers, and are unexamined.

@@ -100,6 +100,47 @@ int32 FSimCopterFlashingLightSchedule::ExtractLightPoints(
 	return AddedCount;
 }
 
+void FSimCopterFlashingLightSchedule::BuildAmbulanceLightPoints(
+	const TArray<FVector>& BodyVertices,
+	TArray<FSimCopterFlashingLightPoint>& OutPoints)
+{
+	if (BodyVertices.IsEmpty())
+	{
+		return;
+	}
+	double TopZ = BodyVertices[0].Z;
+	for (const FVector& Vertex : BodyVertices)
+	{
+		TopZ = FMath::Max(TopZ, Vertex.Z);
+	}
+	FBox Roof(ForceInit);
+	for (const FVector& Vertex : BodyVertices)
+	{
+		if (Vertex.Z >= TopZ - 2.0)
+		{
+			Roof += Vertex;
+		}
+	}
+
+	// Vehicles face +X. Half a card above the roof, so the cards do not sink into it.
+	const double HalfWidth = (Roof.Max.Y - Roof.Min.Y) * 0.5;
+	const double CenterY = (Roof.Max.Y + Roof.Min.Y) * 0.5;
+	for (const double Side : {-1.0, 1.0})
+	{
+		FSimCopterFlashingLightPoint Red;
+		Red.LocalOffset = FVector(Roof.Max.X, CenterY + Side * HalfWidth * 0.8, TopZ + 10.0);
+		Red.PaletteIndex = RedPaletteIndex;
+		Red.Color = FLinearColor(FColor(255, 0, 0));
+		OutPoints.Add(Red);
+
+		FSimCopterFlashingLightPoint White;
+		White.LocalOffset = FVector(Roof.Max.X, CenterY + Side * HalfWidth * 0.35, TopZ + 10.0);
+		White.PaletteIndex = WhitePaletteIndex;
+		White.Color = FLinearColor(FColor(255, 250, 240));
+		OutPoints.Add(White);
+	}
+}
+
 USimCopterFlashingLightsComponent::USimCopterFlashingLightsComponent()
 {
 	PrimaryComponentTick.bCanEverTick = false;

@@ -545,6 +545,42 @@ bool FSimCopterDispatchSelectionTest::RunTest(const FString& Parameters)
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FSimCopterDispatchRoofLightsTest,
+	"SimCopter.Dispatch.RoofLights",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FSimCopterDispatchRoofLightsTest::RunTest(const FString& Parameters)
+{
+	using EState = ESimCopterDispatchVehicleState;
+	for (const EService Service : {EService::FireTruck, EService::Police, EService::Ambulance})
+	{
+		TestTrue(TEXT("on while driving to a call"), AreDispatchRoofLightsOn(Service, EState::Responding));
+		TestTrue(TEXT("on during a chase"), AreDispatchRoofLightsOn(Service, EState::Chasing));
+		TestTrue(TEXT("on at the scene"), AreDispatchRoofLightsOn(Service, EState::OnScene));
+		TestFalse(TEXT("an empty slot has none"), AreDispatchRoofLightsOn(Service, EState::Empty));
+	}
+	TestFalse(TEXT("police go home dark"), AreDispatchRoofLightsOn(EService::Police, EState::Returning));
+	TestFalse(TEXT("fire trucks go home dark"), AreDispatchRoofLightsOn(EService::FireTruck, EState::Returning));
+	TestTrue(TEXT("FUN_004bdb50 leaves the ambulance lit"),
+		AreDispatchRoofLightsOn(EService::Ambulance, EState::Returning));
+
+	// A hood at Z 50 and a roof at Z 100: every lamp belongs on the roof's front edge.
+	TArray<FSimCopterFlashingLightPoint> Lamps;
+	FSimCopterFlashingLightSchedule::BuildAmbulanceLightPoints(
+		{FVector(200, -80, 50), FVector(200, 80, 50), FVector(90, -70, 100), FVector(90, 70, 100),
+			FVector(-150, -70, 100), FVector(-150, 70, 100)},
+		Lamps);
+	TestEqual(TEXT("ambulance lamp count"), Lamps.Num(), 4);
+	for (const FSimCopterFlashingLightPoint& Lamp : Lamps)
+	{
+		TestEqual(TEXT("lamp on the roof's front edge"), Lamp.LocalOffset.X, 90.0);
+		TestTrue(TEXT("lamp above the roof"), Lamp.LocalOffset.Z > 100.0);
+		TestTrue(TEXT("lamp inside the roof's width"), FMath::Abs(Lamp.LocalOffset.Y) < 70.0);
+	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
 	FSimCopterDispatchFailureTest,
 	"SimCopter.Dispatch.Failures",
 	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
