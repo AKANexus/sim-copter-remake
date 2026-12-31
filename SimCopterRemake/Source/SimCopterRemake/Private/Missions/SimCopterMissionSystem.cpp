@@ -1641,27 +1641,6 @@ void FSimCopterMissionSystem::UpdateLifecycle()
 			continue;
 		}
 
-		// Traffic jam expiry (90 seconds = 0x5a0000)
-		if ((Rec.TypeMask & TYPE_TrafficJam) != 0)
-		{
-			if (Rec.CarsCleared + Rec.CarsBurned >= Rec.JamCarCount && Rec.JamCarCount > 0)
-			{
-				CompleteMission(Rec);
-				DeactivateRecord(i);
-				continue;
-			}
-
-			if (Rec.TimeAccum > 0x5a0000)
-			{
-				if (World)
-				{
-					World->EndTrafficJam(Rec.EventId);
-				}
-				DeactivateRecord(i); 
-				continue;
-			}
-		}
-
 		// FUN_004a73e0's `category == 4` arm: retire the record on the spot, no scoring, no
 		// completion message. That is how a plane crash whose fire became its own mission gets
 		// out of the way (FUN_004b2cd0 posts EVT_SetCategory 4 on the plane's own record).
@@ -1677,6 +1656,20 @@ void FSimCopterMissionSystem::UpdateLifecycle()
 
 		if (Rec.Category == CAT_Background)
 		{
+			// SCHOOK: MissionLifecycle 0x004a73e0, category 2. Only a jam of one or two cars dissolves
+			// after 90 seconds (0x5a0000). From the third car on it is a mission that has to be solved.
+			if ((Rec.TypeMask & TYPE_TrafficJam) != 0)
+			{
+				if (Rec.CarsCleared + Rec.CarsBurned >= Rec.JamCarCount && Rec.JamCarCount > 0)
+				{
+					CompleteMission(Rec);
+					DeactivateRecord(i);
+				}
+				else if (Rec.TimeAccum > 0x5a0000)
+				{
+					DeactivateRecord(i);
+				}
+			}
 			continue;
 		}
 
@@ -1802,6 +1795,15 @@ void FSimCopterMissionSystem::UpdateLifecycle()
 		if ((Rec.TypeMask & TYPE_CarFire) != 0 && Rec.CarsDoused + Rec.CarsBurned < Rec.CarsCrashed)
 		{
 			bComplete = false;
+		}
+
+		if ((Rec.TypeMask & TYPE_TrafficJam) != 0 && Rec.CarsCleared + Rec.CarsBurned < Rec.JamCarCount)
+		{
+			bComplete = false;
+			if (Rec.TimeAccum > NagInterval)
+			{
+				PostNag(Rec, EVT_NagCarsWaiting);
+			}
 		}
 
 		auto ApplyCrimeLifecycle = [this, &Rec, &bComplete](const int32 TypeBit, const int32 NagCode)
@@ -3083,6 +3085,11 @@ void FSimCopterMissionSystem::DeactivateRecord(int32 RecordIndex)
 	if (RecordIndex >= 0 && RecordIndex < Records.Num())
 	{
 		const int32 Category = Records[RecordIndex].Category;
+		// FUN_004a01a0. No car may stay jammed for a mission that is over: nothing could free it any more.
+		if (World != nullptr && (Records[RecordIndex].TypeMask & TYPE_TrafficJam) != 0)
+		{
+			World->EndTrafficJam(Records[RecordIndex].EventId);
+		}
 		Records[RecordIndex].bActive = false;
 		Records[RecordIndex].TypeMask = 0;
 		if (Category == CAT_Background)
