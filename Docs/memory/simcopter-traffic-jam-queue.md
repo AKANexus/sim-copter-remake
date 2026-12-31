@@ -65,6 +65,12 @@ In the jam test mode a blocked car never turns round by itself.
 A car they free that still has a standing car in front of it is sent back at once, if there is room
 (`TryTurnAround`).
 
+**On the way, its own path comes first** (`ClearWayForPolice`). After 1.5 s behind a standing car the police
+car sees to one car every 0.5 s, starting with the one at its bumper: it frees it, or makes it turn round.
+When there is no room for that, the oncoming lane stops short of the turning space for 2 s
+(`TurnWaitSeconds`, `GetSpeedScaleForWaitingTurn`). Before, it began at the front of the queue, waited 5 s
+for each car, and any oncoming car cancelled the turn: 110 s to reach a call (game log, 2026-12-31 00:30Z).
+
 A car that has stood aside for 10 s in all drives on and ignores the order until no police car on a call
 is next to it any more (`MaxPulledOverSeconds`, `bDonePullingOver`). The original has no such limit.
 
