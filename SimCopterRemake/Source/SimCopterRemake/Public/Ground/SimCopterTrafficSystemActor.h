@@ -111,6 +111,9 @@ struct FSimCopterVehicleTrafficState
 	ESimCopterPullOver PullOver = ESimCopterPullOver::None;
 	// Seconds spent moving aside, then seconds left to stand there.
 	float PullOverSeconds = 0.0f;
+	// How long it has stood aside in all for the vehicles now around it, and whether that was enough.
+	float PulledOverTotalSeconds = 0.0f;
+	bool bDonePullingOver = false;
 	// veh+0xaf: how long something has been keeping this car from moving. Not serialised.
 	float HeldSeconds = 0.0f;
 	// Above zero while the car is turning round (TryTurnAround): the time it still has for that. It waits

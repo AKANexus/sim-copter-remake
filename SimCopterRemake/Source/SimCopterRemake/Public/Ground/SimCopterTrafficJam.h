@@ -248,6 +248,9 @@ SIMCOPTERREMAKE_API bool CanTurnAroundOnTile(uint8 BuildingId);
 constexpr float PullOverOriginalUnits = 13.0f;
 // FUN_0049e0c0: it drives on 0x40000 after the last order.
 constexpr float PullOverWaitSeconds = 4.0f;
+// CHANGE, not in the original: a car that has stood aside this long drives on, and takes no further
+// order until the police car (or whoever gave it) is gone.
+constexpr float MaxPulledOverSeconds = 10.0f;
 
 // Is another car, whatever it is doing, standing on the piece of road a car drives over when it turns
 // round? Not in the original, where the car changes lanes on the spot (FUN_0049e9a0).

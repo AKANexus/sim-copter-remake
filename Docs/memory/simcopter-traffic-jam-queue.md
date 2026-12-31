@@ -79,6 +79,12 @@ jammed car is still in reach.
 
 In the jam test mode a blocked car never turns round by itself.
 
+A car they free that still has a standing car in front of it is sent back at once, if there is room
+(`TryTurnAround`).
+
+A car that has stood aside for 10 s in all drives on and ignores the order until no police car on a call
+is next to it any more (`MaxPulledOverSeconds`, `bDonePullingOver`). The original has no such limit.
+
 ## Cars stop for people
 
 `FUN_0049ee30` walks the tile lists for people as well as cars. An entry without the vehicle flag
