@@ -21,6 +21,9 @@
 - **Announcing.** A jam of one or two cars is silent, and neither the map nor the mission list shows it
   (`FUN_004a7a10` returns before the message for category 2). The third car brings the message, the
   voice, the map and the list together (`FUN_004a89c0`, event 0x19).
+- **Turning round.** The original swaps lanes on the spot (`FUN_0049e9a0`); here the car drives round. So
+  it needs the space free, also of standing cars (`IsInTurningSpace`), and while `TurnRoundSeconds` runs
+  it waits for nobody and everybody waits for it. Without that it met a car half way and blocked both lanes.
 - **Ending** (`FUN_004a73e0`). Only a background jam dissolves after 90 s. From the third car on it is a
   mission: it nags with event 0x2d and ends when every car is free. The remake had no such test, so the
   mission completed one frame after the third car and left its cars jammed for good.
@@ -42,6 +45,9 @@ So **cars standing in a queue do not make way**. In the original the police car 
 blocked by a jammed car, it frees it and takes it off the map (`FUN_0049be50`, result 4). The remake
 frees it and leaves it on the road. A car that cannot get far enough to the side gives up and drives
 on, or the police car would wait for it while its own order keeps it there.
+
+Only a moving car gives the order: in `FUN_0049be50` it is part of driving on. A police car stuck in a queue
+used to repeat it for ever, which held the cars around it and so itself.
 
 Port: `OrderCarsToMakeWay`, `TryOrderPullOver`, `UpdatePullOver`.
 

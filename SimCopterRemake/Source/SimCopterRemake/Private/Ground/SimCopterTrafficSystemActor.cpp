@@ -1387,7 +1387,8 @@ bool ASimCopterTrafficSystemActor::TryTurnAround(ASimCopterGroundAgent& Vehicle)
 	}
 
 	// SCHOOK: VehicleCanTurn 0x0049ea70. Refused while any car on this tile, or on the one half a tile
-	// ahead, is coming the other way or crossing.
+	// ahead, is coming the other way or crossing. The original leaves out stopped cars. Here the car has
+	// to drive round, so one that stands still counts when it is in the space needed for that.
 	const FVector Location = Vehicle.GetActorLocation();
 	const FVector Heading = Vehicle.GetActorForwardVector().GetSafeNormal2D();
 	FIntPoint AheadTile(TileX, TileY);
@@ -1395,20 +1396,27 @@ bool ASimCopterTrafficSystemActor::TryTurnAround(ASimCopterGroundAgent& Vehicle)
 	for (const TWeakObjectPtr<ASimCopterGroundAgent>& AgentPtr : VehicleAgents)
 	{
 		const ASimCopterGroundAgent* Other = AgentPtr.Get();
-		const FSimCopterVehicleTrafficState* OtherState = Other != nullptr
-			? VehicleTrafficStates.Find(TObjectKey<ASimCopterGroundAgent>(Other))
-			: nullptr;
-		if (Other == nullptr || Other == &Vehicle || Other->IsStopped() ||
-			(OtherState != nullptr && OtherState->PullOver == ESimCopterPullOver::Stopped) ||
+		if (Other == nullptr || Other == &Vehicle ||
 			FVector::DistSquared2D(Other->GetActorLocation(), Location) > FMath::Square(ActiveTileSize * 2.0f))
 		{
 			continue;
 		}
+		if (SimCopterTrafficJam::IsSameDirectionBlocker(static_cast<float>(FVector::DotProduct(
+			Heading, Other->GetActorForwardVector().GetSafeNormal2D())), /*YieldCount=*/0))
+		{
+			continue;
+		}
+		const FVector ToOther = Other->GetActorLocation() - Location;
+		if (FMath::Abs(ToOther.Z) <= ActiveTileSize * 0.25f && SimCopterTrafficJam::IsInTurningSpace(
+			FVector2D(ToOther.X, ToOther.Y), FVector2D(Heading.X, Heading.Y),
+			GetVehicleHalfLengthCm(Vehicle), GetVehicleHalfLengthCm(*Other), SimCopterVehicleSteering::TurnRadiusCm))
+		{
+			return false;
+		}
 		FIntPoint OtherTile(INDEX_NONE, INDEX_NONE);
-		if (TryGetPeopleTileCoordinateAtWorldLocation(Other->GetActorLocation(), OtherTile.X, OtherTile.Y) &&
-			(OtherTile == FIntPoint(TileX, TileY) || OtherTile == AheadTile) &&
-			!SimCopterTrafficJam::IsSameDirectionBlocker(static_cast<float>(FVector::DotProduct(
-				Heading, Other->GetActorForwardVector().GetSafeNormal2D())), /*YieldCount=*/0))
+		if (Other->GetCurrentVelocityCmPerSec().Size2D() > VehicleBlockedSpeedThresholdCmPerSec &&
+			TryGetPeopleTileCoordinateAtWorldLocation(Other->GetActorLocation(), OtherTile.X, OtherTile.Y) &&
+			(OtherTile == FIntPoint(TileX, TileY) || OtherTile == AheadTile))
 		{
 			return false;
 		}
@@ -1419,6 +1427,12 @@ bool ASimCopterTrafficSystemActor::TryTurnAround(ASimCopterGroundAgent& Vehicle)
 	const int32 NextIndex = ChooseNextRouteNode(RoadNodes, PreviousIndex, TargetIndex, RandomStream, false);
 	Vehicle.SetRouteState(PreviousIndex, TargetIndex, NextIndex);
 	Vehicle.SetMoveTarget(MakeVehicleRouteTargetLocation(RoadNodes, PreviousIndex, TargetIndex, NextIndex));
+	if (FSimCopterVehicleTrafficState* State = VehicleTrafficStates.Find(TObjectKey<ASimCopterGroundAgent>(&Vehicle)))
+	{
+		State->TurnRoundSeconds = SimCopterTrafficJam::MaxTurnRoundSeconds;
+		State->TurnRoundHeading = -Heading;
+		State->PullOver = ESimCopterPullOver::None;
+	}
 	return true;
 }
 
@@ -7298,6 +7312,8 @@ void ASimCopterTrafficSystemActor::ApplyCarBlocking(const float DeltaSeconds)
 		// It has somewhere to go and nothing is holding it on purpose.
 		bool bDriving = false;
 		bool bService = false;
+		// It is turning round: it waits for nobody, and everybody waits for it.
+		bool bTurningRound = false;
 	};
 
 	TArray<FCar> Cars;
@@ -7327,6 +7343,7 @@ void ASimCopterTrafficSystemActor::ApplyCarBlocking(const float DeltaSeconds)
 		Car.bDriving = Vehicle->HasMoveTarget() && !Vehicle->IsStopOrdered() && !State->bMissionJammed &&
 			State->PullOver != ESimCopterPullOver::Stopped;
 		Car.bService = bService;
+		Car.bTurningRound = State->TurnRoundSeconds > 0.0f;
 	};
 	for (const TWeakObjectPtr<ASimCopterGroundAgent>& AgentPtr : VehicleAgents)
 	{
@@ -7361,7 +7378,7 @@ void ASimCopterTrafficSystemActor::ApplyCarBlocking(const float DeltaSeconds)
 	for (int32 Index = 0; Index < Cars.Num(); ++Index)
 	{
 		const FCar& Car = Cars[Index];
-		if (!Car.bDriving)
+		if (!Car.bDriving || Car.bTurningRound)
 		{
 			continue;
 		}
@@ -7386,8 +7403,9 @@ void ASimCopterTrafficSystemActor::ApplyCarBlocking(const float DeltaSeconds)
 			}
 
 			const FVector2D OtherLocation(Other.Location.X, Other.Location.Y);
-			const float Ahead = SimCopterTrafficJam::GetDistanceToCarAheadCm(
-				Path, OtherLocation, Other.Heading, RadiiSum);
+			const float Ahead = Other.bTurningRound
+				? SimCopterTrafficJam::GetDistanceAlongPathCm(Path, OtherLocation, RadiiSum)
+				: SimCopterTrafficJam::GetDistanceToCarAheadCm(Path, OtherLocation, Other.Heading, RadiiSum);
 			if (Ahead > 0.0f)
 			{
 				const float SpeedScale = SimCopterTrafficJam::GetStoppingSpeedScale(
@@ -7401,15 +7419,15 @@ void ASimCopterTrafficSystemActor::ApplyCarBlocking(const float DeltaSeconds)
 			}
 
 			// Touching at an angle. Oncoming cars pass each other, and nobody waits beside a car that
-			// is not going to move out of the way.
-			if (ToOther.SizeSquared2D() < FMath::Square(RadiiSum) && Other.bDriving && !Car.bService &&
+			// is not going to move out of the way, or for one that is already behind.
+			if (!Other.bTurningRound && ToOther.SizeSquared2D() < FMath::Square(RadiiSum) && Other.bDriving && !Car.bService &&
 				FVector2D::DotProduct(Car.Heading, Other.Heading) > -SimCopterTrafficJam::SameDirectionDot)
 			{
 				const FVector2D FlatToOther(ToOther.X, ToOther.Y);
 				const float OtherAheadOfCar = static_cast<float>(FVector2D::DotProduct(FlatToOther, Car.Heading));
 				const float CarAheadOfOther = static_cast<float>(-FVector2D::DotProduct(FlatToOther, Other.Heading));
-				if (Other.bService || OtherAheadOfCar > CarAheadOfOther ||
-					(OtherAheadOfCar == CarAheadOfOther && Index > OtherIndex))
+				if (OtherAheadOfCar > 0.0f && (Other.bService || OtherAheadOfCar > CarAheadOfOther ||
+					(OtherAheadOfCar == CarAheadOfOther && Index > OtherIndex)))
 				{
 					SimCopterTrafficJam::FCarWait& Crossing = CrossingWaits.AddDefaulted_GetRef();
 					Crossing.Waiter = Index;
@@ -7626,10 +7644,17 @@ void ASimCopterTrafficSystemActor::ApplyTrafficJamQueue(const float DeltaSeconds
 		State->JamBlocker.Reset();
 
 		const FVector Heading = GetAgentTravelDirection(*Vehicle);
-		// A car that has been told to turn round no longer waits for the one in front of it, or it could
-		// never start to turn.
-		const bool bTurningRound = !State->bMissionJammed && Vehicle->HasMoveTarget() &&
-			FVector::DotProduct(Vehicle->GetMoveTargetLocation() - Vehicle->GetActorLocation(), Heading) < 0.0f;
+		// A car that is turning round waits for nobody, or it would stop across both lanes.
+		if (State->TurnRoundSeconds > 0.0f)
+		{
+			State->TurnRoundSeconds -= DeltaSeconds;
+			if (State->bMissionJammed || FVector::DotProduct(
+				Vehicle->GetActorForwardVector().GetSafeNormal2D(), State->TurnRoundHeading) >= SimCopterTrafficJam::TurnRoundDoneDot)
+			{
+				State->TurnRoundSeconds = 0.0f;
+			}
+		}
+		const bool bTurningRound = State->TurnRoundSeconds > 0.0f;
 		if (!bAnyJammedVehicle || Heading.IsNearlyZero() || bTurningRound)
 		{
 			State->JamHeldSeconds = 0.0f;
@@ -8478,8 +8503,11 @@ void ASimCopterTrafficSystemActor::OrderCarsToMakeWay()
 	TArray<FIntPoint, TInlineAllocator<16>> Tiles;
 	const auto AddTile = [this, &Tiles](const ASimCopterGroundAgent& Vehicle)
 	{
+		// FUN_0049be50 gives the order as part of driving on. A car that stands still must not give it:
+		// stuck in a queue it would hold everybody around it, and with them itself, for ever.
 		FIntPoint Tile;
 		if (!IsInTunnelTransit(&Vehicle) &&
+			Vehicle.GetCurrentVelocityCmPerSec().Size2D() > VehicleBlockedSpeedThresholdCmPerSec &&
 			TryGetPeopleTileCoordinateAtWorldLocation(Vehicle.GetActorLocation(), Tile.X, Tile.Y))
 		{
 			Tiles.Add(Tile);
@@ -8533,7 +8561,8 @@ bool ASimCopterTrafficSystemActor::TryOrderPullOver(ASimCopterGroundAgent& Vehic
 {
 	FSimCopterVehicleTrafficState* State =
 		VehicleTrafficStates.Find(TObjectKey<ASimCopterGroundAgent>(&Vehicle));
-	if (State == nullptr || State->bMissionJammed || !Vehicle.HasMoveTarget() || Vehicle.IsStopOrdered() ||
+	if (State == nullptr || State->bMissionJammed || State->TurnRoundSeconds > 0.0f ||
+		!Vehicle.HasMoveTarget() || Vehicle.IsStopOrdered() ||
 		Vehicle.IsSpeeder() || Vehicle.IsCriminalCar() || IsDispatchVehicle(Vehicle) || IsInTunnelTransit(&Vehicle))
 	{
 		return false;
