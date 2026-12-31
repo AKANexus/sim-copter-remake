@@ -522,17 +522,24 @@ bool FSimCopterDispatchSelectionTest::RunTest(const FString& Parameters)
 	Outcome = Dispatch(World, Stations, Slots, FIntPoint(35, 20));
 	TestEqual(TEXT("no unit available"), Outcome.Result, EDispatchResult::NoUnitAvailable);
 
-	// An idle vehicle closer than either station wins over them, and does not consume a
-	// station slot.
+	// A vehicle on its way home that is closer than either station wins over them, and does not
+	// consume a station slot.
 	Stations[0].Outstanding = 0;
 	Slots[2].bSpawned = true;
 	Slots[2].bIdle = true;
 	Slots[2].Tile = FIntPoint(34, 20);
 	Outcome = Dispatch(World, Stations, Slots, FIntPoint(35, 20));
 	TestEqual(TEXT("dispatched"), Outcome.Result, EDispatchResult::Dispatched);
-	TestTrue(TEXT("the idle vehicle is redirected"), Outcome.bRedirectedExistingVehicle);
-	TestEqual(TEXT("the redirected slot is the idle one"), Outcome.SlotIndex, 2);
+	TestTrue(TEXT("the returning vehicle is redirected"), Outcome.bRedirectedExistingVehicle);
+	TestEqual(TEXT("the redirected slot is the returning one"), Outcome.SlotIndex, 2);
 	TestEqual(TEXT("no station slot was consumed"), Stations[0].Outstanding, 0);
+
+	// The original compares distances only: a free station that is closer still wins.
+	Slots[2].Tile = FIntPoint(60, 20);
+	Outcome = Dispatch(World, Stations, Slots, FIntPoint(35, 20));
+	TestEqual(TEXT("dispatched"), Outcome.Result, EDispatchResult::Dispatched);
+	TestFalse(TEXT("a closer free station beats a returning vehicle"), Outcome.bRedirectedExistingVehicle);
+	TestEqual(TEXT("the closer station responds"), Outcome.StationIndex, 0);
 
 	// A spawned but busy vehicle is not a candidate.
 	Slots[2].bIdle = false;
@@ -691,6 +698,36 @@ bool FSimCopterDispatchSirenTest::RunTest(const FString& Parameters)
 		DoesDispatchStateSoundSiren(ESimCopterDispatchVehicleState::Idle));
 	TestFalse(TEXT("an empty slot is silent"),
 		DoesDispatchStateSoundSiren(ESimCopterDispatchVehicleState::Empty));
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FSimCopterDispatchRedispatchTest,
+	"SimCopter.Dispatch.Redispatch",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FSimCopterDispatchRedispatchTest::RunTest(const FString& Parameters)
+{
+	// FUN_004bc250 takes veh + 0x299 == 2 only, and FUN_004b9e40 drives that state home.
+	TestTrue(TEXT("a returning vehicle can take a new call"),
+		CanRedispatchVehicleInState(ESimCopterDispatchVehicleState::Returning));
+	TestFalse(TEXT("a responding vehicle cannot"),
+		CanRedispatchVehicleInState(ESimCopterDispatchVehicleState::Responding));
+	TestFalse(TEXT("a chasing vehicle cannot"),
+		CanRedispatchVehicleInState(ESimCopterDispatchVehicleState::Chasing));
+	TestFalse(TEXT("a vehicle at the scene cannot"),
+		CanRedispatchVehicleInState(ESimCopterDispatchVehicleState::OnScene));
+	TestFalse(TEXT("an empty slot cannot"),
+		CanRedispatchVehicleInState(ESimCopterDispatchVehicleState::Empty));
+
+	// Loading a game: each station is busy again for exactly the vehicle it has out.
+	TArray<FStation> Stations;
+	Stations.SetNum(3);
+	Stations[2].Outstanding = 4;
+	RestoreOutstanding(Stations, { 0, INDEX_NONE, 7 });
+	TestEqual(TEXT("the station with a vehicle out is busy"), Stations[0].Outstanding, 1);
+	TestEqual(TEXT("a station with none is free"), Stations[1].Outstanding, 0);
+	TestEqual(TEXT("a stale count is dropped"), Stations[2].Outstanding, 0);
 	return true;
 }
 

@@ -37,6 +37,11 @@ plausible-but-wrong behaviour.
   `POLICE (CHASE)`, but it must resolve back to the real `Police` service with state 3. Do not
   extend `EService`: the adjacent `CLEAR` button uses the same Shift+F clear path, so both police
   entries release from the one shared police pool.
+- **One vehicle per station, and a returning one can be called again.** `FUN_004bc250` offers a
+  station only while its counter is 0, and a spawned vehicle only in state 2, then takes the closest.
+  State 2 is *driving home*, not parked: all three service updates drive the vehicle in that state and
+  remove it at the station. The counter is freed only there, and a redirected vehicle keeps its station.
+  Each service also has at most five vehicles out, however many stations the city has.
 - `FUN_004bcc80` records stations at `(x+1, y+1)` because it clears a **3x3 footprint** around
   the matched corner - stations are 3x3 buildings and the record is the centre.
 - Fire trucks have no extinguish call: they spawn **emitter type 6** water at the fire and the

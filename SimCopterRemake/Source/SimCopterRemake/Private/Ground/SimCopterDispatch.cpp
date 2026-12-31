@@ -234,6 +234,21 @@ void ScanStations(
 	}
 }
 
+void RestoreOutstanding(TArray<FStation>& Stations, const TArray<int32>& VehicleStationIndices)
+{
+	for (FStation& Station : Stations)
+	{
+		Station.Outstanding = 0;
+	}
+	for (const int32 StationIndex : VehicleStationIndices)
+	{
+		if (Stations.IsValidIndex(StationIndex))
+		{
+			++Stations[StationIndex].Outstanding;
+		}
+	}
+}
+
 // SCHOOK: BuildCandidates 0x004bc250
 bool BuildCandidates(
 	const TArray<FStation>& Stations,
