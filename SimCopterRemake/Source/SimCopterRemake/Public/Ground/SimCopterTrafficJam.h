@@ -212,6 +212,24 @@ constexpr float PullOverWaitSeconds = 4.0f;
 // order until the police car (or whoever gave it) is gone.
 constexpr float MaxPulledOverSeconds = 10.0f;
 
+// --- CHANGE, not in the original: police clear their own way --------------------------------------
+
+// How long traffic holds a police car up before it starts to move the cars in front of it.
+constexpr float PoliceHeldUpSeconds = 1.5f;
+// How often it then sees to a car.
+constexpr float PoliceClearWaySeconds = 0.5f;
+// A car that police told to turn round, and that has no room yet, holds the oncoming lane this long.
+constexpr float TurnWaitSeconds = 2.0f;
+
+// The speed left to an oncoming car, when DistanceAheadCm away along its road a car waits to turn round.
+// It stops just short of the space the turn needs (IsInTurningSpace). One already in it drives on out.
+SIMCOPTERREMAKE_API float GetSpeedScaleForWaitingTurn(
+	float DistanceAheadCm,
+	float HalfLengthCm,
+	float OtherHalfLengthCm,
+	float TurnRadiusCm,
+	float BrakingDistanceCm);
+
 // Is another car, whatever it is doing, standing on the piece of road a car drives over when it turns
 // round? Not in the original, where the car changes lanes on the spot (FUN_0049e9a0).
 // Cars going the same way are not asked about: they are in the lane it leaves.

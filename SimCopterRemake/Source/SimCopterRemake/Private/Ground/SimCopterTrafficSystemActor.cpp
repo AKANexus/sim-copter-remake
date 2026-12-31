@@ -1472,6 +1472,12 @@ void ASimCopterTrafficSystemActor::ResolveBlockedCars(const float DeltaSeconds)
 			continue;
 		}
 
+		if (State->TurnWaitSeconds > 0.0f)
+		{
+			// Police already told it what to do. It must not join the jam again meanwhile.
+			continue;
+		}
+
 		const ASimCopterGroundAgent* Blocker = State->JamBlocker.Get();
 		const FSimCopterVehicleTrafficState* BlockerState = Blocker != nullptr
 			? VehicleTrafficStates.Find(TObjectKey<ASimCopterGroundAgent>(Blocker))
@@ -1538,30 +1544,50 @@ void ASimCopterTrafficSystemActor::WorkOnTrafficJam(FSimCopterDispatchVehicle& V
 	Vehicle.TrafficTimerSeconds = FMath::Max(0.0f, Vehicle.TrafficTimerSeconds - DeltaSeconds);
 	const ASimCopterGroundAgent* Police = Vehicle.Agent.Get();
 	FIntPoint Tile;
-	if (Police == nullptr || Vehicle.TrafficTimerSeconds > 0.0f || !TryGetDispatchVehicleTile(Vehicle, Tile))
+	if (Police == nullptr || !TryGetDispatchVehicleTile(Vehicle, Tile))
 	{
 		return;
 	}
 
-	if (Vehicle.State == ESimCopterDispatchVehicleState::Responding ||
+	const bool bOnTheRoad = Vehicle.State == ESimCopterDispatchVehicleState::Responding ||
 		Vehicle.State == ESimCopterDispatchVehicleState::Chasing ||
-		Vehicle.State == ESimCopterDispatchVehicleState::Returning)
+		Vehicle.State == ESimCopterDispatchVehicleState::Returning;
+	const FSimCopterVehicleTrafficState* PoliceState =
+		VehicleTrafficStates.Find(TObjectKey<ASimCopterGroundAgent>(Police));
+	const bool bHeldUpByTraffic = bOnTheRoad && PoliceState != nullptr && PoliceState->BlockSpeedScale < 0.5f &&
+		Police->GetCurrentVelocityCmPerSec().Size2D() <= VehicleBlockedSpeedThresholdCmPerSec;
+	// It runs down as slowly as it builds up, so creeping forward a car's length does not start it again.
+	Vehicle.HeldUpSeconds = FMath::Clamp(
+		Vehicle.HeldUpSeconds + (bHeldUpByTraffic ? DeltaSeconds : -DeltaSeconds),
+		0.0f, SimCopterTrafficJam::PoliceHeldUpSeconds);
+	Vehicle.ClearWayTimerSeconds = FMath::Max(0.0f, Vehicle.ClearWayTimerSeconds - DeltaSeconds);
+
+	if (!bOnTheRoad && Vehicle.State != ESimCopterDispatchVehicleState::OnScene)
 	{
-		// On the road only while the traffic is what holds it up.
-		const FSimCopterVehicleTrafficState* State =
-			VehicleTrafficStates.Find(TObjectKey<ASimCopterGroundAgent>(Police));
-		// A chase with no car to chase never counts as an arrival (DoesDispatchArrivalEnterOnScene):
-		// the car just waits at the spotlight, re-planning its route, so being on that tile is enough.
-		const bool bWaitingAtSpotlight =
-			Vehicle.State == ESimCopterDispatchVehicleState::Chasing && HasDispatchVehicleArrived(Vehicle);
-		const bool bHeldUpByTraffic = State != nullptr && State->BlockSpeedScale < 0.5f &&
-			Police->GetCurrentVelocityCmPerSec().Size2D() <= VehicleBlockedSpeedThresholdCmPerSec;
-		if (!bWaitingAtSpotlight && !bHeldUpByTraffic)
+		return;
+	}
+	// A chase with no car to chase never counts as an arrival (DoesDispatchArrivalEnterOnScene): the car
+	// just waits at the spotlight, re-planning its route, so being on that tile is enough.
+	const bool bWaitingAtSpotlight =
+		Vehicle.State == ESimCopterDispatchVehicleState::Chasing && HasDispatchVehicleArrived(Vehicle);
+	if (bOnTheRoad && !bWaitingAtSpotlight)
+	{
+		// On the road only while the traffic is what holds it up, and then its own way comes first.
+		if (!bHeldUpByTraffic)
 		{
 			return;
 		}
+		if (Vehicle.HeldUpSeconds >= SimCopterTrafficJam::PoliceHeldUpSeconds && Vehicle.ClearWayTimerSeconds <= 0.0f)
+		{
+			Vehicle.ClearWayTimerSeconds = SimCopterTrafficJam::PoliceClearWaySeconds;
+			if (ClearWayForPolice(*Police))
+			{
+				Vehicle.TrafficTimerSeconds = SecondsPerCar;
+				return;
+			}
+		}
 	}
-	else if (Vehicle.State != ESimCopterDispatchVehicleState::OnScene)
+	if (Vehicle.TrafficTimerSeconds > 0.0f)
 	{
 		return;
 	}
@@ -1583,7 +1609,9 @@ void ASimCopterTrafficSystemActor::WorkOnTrafficJam(FSimCopterDispatchVehicle& V
 			: nullptr;
 		FIntPoint CarTile;
 		if (State == nullptr || State->bMissionOnFire ||
-			(!State->bMissionJammed && State->HeldSeconds < SimCopterTrafficJam::HornHeldSeconds) ||
+			State->TurnRoundSeconds > 0.0f ||
+			(!State->bMissionJammed && State->TurnWaitSeconds <= 0.0f &&
+				State->HeldSeconds < SimCopterTrafficJam::HornHeldSeconds) ||
 			!TryGetPeopleTileCoordinateAtWorldLocation(Car->GetActorLocation(), CarTile.X, CarTile.Y) ||
 			FMath::Max(FMath::Abs(CarTile.X - Tile.X), FMath::Abs(CarTile.Y - Tile.Y)) > SimCopterDispatch::OnSceneScanRadius)
 		{
@@ -1603,6 +1631,7 @@ void ASimCopterTrafficSystemActor::WorkOnTrafficJam(FSimCopterDispatchVehicle& V
 		return A.Order != B.Order ? A.Order < B.Order : A.DistanceSquared < B.DistanceSquared;
 	});
 
+	bool bHoldingOncomingLane = false;
 	for (const FCandidate& Candidate : Candidates)
 	{
 		if (Candidate.Order < 2)
@@ -1616,21 +1645,106 @@ void ASimCopterTrafficSystemActor::WorkOnTrafficJam(FSimCopterDispatchVehicle& V
 				if (InFront != nullptr &&
 					InFront->GetCurrentVelocityCmPerSec().Size2D() <= VehicleBlockedSpeedThresholdCmPerSec)
 				{
-					TryTurnAround(*Candidate.Car);
+					SendCarBack(*Candidate.Car, true);
 				}
 				return;
 			}
 		}
-		else if (TryTurnAround(*Candidate.Car))
+		else if (SendCarBack(*Candidate.Car, !bHoldingOncomingLane))
 		{
-			if (FSimCopterVehicleTrafficState* State =
-				VehicleTrafficStates.Find(TObjectKey<ASimCopterGroundAgent>(Candidate.Car)))
-			{
-				State->HeldSeconds = 0.0f;
-			}
 			return;
 		}
+		else
+		{
+			bHoldingOncomingLane = true;
+		}
 	}
+}
+
+bool ASimCopterTrafficSystemActor::SendCarBack(ASimCopterGroundAgent& Vehicle, const bool bHoldOncomingLane)
+{
+	FSimCopterVehicleTrafficState* State =
+		VehicleTrafficStates.Find(TObjectKey<ASimCopterGroundAgent>(&Vehicle));
+	if (State == nullptr)
+	{
+		return false;
+	}
+	if (TryTurnAround(Vehicle))
+	{
+		State->HeldSeconds = 0.0f;
+		State->TurnWaitSeconds = 0.0f;
+		return true;
+	}
+	if (bHoldOncomingLane)
+	{
+		State->TurnWaitSeconds = SimCopterTrafficJam::TurnWaitSeconds;
+	}
+	return false;
+}
+
+bool ASimCopterTrafficSystemActor::ClearWayForPolice(const ASimCopterGroundAgent& Police)
+{
+	// From the bumper of the police car forward, along the cars that are waiting for one another.
+	constexpr int32 MaxCars = 10;
+	const auto FindState = [this](const ASimCopterGroundAgent* Car)
+	{
+		return Car != nullptr ? VehicleTrafficStates.Find(TObjectKey<ASimCopterGroundAgent>(Car)) : nullptr;
+	};
+	const auto IsStanding = [this](const ASimCopterGroundAgent* Car)
+	{
+		return Car != nullptr &&
+			Car->GetCurrentVelocityCmPerSec().Size2D() <= VehicleBlockedSpeedThresholdCmPerSec;
+	};
+
+	const FSimCopterVehicleTrafficState* PoliceState = FindState(&Police);
+	ASimCopterGroundAgent* Car = PoliceState != nullptr ? PoliceState->Blocker.Get() : nullptr;
+	bool bHoldingOncomingLane = false;
+	for (int32 Index = 0; Index < MaxCars && Car != nullptr; ++Index)
+	{
+		FSimCopterVehicleTrafficState* State = FindState(Car);
+		if (State == nullptr || State->bMissionOnFire || IsDispatchVehicle(*Car) ||
+			Car->IsSpeeder() || Car->IsCriminalCar())
+		{
+			return false;
+		}
+		if (State->TurnRoundSeconds > 0.0f || State->PullOver == ESimCopterPullOver::MovingAside)
+		{
+			// Already getting out of the way.
+			return true;
+		}
+		ASimCopterGroundAgent* InFront = State->JamBlocker.IsValid() ? State->JamBlocker.Get() : State->Blocker.Get();
+
+		if (State->bMissionJammed)
+		{
+			const bool bReleased = ReleaseJammedCar(*Car);
+			if (bReleased && IsStanding(InFront))
+			{
+				SendCarBack(*Car, true);
+			}
+			return bReleased;
+		}
+		if (State->PullOver == ESimCopterPullOver::Stopped)
+		{
+			// It stood aside, and is in the way all the same.
+			State->PullOver = ESimCopterPullOver::None;
+			State->bDonePullingOver = true;
+			return true;
+		}
+		if (!IsStanding(Car))
+		{
+			return true;
+		}
+		if (IsStanding(InFront))
+		{
+			if (SendCarBack(*Car, !bHoldingOncomingLane))
+			{
+				return true;
+			}
+			bHoldingOncomingLane = true;
+		}
+		Car = InFront;
+	}
+	return false;
 }
 
 void ASimCopterTrafficSystemActor::StartOrJoinTrafficJam(ASimCopterGroundAgent& Vehicle)
@@ -7323,6 +7437,8 @@ void ASimCopterTrafficSystemActor::ApplyCarBlocking(const float DeltaSeconds)
 		bool bService = false;
 		// It is turning round: it waits for nobody, and everybody waits for it.
 		bool bTurningRound = false;
+		// Police told it to turn round and it is waiting for room.
+		bool bWaitingToTurn = false;
 	};
 
 	TArray<FCar> Cars;
@@ -7353,6 +7469,7 @@ void ASimCopterTrafficSystemActor::ApplyCarBlocking(const float DeltaSeconds)
 			State->PullOver != ESimCopterPullOver::Stopped;
 		Car.bService = bService;
 		Car.bTurningRound = State->TurnRoundSeconds > 0.0f;
+		Car.bWaitingToTurn = State->TurnWaitSeconds > 0.0f;
 	};
 	for (const TWeakObjectPtr<ASimCopterGroundAgent>& AgentPtr : VehicleAgents)
 	{
@@ -7403,6 +7520,20 @@ void ASimCopterTrafficSystemActor::ApplyCarBlocking(const float DeltaSeconds)
 			const float RadiiSum = Car.RadiusCm + Other.RadiusCm;
 			const float HoldDistance = SimCopterTrafficJam::GetQueueHoldDistanceCm(
 				Car.HalfLengthCm, Other.HalfLengthCm, CmPerOriginalUnit);
+			if (OtherIndex != Index && Other.bWaitingToTurn && !Car.bService &&
+				FMath::Abs(ToOther.Z) <= MaxHeightDeltaCm &&
+				FVector2D::DotProduct(Car.Heading, Other.Heading) < -SimCopterTrafficJam::SameDirectionDot)
+			{
+				const float ToTurn = SimCopterTrafficJam::GetDistanceAlongPathCm(
+					Path, FVector2D(Other.Location.X, Other.Location.Y), SimCopterVehicleSteering::TurnRadiusCm * 3.0f);
+				const float SpeedScale = SimCopterTrafficJam::GetSpeedScaleForWaitingTurn(
+					ToTurn, Car.HalfLengthCm, Other.HalfLengthCm, SimCopterVehicleSteering::TurnRadiusCm, BrakingDistance);
+				if (SpeedScale < Queue.SpeedScale)
+				{
+					Queue.Blocker = OtherIndex;
+					Queue.SpeedScale = SpeedScale;
+				}
+			}
 			// The height gate keeps a bridge from stopping the road under it.
 			if (OtherIndex == Index ||
 				ToOther.SizeSquared2D() > FMath::Square(HoldDistance + BrakingDistance) ||
@@ -7664,6 +7795,7 @@ void ASimCopterTrafficSystemActor::ApplyTrafficJamQueue(const float DeltaSeconds
 			}
 		}
 		const bool bTurningRound = State->TurnRoundSeconds > 0.0f;
+		State->TurnWaitSeconds = FMath::Max(0.0f, State->TurnWaitSeconds - DeltaSeconds);
 		if (!bAnyJammedVehicle || Heading.IsNearlyZero() || bTurningRound)
 		{
 			State->JamHeldSeconds = 0.0f;

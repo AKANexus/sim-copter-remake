@@ -190,6 +190,20 @@ bool CanTurnAroundOnTile(const uint8 BuildingId)
 	return BuildingId < 0x23 || BuildingId > 0x2B;
 }
 
+float GetSpeedScaleForWaitingTurn(
+	const float DistanceAheadCm,
+	const float HalfLengthCm,
+	const float OtherHalfLengthCm,
+	const float TurnRadiusCm,
+	const float BrakingDistanceCm)
+{
+	constexpr float MarginCm = 40.0f;
+	const float Reach = HalfLengthCm + OtherHalfLengthCm + TurnRadiusCm;
+	return DistanceAheadCm < Reach
+		? 1.0f
+		: GetStoppingSpeedScale(DistanceAheadCm - Reach - MarginCm, BrakingDistanceCm);
+}
+
 bool IsInTurningSpace(
 	const FVector2D& ToOther,
 	const FVector2D& Heading,
