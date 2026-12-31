@@ -4,25 +4,22 @@
 not exist in the original at all. Recorded so nobody goes looking for the decompile it came from,
 and so the rules it does have are written down somewhere.*
 
-## What the original does: nothing
+## What the original does: it stops
 
-A car and a pedestrian pass straight through one another in retail SimCopter.
+- `FUN_0049ee30` / `FUN_0049be50`: a car stops dead for a person ahead of it (result 3), so there is
+  no impact to port. See [[simcopter-traffic-jam-queue]]; ported as `ApplyPeopleBlocking`. An earlier
+  version of this note said cars and people pass through one another. That was wrong.
+- `FUN_004c9000`, the person move core's overlap search, only considers **other people** (move result
+  5, the bump/chat).
+- The one vehicle-vs-person collision is the **helicopter's**, restricted to state 10..13 criminals:
+  `FUN_0049a4f0(0xc)` → BHAV 912 → 903 "Rxn: Die" ([[simcopter-helicopter-collision]]).
 
-- `FUN_0049ee30` / `FUN_0049be50` — the vehicle blocking probe — only ever consider **other
-  vehicles** (see [[simcopter-traffic-jam-queue]]: only same-direction traffic even blocks, and a
-  blocked car does not move at all).
-- `FUN_004c9000` — the person move core's overlap search — only ever considers **other people**
-  (move result 5, the bump/chat).
-- The one vehicle-vs-person collision that does exist is the **helicopter's**, and it is restricted
-  to state 10..13 criminals: `FUN_0049a4f0(0xc)` → BHAV 912 → 903 "Rxn: Die"
-  ([[simcopter-helicopter-collision]]).
-
-So a person standing in a lane is invisible to traffic and vice versa. Nothing below reproduces
-anything; it is an invented mechanic, asked for deliberately.
+The remake's cars need room to brake, so this invented mechanic remains for whoever steps out too
+late.
 
 ## The rule
 
-**The car takes nothing and the pedestrian takes everything.** No brake, no swerve, no speed loss,
+**The hit costs the car nothing and the pedestrian takes everything.** No extra brake, no swerve, no speed loss,
 no damage, no mission, no penalty — `UpdatePedestrianVehicleImpacts` never touches the vehicle. The
 person is launched proportionally to the car's speed and then exaggerated well past what momentum
 would give, tumbles as one rigid body, bounces off the ground / buildings / into the sea, lies there

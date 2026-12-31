@@ -78,7 +78,8 @@ SIMCOPTERREMAKE_API float GetHeadingBlockScale(float HeadingDot);
 SIMCOPTERREMAKE_API bool IsSameDirectionBlocker(float HeadingDot, int32 YieldCount);
 
 // Centre-to-centre distance a follower holds behind the car in front of it, from FUN_0049ee30's
-// probe: my radius + 5 units + the leader's radius.
+// probe: my radius + 5 units + the leader's radius. Pass half the length of the bodies, not the
+// remake's collision radius, which is much shorter than a car.
 SIMCOPTERREMAKE_API float GetQueueHoldDistanceCm(
 	float FollowerRadiusCm,
 	float LeaderRadiusCm,
@@ -96,4 +97,74 @@ SIMCOPTERREMAKE_API float GetQueueSpeedScale(
 	float ForwardDistanceCm,
 	float HoldDistanceCm,
 	float SlowDistanceCm);
+
+// --- People in the road --------------------------------------------------------------------------
+//
+// FUN_0049ee30 walks the same tile lists for people as for cars. Anything there without the vehicle
+// flag 0x10 blocks outright - a person (flag 8) is result 3 - with no heading test, and
+// FUN_0049be50 answers it like every other block: the car does not move. It never steers round.
+
+// `iVar11 = puVar1[4] + 0x20000`: the original's allowance on top of the person's own radius.
+constexpr float PersonBlockPaddingOriginalUnits = 2.0f;
+
+// Centre-to-centre distance a car holds in front of somebody: the probe's reach plus the person's
+// padded radius.
+SIMCOPTERREMAKE_API float GetPersonHoldDistanceCm(
+	float CarRadiusCm,
+	float PersonRadiusCm,
+	float CmPerOriginalUnit);
+
+// Half the width of road a person has to be standing in to block a car. The original uses the
+// padded radius alone; the remake's cars can also hit people, so it is never narrower than the
+// bodywork that would.
+SIMCOPTERREMAKE_API float GetPersonBlockHalfWidthCm(
+	float CarBodyHalfWidthCm,
+	float PersonRadiusCm,
+	float CmPerOriginalUnit);
+
+// How far along Path (the road the car is about to drive, starting at the car) Point is, or a
+// negative number if it is further than HalfWidthCm to either side of all of it.
+//
+// DIVERGENCE: the original only tests one point just ahead, because its cars stop within the frame.
+// The remake's need room to brake, and looking further along the car's heading instead of along its
+// route would stop it for people on the pavement at every corner.
+SIMCOPTERREMAKE_API float GetDistanceAlongPathCm(
+	TConstArrayView<FVector2D> Path,
+	const FVector2D& Point,
+	float HalfWidthCm);
+
+// The fraction of its speed a car may keep with GapCm left before the point it has to stop at.
+// The square root is what constant braking looks like, so the car arrives at the stop instead of
+// creeping towards it.
+SIMCOPTERREMAKE_API float GetStoppingSpeedScale(float GapCm, float BrakingDistanceCm);
+
+// --- The car in front ----------------------------------------------------------------------------
+
+// Route distance from a car to another one ahead of it, or a negative number if the other is not in
+// its way. Same rules as FUN_0049ee30: only cars going the same way count, and the room they take up
+// shrinks with the angle between the two.
+//
+// DIVERGENCE: "the same way" is measured against the route at the point where the other car is, not
+// against this car's heading. The remake's cars start to brake far enough back for the road to have
+// turned in between.
+SIMCOPTERREMAKE_API float GetDistanceToCarAheadCm(
+	TConstArrayView<FVector2D> Path,
+	const FVector2D& OtherLocation,
+	const FVector2D& OtherHeading,
+	float RadiiSumCm);
+
+// One car waiting for another. Both are indices into the caller's list of cars.
+struct FCarWait
+{
+	int32 Waiter = 0;
+	int32 Blocker = 0;
+	float SpeedScale = 1.0f;
+};
+
+// Drops every wait that would close a circle of cars all waiting for one another, so that at least
+// one of them can always go. Earlier entries win.
+//
+// DIVERGENCE: the original has no such check. Its cars leave a deadlock through the yield counter at
+// veh+0x127 or the U-turn after 20 seconds, and neither is ported.
+SIMCOPTERREMAKE_API void RemoveCircularWaits(TArray<FCarWait>& Waits, int32 NumCars);
 }
