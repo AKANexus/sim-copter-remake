@@ -656,6 +656,17 @@ FVector GetFlatSafeNormal(const FVector& Vector)
 	return Flat.GetSafeNormal();
 }
 
+// From the middle of the car to its bumper. The collision capsule is only wide enough for the lane:
+// the bodies are nearly three times as long as its radius, so spacing a queue by it leaves them touching.
+float GetVehicleHalfLengthCm(const ASimCopterGroundAgent& Vehicle)
+{
+	const float RadiusCm = Vehicle.GetCollisionRadiusCm();
+	FBox BodyBounds(ForceInit);
+	return Vehicle.TryGetBodyLocalBoundsCm(BodyBounds)
+		? FMath::Max(RadiusCm, static_cast<float>(FMath::Max(FMath::Abs(BodyBounds.Min.X), FMath::Abs(BodyBounds.Max.X))))
+		: RadiusCm;
+}
+
 FVector GetAgentTravelDirection(const ASimCopterGroundAgent& Agent)
 {
 	const FVector VelocityDirection = GetFlatSafeNormal(Agent.GetCurrentVelocityCmPerSec());
@@ -6522,6 +6533,7 @@ void ASimCopterTrafficSystemActor::ApplyCarBlocking(const float DeltaSeconds)
 		FVector Location = FVector::ZeroVector;
 		FVector2D Heading = FVector2D::ZeroVector;
 		float RadiusCm = 0.0f;
+		float HalfLengthCm = 0.0f;
 		// It has somewhere to go and nothing is holding it on purpose.
 		bool bDriving = false;
 	};
@@ -6551,6 +6563,7 @@ void ASimCopterTrafficSystemActor::ApplyCarBlocking(const float DeltaSeconds)
 		Car.Location = Vehicle->GetActorLocation();
 		Car.Heading = FVector2D(Heading.X, Heading.Y);
 		Car.RadiusCm = Vehicle->GetCollisionRadiusCm();
+		Car.HalfLengthCm = GetVehicleHalfLengthCm(*Vehicle);
 		Car.bDriving = Vehicle->HasMoveTarget() && !Vehicle->IsStopOrdered() && !State->bMissionJammed;
 	}
 
@@ -6580,7 +6593,7 @@ void ASimCopterTrafficSystemActor::ApplyCarBlocking(const float DeltaSeconds)
 			const FVector ToOther = Other.Location - Car.Location;
 			const float RadiiSum = Car.RadiusCm + Other.RadiusCm;
 			const float HoldDistance = SimCopterTrafficJam::GetQueueHoldDistanceCm(
-				Car.RadiusCm, Other.RadiusCm, CmPerOriginalUnit);
+				Car.HalfLengthCm, Other.HalfLengthCm, CmPerOriginalUnit);
 			// The height gate keeps a bridge from stopping the road under it.
 			if (OtherIndex == Index ||
 				ToOther.SizeSquared2D() > FMath::Square(HoldDistance + BrakingDistance) ||
@@ -6786,6 +6799,7 @@ void ASimCopterTrafficSystemActor::ApplyTrafficJamQueue(const float DeltaSeconds
 		FVector Location = FVector::ZeroVector;
 		FVector Heading = FVector::ZeroVector;
 		float RadiusCm = 0.0f;
+		float HalfLengthCm = 0.0f;
 		int32 BlockerIndex = INDEX_NONE;
 		float BlockerForwardDistanceCm = 0.0f;
 		bool bJammed = false;
@@ -6828,6 +6842,7 @@ void ASimCopterTrafficSystemActor::ApplyTrafficJamQueue(const float DeltaSeconds
 		Entry.Location = Vehicle->GetActorLocation();
 		Entry.Heading = Heading;
 		Entry.RadiusCm = Vehicle->GetCollisionRadiusCm();
+		Entry.HalfLengthCm = GetVehicleHalfLengthCm(*Vehicle);
 		Entry.bJammed = State->bMissionJammed;
 	}
 
@@ -6952,7 +6967,7 @@ void ASimCopterTrafficSystemActor::ApplyTrafficJamQueue(const float DeltaSeconds
 			Entry.State->JamBlocker = Leader.Vehicle;
 			SpeedScale = SimCopterTrafficJam::GetQueueSpeedScale(
 				Entry.BlockerForwardDistanceCm,
-				SimCopterTrafficJam::GetQueueHoldDistanceCm(Entry.RadiusCm, Leader.RadiusCm, CmPerOriginalUnit),
+				SimCopterTrafficJam::GetQueueHoldDistanceCm(Entry.HalfLengthCm, Leader.HalfLengthCm, CmPerOriginalUnit),
 				SlowDistance);
 		}
 
