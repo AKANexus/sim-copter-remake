@@ -1436,6 +1436,7 @@ bool ASimCopterTrafficSystemActor::TryTurnAround(ASimCopterGroundAgent& Vehicle)
 	{
 		State->TurnRoundSeconds = SimCopterTrafficJam::MaxTurnRoundSeconds;
 		State->TurnRoundHeading = -Heading;
+		State->PullOver = ESimCopterPullOver::None;
 	}
 	return true;
 }
@@ -8054,8 +8055,11 @@ void ASimCopterTrafficSystemActor::OrderCarsToMakeWay()
 	TArray<FIntPoint, TInlineAllocator<16>> Tiles;
 	const auto AddTile = [this, &Tiles](const ASimCopterGroundAgent& Vehicle)
 	{
+		// FUN_0049be50 gives the order as part of driving on. A car that stands still must not give it:
+		// stuck in a queue it would hold everybody around it, and with them itself, for ever.
 		FIntPoint Tile;
 		if (!IsInTunnelTransit(&Vehicle) &&
+			Vehicle.GetCurrentVelocityCmPerSec().Size2D() > VehicleBlockedSpeedThresholdCmPerSec &&
 			TryGetPeopleTileCoordinateAtWorldLocation(Vehicle.GetActorLocation(), Tile.X, Tile.Y))
 		{
 			Tiles.Add(Tile);
@@ -8109,7 +8113,8 @@ bool ASimCopterTrafficSystemActor::TryOrderPullOver(ASimCopterGroundAgent& Vehic
 {
 	FSimCopterVehicleTrafficState* State =
 		VehicleTrafficStates.Find(TObjectKey<ASimCopterGroundAgent>(&Vehicle));
-	if (State == nullptr || State->bMissionJammed || !Vehicle.HasMoveTarget() || Vehicle.IsStopOrdered() ||
+	if (State == nullptr || State->bMissionJammed || State->TurnRoundSeconds > 0.0f ||
+		!Vehicle.HasMoveTarget() || Vehicle.IsStopOrdered() ||
 		Vehicle.IsSpeeder() || Vehicle.IsCriminalCar() || IsDispatchVehicle(Vehicle) || IsInTunnelTransit(&Vehicle))
 	{
 		return false;

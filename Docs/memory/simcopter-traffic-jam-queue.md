@@ -46,6 +46,9 @@ blocked by a jammed car, it frees it and takes it off the map (`FUN_0049be50`, r
 frees it and leaves it on the road. A car that cannot get far enough to the side gives up and drives
 on, or the police car would wait for it while its own order keeps it there.
 
+Only a moving car gives the order: in `FUN_0049be50` it is part of driving on. A police car stuck in a queue
+used to repeat it for ever, which held the cars around it and so itself.
+
 Port: `OrderCarsToMakeWay`, `TryOrderPullOver`, `UpdatePullOver`.
 
 ## Cars stop for people
