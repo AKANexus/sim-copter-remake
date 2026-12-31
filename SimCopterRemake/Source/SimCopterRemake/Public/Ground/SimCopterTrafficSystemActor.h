@@ -114,10 +114,10 @@ enum class ESimCopterDispatchVehicleState : uint8
 	Chasing,
 	// State 1 with the on-scene flag 0x04: parked at the scene, doing the job.
 	OnScene,
-	// State 1 with the recall flag 0x10: driving back to the station road tile.
+	// State 2: driving back to the station road tile. FUN_004b9e40 case 1 moves the vehicle and
+	// takes it out of the world when it gets there, so nothing ever parks at a station.
 	Returning,
-	// State 2: parked at the station. The only state that makes a spawned vehicle a
-	// redispatch candidate (FUN_004bc250).
+	// Never entered. Kept because saved games store these values as numbers.
 	Idle
 };
 
@@ -128,6 +128,12 @@ constexpr bool DoesDispatchArrivalEnterOnScene(ESimCopterDispatchVehicleState St
 {
 	return State == ESimCopterDispatchVehicleState::Responding ||
 		State == ESimCopterDispatchVehicleState::Chasing;
+}
+
+// FUN_004bc250 offers a spawned vehicle to a new call only while veh + 0x299 == 2.
+constexpr bool CanRedispatchVehicleInState(const ESimCopterDispatchVehicleState State)
+{
+	return State == ESimCopterDispatchVehicleState::Returning;
 }
 
 // One emergency vehicle. Field comments name the original offsets they stand in for.

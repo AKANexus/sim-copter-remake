@@ -184,13 +184,20 @@ SIMCOPTERREMAKE_API void ScanStations(
 	EService Service,
 	TArray<FStation>& OutStations);
 
+// Rebuild every station's Outstanding from the vehicles that are out, given each one's station
+// index. The original saves the counters themselves (NTSF/NTSP/NTSH); the remake's saves hold only
+// the vehicles.
+SIMCOPTERREMAKE_API void RestoreOutstanding(
+	TArray<FStation>& Stations,
+	const TArray<int32>& VehicleStationIndices);
+
 // ---------------------------------------------------------------------------
 // Candidate selection (FUN_004bc250 / FUN_004bc530)
 // ---------------------------------------------------------------------------
 
 enum class ECandidateKind : uint8
 {
-	// Heap kind 1: a vehicle already out in the city and idle.
+	// Heap kind 1: a vehicle already out in the city, on its way home.
 	Vehicle,
 	// Heap kind 2: spawn a fresh vehicle from a station.
 	Station
@@ -208,7 +215,7 @@ struct SIMCOPTERREMAKE_API FVehicleSlotView
 {
 	// veh[4] & 2: the slot currently holds a spawned vehicle.
 	bool bSpawned = false;
-	// veh + 0x299 == 2: parked and available for redirection.
+	// veh + 0x299 == 2: on its way home, so a new call can turn it round.
 	bool bIdle = false;
 	FIntPoint Tile = FIntPoint(INDEX_NONE, INDEX_NONE);
 };
