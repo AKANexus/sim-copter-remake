@@ -135,7 +135,7 @@ void FSimCopterFlashingLightSchedule::BuildAmbulanceLightPoints(
 
 		FSimCopterFlashingLightPoint White;
 		White.LocalOffset = FVector(Roof.Max.X, CenterY + Side * HalfWidth * 0.35, TopZ + 10.0);
-		White.PaletteIndex = BluePaletteIndex;
+		White.PaletteIndex = WhitePaletteIndex;
 		White.Color = FLinearColor(FColor(255, 250, 240));
 		OutPoints.Add(White);
 	}
@@ -299,10 +299,7 @@ void USimCopterFlashingLightsComponent::RebuildCards(
 
 	for (const FSimCopterFlashingLightPoint& Point : LightPoints)
 	{
-		const bool bCardLit = FSimCopterFlashingLightSchedule::IsLitAtPhase(Point.PaletteIndex, Phase);
-		const bool bGlowLit = Point.bCastPointLight && FSimCopterFlashingLightSchedule::IsGlowLitAtPhase(
-			Point.PaletteIndex, Phase, PointLightHoldPhases);
-		if (!bCardLit && !bGlowLit)
+		if (!FSimCopterFlashingLightSchedule::IsLitAtPhase(Point.PaletteIndex, Phase))
 		{
 			continue;
 		}
@@ -316,17 +313,13 @@ void USimCopterFlashingLightsComponent::RebuildCards(
 
 		// The card is always drawn; only the added point light is optional. A traffic signal is the
 		// one marker set that opts out - see FSimCopterFlashingLightPoint::bCastPointLight.
-		if (bGlowLit)
+		if (Point.bCastPointLight)
 		{
 			FLitLight& Lit = LitLights.AddDefaulted_GetRef();
 			Lit.World = Center;
 			Lit.Color = Point.Color;
 			Lit.CameraDepthCm = CameraDepth;
 			Lit.CameraDistanceSquared = FVector::DistSquared(Center, CameraLocation);
-		}
-		if (!bCardLit)
-		{
-			continue;
 		}
 
 		// Never let the card fall below one physical output pixel, or a distant skyline stops

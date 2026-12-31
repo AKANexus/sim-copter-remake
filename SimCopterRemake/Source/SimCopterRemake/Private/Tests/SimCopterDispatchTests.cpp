@@ -564,19 +564,6 @@ bool FSimCopterDispatchRoofLightsTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("FUN_004bdb50 leaves the ambulance lit"),
 		AreDispatchRoofLightsOn(EService::Ambulance, EState::Returning));
 
-	// The glow: red on steps 1-3, blue on 4-6, dark on 7 and 0.
-	using FSchedule = FSimCopterFlashingLightSchedule;
-	for (int32 Phase = 0; Phase < FSchedule::PhaseCount; ++Phase)
-	{
-		TestEqual(TEXT("red glow"),
-			FSchedule::IsGlowLitAtPhase(FSchedule::RedPaletteIndex, Phase, 3), Phase >= 1 && Phase <= 3);
-		TestEqual(TEXT("blue glow"),
-			FSchedule::IsGlowLitAtPhase(FSchedule::BluePaletteIndex, Phase, 3), Phase >= 4 && Phase <= 6);
-		TestEqual(TEXT("a one-step glow is the card's own step"),
-			FSchedule::IsGlowLitAtPhase(FSchedule::RedPaletteIndex, Phase, 1),
-			FSchedule::IsLitAtPhase(FSchedule::RedPaletteIndex, Phase));
-	}
-
 	// A hood at Z 50 and a roof at Z 100: every lamp belongs on the roof's front edge.
 	TArray<FSimCopterFlashingLightPoint> Lamps;
 	FSimCopterFlashingLightSchedule::BuildAmbulanceLightPoints(

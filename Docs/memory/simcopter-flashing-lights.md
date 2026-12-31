@@ -121,8 +121,6 @@ point light. Replay stand-ins do not show them. `CARAMBUL` is not among the obje
 
 **This fork only:** the roof lights do cast point lights (`SimCopter.Dispatch.RoofLightGlow`), and
 `BuildAmbulanceLightPoints` gives the ambulance two red and two white lamps. Neither is original.
-The first strength, 12 x the saved 0.02 slider for one 0.05 s step, was invisible in the game: it is now
-4, off the slider, and held for three steps (`PointLightHoldPhases`).
 
 Still not wired up, though the data is there: the `UFO`, `PLANE1`, `TRAIN2`.
 
