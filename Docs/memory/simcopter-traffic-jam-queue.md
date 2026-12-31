@@ -113,18 +113,13 @@ the move core, which answers with a result code and the blocker.
 Other numbers off the same pair:
 
 * Probe point = `pos + heading * (radius + 5 units)`; the tile lookup takes 8 more. So the resting
-<<<<<<< HEAD
+  centre-to-centre gap is `myRadius + 5 units + leaderRadius`. **Use half the body length for the
+  radii** (`GetVehicleHalfLengthCm`). With the remake's 33.75 cm capsule it comes to 98.75 cm, and the
+  bodies are about 100 cm long or more, so queues stood bumper in bumper.
   centre-to-centre gap is `myRadius + 5 units + leaderRadius` — **98.75 cm** for two stock cars at
   the remake's 33.75 cm capsule and 6.25 cm/unit, comfortably clear of the ~70 cm rendered body.
 * `veh+0x127` is a **pass for the current tile**, not a count of times a car gave way: see the junction
   section above.
-=======
-  centre-to-centre gap is `myRadius + 5 units + leaderRadius`. **Use half the body length for the
-  radii** (`GetVehicleHalfLengthCm`). With the remake's 33.75 cm capsule it comes to 98.75 cm, and the
-  bodies are about 100 cm long or more, so queues stood bumper in bumper.
-* `veh+0x127` is an **intersection yield ticket**: a car that defers increments it, which loosens
-  its own blocker test. That is the original's entire anti-deadlock mechanism.
->>>>>>> claude/traffic-make-way
 * Horn: `veh+0xaf > 0x50000` (5 s held) rolls `rand() & 0x3f`; a car flying the **jam flag 0x200**
   takes its own branch at the top of the function and rolls `rand() & 0xf` every update with no
   time gate. The remake had only the second one.
