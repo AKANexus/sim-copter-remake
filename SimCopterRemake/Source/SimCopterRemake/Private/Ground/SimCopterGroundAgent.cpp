@@ -6480,9 +6480,9 @@ void ASimCopterGroundAgent::SyncRoofLights()
 	// clock the helicopter's and the buildings' markers do.
 	if (RoofLightsComponent != nullptr && RoofLightsComponent->HasLightPoints() && GetWorld() != nullptr)
 	{
-		// 60 was picked in the game; 12 did not show on the street.
+		// 120 was picked in the game; 12 did not show on the street.
 		RoofLightsComponent->PointLightIntensity =
-			60.0f * FMath::Max(CVarRoofLightGlow.GetValueOnGameThread(), 0.0f);
+			120.0f * FMath::Max(CVarRoofLightGlow.GetValueOnGameThread(), 0.0f);
 		RoofLightsComponent->SyncLightsFromPlayerCamera(GetWorld()->GetTimeSeconds());
 	}
 }
