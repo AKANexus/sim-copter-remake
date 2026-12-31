@@ -88,6 +88,10 @@ struct FSimCopterVehicleTrafficState
 	bool bBehindHelicopter = false;
 	// veh+0xaf: how long something has been keeping this car from moving. Not serialised.
 	float HeldSeconds = 0.0f;
+	// Above zero while the car is turning round (TryTurnAround): the time it still has for that. It waits
+	// for nobody then, and the others wait for it. Not serialised.
+	float TurnRoundSeconds = 0.0f;
+	FVector TurnRoundHeading = FVector::ZeroVector;
 
 	// --- traffic-jam queue -------------------------------------------------------------------
 	// All three are derived state: ApplyTrafficJamQueue clears and recomputes them every tick, so

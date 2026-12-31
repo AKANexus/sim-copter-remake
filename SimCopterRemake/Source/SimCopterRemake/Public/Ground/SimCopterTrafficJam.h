@@ -201,4 +201,19 @@ SIMCOPTERREMAKE_API EBlockedCarAction GetBlockedCarAction(
 
 // FUN_0049ea70: no U-turn on bends, junctions or crossroads (0x23 to 0x2b).
 SIMCOPTERREMAKE_API bool CanTurnAroundOnTile(uint8 BuildingId);
+
+// Is another car, whatever it is doing, standing on the piece of road a car drives over when it turns
+// round? Not in the original, where the car changes lanes on the spot (FUN_0049e9a0).
+// Cars going the same way are not asked about: they are in the lane it leaves.
+SIMCOPTERREMAKE_API bool IsInTurningSpace(
+	const FVector2D& ToOther,
+	const FVector2D& Heading,
+	float HalfLengthCm,
+	float OtherHalfLengthCm,
+	float TurnRadiusCm);
+
+// A turn that takes longer than this has gone wrong, and the car goes back to the normal rules.
+constexpr float MaxTurnRoundSeconds = 6.0f;
+// The turn is over once the car points this much the other way.
+constexpr float TurnRoundDoneDot = 0.9f;
 }
