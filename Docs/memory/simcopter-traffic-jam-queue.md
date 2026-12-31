@@ -27,6 +27,23 @@ A jammed car is never removed for distance, and one that disappears any other wa
 Port: `ResolveBlockedCars`, `ReleaseJammedCar`, `TryTurnAround`; tests `SimCopter.Traffic.BlockedCar`,
 `SimCopter.Missions.TrafficJamLastsUntilEveryCarIsFree`.
 
+## One car at a time on a junction (2026-12-31)
+
+`FUN_0049ee30`, result 1: a car does not drive onto a junction tile (`0x27`-`0x2b`) while any other
+vehicle is on it, whichever way that one is going. It waits half its length + 13 units before the edge.
+
+- **Exempt:** police cars, ambulances and fire engines, and a car already on a junction tile.
+- `veh+0x127` lets a car in regardless, until its next tile (`FUN_0049e270` clears it). **Waiting never
+  raises it.** The megaphone does, for a car stuck for 5 s that cannot turn round (`FUN_0049d7e0`).
+- A car can stop on the junction when its exit is full, and then it blocks every road into it. The
+  U-turn after 20 s is what ends that.
+- **Not ported:** a person anywhere on the junction tile also stops the car there. The remake's
+  pavements are part of that tile, so cars would probably hardly ever move.
+
+Port: `TryGetJunctionAhead`, `ChooseNextAtJunction`, inside `ApplyCarBlocking`; test
+`SimCopter.Traffic.Junction`. Whose turn it is gets decided before the tile, because the remake's cars
+need room to brake.
+
 ## Making way (2026-12-30)
 
 `FUN_0049dad0` tells the ordinary cars on a vehicle's own tile and the eight round it to pull over.
@@ -110,8 +127,10 @@ Other numbers off the same pair:
   centre-to-centre gap is `myRadius + 5 units + leaderRadius`. **Use half the body length for the
   radii** (`GetVehicleHalfLengthCm`). With the remake's 33.75 cm capsule it comes to 98.75 cm, and the
   bodies are about 100 cm long or more, so queues stood bumper in bumper.
-* `veh+0x127` is an **intersection yield ticket**: a car that defers increments it, which loosens
-  its own blocker test. That is the original's entire anti-deadlock mechanism.
+  centre-to-centre gap is `myRadius + 5 units + leaderRadius` — **98.75 cm** for two stock cars at
+  the remake's 33.75 cm capsule and 6.25 cm/unit, comfortably clear of the ~70 cm rendered body.
+* `veh+0x127` is a **pass for the current tile**, not a count of times a car gave way: see the junction
+  section above.
 * Horn: `veh+0xaf > 0x50000` (5 s held) rolls `rand() & 0x3f`; a car flying the **jam flag 0x200**
   takes its own branch at the top of the function and rolls `rand() & 0xf` every update with no
   time gate. The remake had only the second one.
@@ -122,8 +141,8 @@ Other numbers off the same pair:
 the route, stops at the same hold distance as the jam queue, and applies to every car, not only to a
 jam. `ResolveVehicleOverlaps` no longer pushes anybody there: `FUN_0049ee30` only reports the touch.
 
-- Two cars touching at an angle: the one that is further along goes first. A stand-in for the
-  `veh+0x127` yield counter, until that is ported.
+- Two cars touching at an angle: the one that is further along goes first. The original compares
+  `veh+0x127`.
 - `RemoveCircularWaits` guarantees that a circle of cars never waits for itself.
 - **A stopped car blocks the road unless it is beside the lane.** The original ignores every one
   (flags `0x30`), because it has pulled over (`FUN_0049ed20`).

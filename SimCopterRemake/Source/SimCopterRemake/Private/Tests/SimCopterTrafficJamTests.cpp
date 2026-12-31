@@ -218,3 +218,43 @@ bool FSimCopterTrafficBlockedCarTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("A crossroads"), CanTurnAroundOnTile(0x2B));
 	return true;
 }
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(
+	FSimCopterTrafficJunctionTest,
+	"SimCopter.Traffic.Junction",
+	EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FSimCopterTrafficJunctionTest::RunTest(const FString& Parameters)
+{
+	TestEqual(TEXT("A car stops its radius plus 13 units short of the junction"),
+		GetJunctionHoldDistanceCm(VehicleRadiusCm, CmPerOriginalUnit), 33.75f + 81.25f, 0.01f);
+
+	// A junction tile from 400 to 800, reached from the west, then left to the north.
+	const FVector2D Center(600.0, 0.0);
+	const FVector2D Path[] = { FVector2D(100.0, 80.0), FVector2D(520.0, 80.0), FVector2D(520.0, 400.0) };
+	TestEqual(TEXT("Distance to its edge"), GetDistanceToTileCm(Path, Center, 200.0f), 300.0f, 0.01f);
+	TestEqual(TEXT("On the second part of the path"),
+		GetDistanceToTileCm(Path, FVector2D(600.0, 400.0), 200.0f), 420.0f + 120.0f, 0.01f);
+	TestEqual(TEXT("Already on it"), GetDistanceToTileCm(Path, FVector2D(100.0, 0.0), 200.0f), 0.0f, 0.01f);
+	TestTrue(TEXT("A tile the path does not touch"), GetDistanceToTileCm(Path, FVector2D(600.0, 1200.0), 200.0f) < 0.0f);
+	TestTrue(TEXT("A tile behind the car"), GetDistanceToTileCm(Path, FVector2D(-400.0, 0.0), 200.0f) < 0.0f);
+
+	FJunctionCar Line[3];
+	Line[0].DistanceCm = 150.0f;
+	Line[1].DistanceCm = 120.0f;
+	Line[2].DistanceCm = 250.0f;
+	TestEqual(TEXT("The nearest goes first"), ChooseNextAtJunction(Line), 1);
+	Line[0].WaitSeconds = 3.0f;
+	TestEqual(TEXT("But not before one that has been waiting"), ChooseNextAtJunction(Line), 0);
+	Line[2].bHasTurn = true;
+	TestEqual(TEXT("Whoever has the turn keeps it"), ChooseNextAtJunction(Line), 2);
+	Line[1].bService = true;
+	TestEqual(TEXT("Except for a police car"), ChooseNextAtJunction(Line), 1);
+	Line[1].bHeldUp = true;
+	Line[2].bHeldUp = true;
+	TestEqual(TEXT("A car that cannot move does not use up a turn"), ChooseNextAtJunction(Line), 0);
+	Line[0].bHeldUp = true;
+	TestEqual(TEXT("Nobody can go"), ChooseNextAtJunction(Line), -1);
+
+	return true;
+}

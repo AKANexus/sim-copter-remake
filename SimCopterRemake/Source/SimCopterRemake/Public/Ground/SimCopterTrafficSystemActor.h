@@ -97,6 +97,16 @@ struct FSimCopterVehicleTrafficState
 	bool bBehindHelicopter = false;
 	// The car it is stopping behind. Recomputed with BlockSpeedScale.
 	TWeakObjectPtr<ASimCopterGroundAgent> Blocker;
+	// Somebody on foot is in its way. Recomputed with BlockSpeedScale.
+	bool bPersonInWay = false;
+	// Either of the two was true a tick ago. Junctions are settled before this tick's answer is known.
+	bool bWasHeldUp = false;
+	// The junction whose turn this car has, and the one the megaphone told it to drive onto regardless
+	// (veh+0x127). Neither is serialised; both are forgotten once it is not the next junction any more.
+	FIntPoint JunctionTurn = FIntPoint(INDEX_NONE, INDEX_NONE);
+	FIntPoint JunctionPass = FIntPoint(INDEX_NONE, INDEX_NONE);
+	// How long it has been first in line for its turn. Not serialised.
+	float JunctionWaitSeconds = 0.0f;
 	// Making way for a police car or a fleeing one. Not serialised: a loaded car just drives on.
 	ESimCopterPullOver PullOver = ESimCopterPullOver::None;
 	// Seconds spent moving aside, then seconds left to stand there.
@@ -1185,6 +1195,9 @@ public:
 	bool IsVehicleHeldInTrafficJam(const ASimCopterGroundAgent& Vehicle) const;
 	void ApplyVehicleFollowing(float LookAheadCm, float StopDistanceCm, float SlowDistanceCm, bool bUseNormalBraking, float DeltaSeconds);
 	void ApplyIntersectionApproachSlowdown(float DeltaSeconds);
+	// The junction tile the car drives onto next, and how far along its route that is. False if there is
+	// none within the two nodes it knows about, or if it is on a junction already.
+	bool TryGetJunctionAhead(const ASimCopterGroundAgent& Vehicle, FIntPoint& OutTile, float& OutDistanceCm) const;
 	void ResolveVehicleOverlaps();
 	void UpdateVehicleBlockageRecovery();
 	void ApplyVehicleLaneGuidance(float DeltaSeconds);
