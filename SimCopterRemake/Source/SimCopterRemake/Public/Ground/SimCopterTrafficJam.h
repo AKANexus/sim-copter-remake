@@ -13,8 +13,8 @@
 //
 //   1. A BLOCKED CAR DOES NOT MOVE. Any result but 0 skips the advance entirely; FUN_0049be50
 //      accumulates the held time at veh+0xaf and does nothing else until it reaches 20 s
-//      (0x140001), when the car tries to reroute (FUN_0049ea70) or - for the emergency pools only -
-//      rolls the 1-in-(0x40 >> difficulty) that raises a jam mission. There is no nudging, no lane
+//      (0x140001), when an ordinary car turns round (FUN_0049ea70) or rolls the
+//      1-in-(0x40 >> difficulty) that raises a jam mission. There is no nudging, no lane
 //      change and no backing up anywhere in it. Cars stack up nose to tail behind whatever stopped,
 //      which is what a SimCopter jam looks like.
 //
@@ -78,7 +78,8 @@ SIMCOPTERREMAKE_API float GetHeadingBlockScale(float HeadingDot);
 SIMCOPTERREMAKE_API bool IsSameDirectionBlocker(float HeadingDot, int32 YieldCount);
 
 // Centre-to-centre distance a follower holds behind the car in front of it, from FUN_0049ee30's
-// probe: my radius + 5 units + the leader's radius.
+// probe: my radius + 5 units + the leader's radius. Pass half the length of the bodies, not the
+// remake's collision radius, which is much shorter than a car.
 SIMCOPTERREMAKE_API float GetQueueHoldDistanceCm(
 	float FollowerRadiusCm,
 	float LeaderRadiusCm,
@@ -96,4 +97,130 @@ SIMCOPTERREMAKE_API float GetQueueSpeedScale(
 	float ForwardDistanceCm,
 	float HoldDistanceCm,
 	float SlowDistanceCm);
+
+// --- People in the road --------------------------------------------------------------------------
+//
+// FUN_0049ee30 walks the same tile lists for people as for cars. Anything there without the vehicle
+// flag 0x10 blocks outright - a person (flag 8) is result 3 - with no heading test, and
+// FUN_0049be50 answers it like every other block: the car does not move. It never steers round.
+
+// `iVar11 = puVar1[4] + 0x20000`: the original's allowance on top of the person's own radius.
+constexpr float PersonBlockPaddingOriginalUnits = 2.0f;
+
+// Centre-to-centre distance a car holds in front of somebody: the probe's reach plus the person's
+// padded radius.
+SIMCOPTERREMAKE_API float GetPersonHoldDistanceCm(
+	float CarRadiusCm,
+	float PersonRadiusCm,
+	float CmPerOriginalUnit);
+
+// Half the width of road a person has to be standing in to block a car. The original uses the
+// padded radius alone; the remake's cars can also hit people, so it is never narrower than the
+// bodywork that would.
+SIMCOPTERREMAKE_API float GetPersonBlockHalfWidthCm(
+	float CarBodyHalfWidthCm,
+	float PersonRadiusCm,
+	float CmPerOriginalUnit);
+
+// How far along Path (the road the car is about to drive, starting at the car) Point is, or a
+// negative number if it is further than HalfWidthCm to either side of all of it.
+//
+// DIVERGENCE: the original only tests one point just ahead, because its cars stop within the frame.
+// The remake's need room to brake, and looking further along the car's heading instead of along its
+// route would stop it for people on the pavement at every corner.
+SIMCOPTERREMAKE_API float GetDistanceAlongPathCm(
+	TConstArrayView<FVector2D> Path,
+	const FVector2D& Point,
+	float HalfWidthCm);
+
+// The fraction of its speed a car may keep with GapCm left before the point it has to stop at.
+// The square root is what constant braking looks like, so the car arrives at the stop instead of
+// creeping towards it.
+SIMCOPTERREMAKE_API float GetStoppingSpeedScale(float GapCm, float BrakingDistanceCm);
+
+// --- The car in front ----------------------------------------------------------------------------
+
+// Route distance from a car to another one ahead of it, or a negative number if the other is not in
+// its way. Same rules as FUN_0049ee30: only cars going the same way count, and the room they take up
+// shrinks with the angle between the two.
+//
+// DIVERGENCE: "the same way" is measured against the route at the point where the other car is, not
+// against this car's heading. The remake's cars start to brake far enough back for the road to have
+// turned in between.
+SIMCOPTERREMAKE_API float GetDistanceToCarAheadCm(
+	TConstArrayView<FVector2D> Path,
+	const FVector2D& OtherLocation,
+	const FVector2D& OtherHeading,
+	float RadiiSumCm);
+
+// One car waiting for another. Both are indices into the caller's list of cars.
+struct FCarWait
+{
+	int32 Waiter = 0;
+	int32 Blocker = 0;
+	float SpeedScale = 1.0f;
+};
+
+// Drops every wait that would close a circle of cars all waiting for one another, so that at least
+// one of them can always go. Earlier entries win.
+//
+// DIVERGENCE: the original has no such check. Its cars leave a deadlock through the yield counter at
+// veh+0x127, which is not ported, or the U-turn after 20 seconds.
+SIMCOPTERREMAKE_API void RemoveCircularWaits(TArray<FCarWait>& Waits, int32 NumCars);
+
+// --- Blocked for too long ------------------------------------------------------------------------
+//
+// What an ordinary car does about being blocked (FUN_0049be50). The held time at veh+0xaf starts
+// over as soon as the car moves; until it moves, the dice are rolled again on every update.
+
+// 0x20000: behind a car that is part of a jam (flag 0x200).
+constexpr float JoinJamHeldSeconds = 2.0f;
+// 0x1e0001: behind the player's helicopter (result 7). Everything else is RerouteHeldSeconds.
+constexpr float HelicopterHeldSeconds = 30.0f;
+// The original's longest frame, 0xccc. Rolling at that rate keeps the odds independent of the
+// remake's frame rate.
+constexpr float BlockedRollSeconds = 0.05f;
+// FUN_004a2240: a car that would start a jam joins the one within three rings of tiles instead.
+constexpr int32 JoinNearbyJamRings = 3;
+
+enum class EBlockedCarAction : uint8
+{
+	Wait,
+	TurnAround, // FUN_0049ea70 and FUN_0049e9a0, if there is room for it
+	JoinJam,    // FUN_0049fe30 with the jam of the car in front
+	StartJam    // FUN_004a9a10(0x800), or the jam next door
+};
+
+// Roll is any non-negative random number.
+SIMCOPTERREMAKE_API EBlockedCarAction GetBlockedCarAction(
+	float HeldSeconds,
+	bool bBehindJammedCar,
+	bool bBehindHelicopter,
+	int32 DifficultyTier,
+	int32 Roll);
+
+// FUN_0049ea70: no U-turn on bends, junctions or crossroads (0x23 to 0x2b).
+SIMCOPTERREMAKE_API bool CanTurnAroundOnTile(uint8 BuildingId);
+
+// --- Making way ----------------------------------------------------------------------------------
+
+// FUN_0049ed20: a car that is told to stop first moves up to 0xd0000 to the side.
+constexpr float PullOverOriginalUnits = 13.0f;
+// FUN_0049e0c0: it drives on 0x40000 after the last order.
+constexpr float PullOverWaitSeconds = 4.0f;
+
+// Is another car, whatever it is doing, standing on the piece of road a car drives over when it turns
+// round? Not in the original, where the car changes lanes on the spot (FUN_0049e9a0).
+// Cars going the same way are not asked about: they are in the lane it leaves.
+SIMCOPTERREMAKE_API bool IsInTurningSpace(
+	const FVector2D& ToOther,
+	const FVector2D& Heading,
+	float HalfLengthCm,
+	float OtherHalfLengthCm,
+	float TurnRadiusCm);
+
+// A turn that takes longer than this has gone wrong, and the car goes back to the normal rules.
+constexpr float MaxTurnRoundSeconds = 6.0f;
+// The turn is over once the car points this much the other way.
+constexpr float TurnRoundDoneDot = 0.9f;
 }
