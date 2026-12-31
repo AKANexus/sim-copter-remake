@@ -8,6 +8,7 @@
 #include "Ground/SimCopterParticleFX.h"
 #include "Ground/SimCopterEffectFX.h"
 #include "Ground/SimCopterGroundAgent.h"
+#include "Ground/SimCopterJamTest.h"
 #include "Ground/SimCopterOnFootPawn.h"
 #include "Ground/SimCopterTrafficSystemActor.h"
 #include "Missions/SimCopterRiotLog.h"
@@ -501,6 +502,7 @@ void ASimCopterMissionSystemActor::Tick(float DeltaTime)
 
 	SessionElapsedSeconds += DeltaTime;
 
+	MissionSystem.SetTrafficJamsExpire(!SimCopterJamTest::IsOn());
 	MissionSystem.Tick(DeltaTime);
 	ProcessPassengerTransfers(DeltaTime);
 	ProcessRescueTransfers();
@@ -1020,6 +1022,9 @@ int32 ASimCopterMissionSystemActor::ApplyWaterParticleImpact(
 		MissionSystem.PostEvent(SimCopterMissions::EVT_CarCleared, EventId, 1, false);
 		++FlamesHit;
 	}
+
+	// SCHOOK: VehicleHitByWater 0x0049d660. Water also shakes a car out of a jam (flag 0x200).
+	TrafficSystem->ReleaseJammedCarsNear(ImpactWorldLocation, CarDouseRadiusCm);
 
 	// So is burning crash wreckage - the plane's airframe and the derailed carriages. They count
 	// as doused, not cleared: there is no jam to break up, just a fire to put out.
@@ -3471,6 +3476,19 @@ bool ASimCopterMissionSystemActor::ReportTrafficJamCarCleared(int32 EventId)
 	// SCHOOK: FUN_0049d7e0 posts {0x1b, car+0x113, ..., 1} after message 0 removes
 	// the car's 0x200 jam flag. UpdateLifecycle closes the record when every counted car clears.
 	MissionSystem.PostEvent(SimCopterMissions::EVT_CarCleared, EventId, 1);
+	return true;
+}
+
+bool ASimCopterMissionSystemActor::ReportTrafficJamCarAdded(int32 EventId)
+{
+	const SimCopterMissions::FSimCopterMissionRecord* Record = MissionSystem.FindRecord(EventId);
+	if (Record == nullptr || !Record->bActive ||
+		(Record->TypeMask & SimCopterMissions::TYPE_TrafficJam) == 0)
+	{
+		return false;
+	}
+
+	MissionSystem.PostEvent(SimCopterMissions::EVT_JamCarAdded, EventId, 1);
 	return true;
 }
 

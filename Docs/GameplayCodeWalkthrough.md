@@ -488,7 +488,9 @@ interpolate through terrain or water.
 
 `ApplyVehicleFollowing` detects the closest same-lane vehicle ahead, adjusts stop/slow distances for normal traffic, traffic-light queues, and recovery rejoin, and brakes or speed-limits the following vehicle.
 
-`ResolveVehicleOverlaps` separates overlapping vehicles over up to two passes and adds bump impulses.
+`ApplyCarBlocking` replaces it in the default Original AI mode: cars stop behind the car in front, and one of two crossing cars waits.
+
+`ResolveVehicleOverlaps` marks touching vehicles as collided. In Modernized mode it also separates them over up to two passes and adds bump impulses.
 
 `UpdateVehicleBlockageRecovery`, `TryStartVehicleRecovery`, `FindClosestBlockingVehicle`, and `ChooseVehicleBypassDirection` help a blocked vehicle back up, bypass a blocker, and rejoin the lane.
 

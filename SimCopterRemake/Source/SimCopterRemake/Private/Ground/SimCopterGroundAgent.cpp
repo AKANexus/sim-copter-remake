@@ -35,6 +35,7 @@
 #include "Ground/SimCopterPopulationSprite.h"
 #include "Ground/SimCopterSportsCar.h"
 #include "Ground/SimCopterTrafficSystemActor.h"
+#include "Ground/SimCopterVehicleSteering.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
@@ -6474,6 +6475,14 @@ bool ASimCopterGroundAgent::IsNearMoveTarget(float DistanceCm) const
 
 	const FVector EffectiveTarget = IsAvoidancePathOffsetActive() ? MoveTargetLocation + AvoidancePathOffset : MoveTargetLocation;
 	const FVector Delta = EffectiveTarget - GetActorLocation();
+	if (AgentKind == ESimCopterGroundAgentKind::Vehicle)
+	{
+		const FVector Forward = GetActorForwardVector();
+		if (SimCopterVehicleSteering::HasPassedTarget(FVector2D(Delta.X, Delta.Y), FVector2D(Forward.X, Forward.Y)))
+		{
+			return true;
+		}
+	}
 	return FVector(Delta.X, Delta.Y, 0.0f).SizeSquared() <= FMath::Square(DistanceCm);
 }
 
@@ -7221,11 +7230,36 @@ void ASimCopterGroundAgent::UpdateMovement(float DeltaSeconds)
 		? GuidanceMoveSpeedCmPerSec
 		: MovementSpeedCmPerSec;
 	const FVector DesiredVelocity = DesiredDirection * BaseSpeedCmPerSec * EffectiveSpeedScale;
-	CurrentVelocityCmPerSec = FMath::VInterpTo(CurrentVelocityCmPerSec, DesiredVelocity, DeltaSeconds, AgentKind == ESimCopterGroundAgentKind::Vehicle ? 3.0f : 9.0f);
+	const FRotator CurrentRotation = GetActorRotation();
+	const FRotator DesiredRotation(0.0f, DesiredDirection.Rotation().Yaw, 0.0f);
+	FRotator NewRotation;
+	if (AgentKind == ESimCopterGroundAgentKind::Vehicle)
+	{
+		// SCHOOK: VehiclePlace 0x0049e700. The speed eases towards what is wanted, and the car goes
+		// where it points. Easing the velocity vector instead let it slide sideways through every turn.
+		const float Speed = FMath::FInterpTo(
+			static_cast<float>(CurrentVelocityCmPerSec.Size2D()),
+			static_cast<float>(DesiredVelocity.Size2D()),
+			DeltaSeconds,
+			3.0f);
+		NewRotation = FRotator(
+			CurrentRotation.Pitch,
+			SimCopterVehicleSteering::GetSteeredYawDegrees(
+				static_cast<float>(CurrentRotation.Yaw),
+				static_cast<float>(DesiredRotation.Yaw),
+				Speed * DeltaSeconds,
+				DistanceToTarget),
+			0.0f);
+		CurrentVelocityCmPerSec = FRotator(0.0f, NewRotation.Yaw, 0.0f).Vector() * Speed;
+	}
+	else
+	{
+		NewRotation = FMath::RInterpConstantTo(CurrentRotation, DesiredRotation, DeltaSeconds, TurnRateDegPerSec);
+		CurrentVelocityCmPerSec = FMath::VInterpTo(CurrentVelocityCmPerSec, DesiredVelocity, DeltaSeconds, 9.0f);
+	}
 
 	const FVector Delta = (CurrentVelocityCmPerSec + ExternalVelocityCmPerSec) * DeltaSeconds;
-	const FRotator CurrentRotation = GetActorRotation();
-	
+
 	float DesiredPitch = 0.0f;
 	if (AgentKind == ESimCopterGroundAgentKind::Vehicle)
 	{
@@ -7239,9 +7273,6 @@ void ASimCopterGroundAgent::UpdateMovement(float DeltaSeconds)
 		}
 	}
 
-	const FRotator DesiredRotation(0.0f, DesiredDirection.Rotation().Yaw, 0.0f);
-	FRotator NewRotation = FMath::RInterpConstantTo(CurrentRotation, DesiredRotation, DeltaSeconds, TurnRateDegPerSec);
-	
 	if (AgentKind == ESimCopterGroundAgentKind::Vehicle)
 	{
 		const FRotator CurrentPitchOnly(CurrentRotation.Pitch, 0.0f, 0.0f);
